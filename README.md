@@ -5,69 +5,66 @@
 
 ---
 
-## Setup in 5 minutes
+## 🚀 Setup in 5 minutes
 
 ### Step 1 — Clone and install
 ```bash
-git clone https://github.com/yourusername/akasha.git
-cd akasha
+git clone https://github.com/bulidsbyshiv/AKASHA.git
+cd AKASHA
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
 ### Step 2 — Install Ollama (for real AI responses)
 ```bash
-# Mac/Linux
-curl -fsSL https://ollama.com/install.sh | sh
-
 # Windows — download from ollama.com
 
 # Pull the model (8GB download, do once)
-ollama pull llama3.1:8b
+ollama pull gemma:2b
 
 # Start Ollama in a terminal (keep it running)
 ollama serve
 ```
 
 ### Step 3 — Run AKASHA
-
-**Terminal chat (demo mode — no Ollama needed):**
+You can launch the entire AKASHA system (Backend API + Electron UI) with a single command:
 ```bash
-python main.py
+.\scripts\launch_akasha.bat
 ```
-
-**Full AI mode (requires Ollama running):**
-Edit `main.py` line → `use_real_models=True`
-```bash
-python main.py
-```
-
-**Browser chat UI (Streamlit):**
-```bash
-streamlit run ui/app.py
-```
-Open http://localhost:8501 in your browser.
+*Alternatively, you can just double-click the **AKASHA** shortcut on your Desktop!*
 
 ---
 
-## Project structure
-```
-akasha/
-├── core/
-│   ├── emotion_detector.py   # Detects Hindi + English emotion
-│   ├── memory_system.py      # Persistent RAG memory
-│   └── router.py             # Routes to correct model tier
-├── personality/
-│   ├── honesty_layer.py      # Radical honesty system prompt
-│   └── mood_vector.py        # AKASHA's persistent emotional state
-├── ui/
-│   └── app.py                # Streamlit chat interface
-├── main.py                   # Master pipeline — connects everything
+## 🏗️ Modular Architecture (Core vs Modules)
+
+AKASHA is built on a highly secure, microservice-inspired architecture. 
+The **Core Brain** remains completely isolated, while **Modules** (like Vision or Voice) are developed independently by the team.
+
+```text
+AKASHA/
+├── akasha_core/                  # 🧠 The isolated core backend (DO NOT MODIFY)
+│   ├── api/                      # FastAPI endpoints
+│   ├── core/                     # Routers and Emotion Detectors
+│   ├── personality/              # Honesty layer & Mood tracking
+│   ├── voice/                    # TTS/Voice pipelines
+│   └── main.py                   # Master pipeline
+│
+├── akasha_electron/              # 💻 The frontend desktop app UI
+├── data/                         # 🗄️ Persistent storage (ChromaDB, Chats, Mood)
+├── extras/                       # 📁 Non-essential assets and scripts
+├── scripts/                      # ⚙️ Launch scripts and shortcut builders
 └── requirements.txt
 ```
 
+### How to build a module for AKASHA:
+1. Do **not** modify `akasha_core` directly.
+2. Build your module in a separate GitHub repository (e.g. `AKASHA_Modules`).
+3. Your module must communicate with the Core Brain entirely through the FastAPI endpoints (e.g., `http://127.0.0.1:8000/chat`).
+
 ---
 
-## What makes AKASHA different
+## 🌟 What makes AKASHA different
 
 | Feature | ChatGPT | Claude | AKASHA |
 |---------|---------|--------|--------|
@@ -78,22 +75,12 @@ akasha/
 | Adapts tone to your mood | No | No | Yes |
 | Says "I don't know" honestly | Rarely | Sometimes | Always |
 | Runs locally on your device | No | No | Yes |
-
----
-
-## The 4 model tiers
-
-| Tier | Model | Price | Daily limit |
-|------|-------|-------|-------------|
-| AKASHA SHRUTI | Phi-3 Mini | Free | 20 msg/day |
-| AKASHA BODHI | Llama 3.1 8B | Free | 40 msg/day |
-| AKASHA PRAJNA | Llama 3.1 70B | Paid | Unlimited |
-| AKASHA SIDDHI | Fine-tuned 70B | Premium | All features |
+| True Modular Architecture | No | No | Yes |
 
 ---
 
 ## Built by
-4 students at LJ Polytechnic, Ahmedabad, India.
+**Shivansh** & team at LJ Polytechnic, Ahmedabad, India.
 Starting April 2026.
 
 **"Intelligence that flows through all things."**
