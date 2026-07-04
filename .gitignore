@@ -1,0 +1,18 @@
+# Environments
+.venv/
+.venv_313/
+__pycache__/
+*.pyc
+
+# Data and Databases
+data/chroma_db/
+data/*.json
+data/*.log
+
+# Logs
+akasha_backend.log
+*.log
+
+# Electron / Node
+akasha_electron/node_modules/
+akasha_electron/dist/

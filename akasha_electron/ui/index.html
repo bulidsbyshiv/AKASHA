@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AKASHA — आकाश</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #080810;
+      --surface: #0F0F1A;
+      --surface2: #161622;
+      --border: rgba(255, 255, 255, 0.07);
+      --orange: #E05A00;
+      --orange-l: #FF8C40;
+      --orange-d: #B04500;
+      --gold: #FFD060;
+      --text: #E8E0D8;
+      --muted: #7A7068;
+      --dim: #3A3028;
+      --serif: 'Cormorant Garamond', serif;
+      --sans: 'DM Sans', sans-serif;
+      --r: 16px;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ══ SPLASH ══════════════════════════════════════════════════════ */
+    #splash {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    #splash svg {
+      width: 220px;
+      height: 220px;
+      margin-bottom: 1.8rem;
+      animation: scaleIn 0.8s ease forwards;
+    }
+
+    .ml {
+      stroke-dasharray: 600;
+      stroke-dashoffset: 600;
+      animation: draw 1.8s ease forwards;
+    }
+
+    .d1 {
+      animation-delay: .1s
+    }
+
+    .d2 {
+      animation-delay: .4s
+    }
+
+    .d3 {
+      animation-delay: .7s
+    }
+
+    .d4 {
+      animation-delay: 1s
+    }
+
+    .d5 {
+      animation-delay: 1.2s
+    }
+
+    .md {
+      opacity: 0;
+      animation: popIn .25s ease forwards
+    }
+
+    .t1 {
+      animation-delay: 1.4s
+    }
+
+    .t2 {
+      animation-delay: 1.5s
+    }
+
+    .t3 {
+      animation-delay: 1.6s
+    }
+
+    .t4 {
+      animation-delay: 1.7s
+    }
+
+    .t5 {
+      animation-delay: 1.8s
+    }
+
+    .t6 {
+      animation-delay: 1.9s
+    }
+
+    .t7 {
+      animation-delay: 2.0s
+    }
+
+    .t8 {
+      animation-delay: 2.1s
+    }
+
+    .t9 {
+      animation-delay: 2.2s
+    }
+
+    .t10 {
+      animation-delay: 2.3s
+    }
+
+    .t11 {
+      animation-delay: 2.4s
+    }
+
+    .t12 {
+      animation-delay: 2.5s
+    }
+
+    .t13 {
+      animation-delay: 2.6s
+    }
+
+    .gc {
+      animation: glowPulse 2s ease-in-out infinite
+    }
+
+    #splash h1 {
+      font-family: var(--serif);
+      font-size: 3.2rem;
+      font-weight: 300;
+      color: var(--orange);
+      letter-spacing: .2em;
+      opacity: 0;
+      text-shadow: 0 0 40px rgba(224, 90, 0, .5);
+      animation: fadeUp .8s ease 1.6s forwards;
+    }
+
+    .sp-script {
+      font-family: var(--serif);
+      font-size: 1rem;
+      color: #9A7050;
+      opacity: 0;
+      animation: fadeUp .8s ease 1.8s forwards;
+      margin-top: .2rem;
+    }
+
+    .sp-tag {
+      font-family: var(--serif);
+      font-size: .85rem;
+      color: #5A4030;
+      font-style: italic;
+      opacity: 0;
+      animation: fadeUp .8s ease 2s forwards;
+      margin-top: .5rem;
+    }
+
+    .sp-by {
+      font-size: .58rem;
+      color: var(--dim);
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      opacity: 0;
+      animation: fadeUp .8s ease 2.2s forwards;
+      margin-top: 1.4rem;
+    }
+
+    .lb {
+      width: 140px;
+      height: 1px;
+      background: rgba(255, 255, 255, .05);
+      margin: 1.2rem auto 0;
+      overflow: hidden;
+      opacity: 0;
+      animation: fadeIn .4s ease 2.1s forwards;
+    }
+
+    .lbf {
+      height: 100%;
+      background: linear-gradient(90deg, #7F50DD, var(--orange), var(--gold));
+      width: 0;
+      animation: loadBar 2s ease 2.1s forwards;
+    }
+
+    .it {
+      font-size: .56rem;
+      color: var(--dim);
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      opacity: 0;
+      margin-top: .4rem;
+      animation: fadeIn .4s ease 2.2s forwards, blink 1.2s ease 2.2s infinite;
+    }
+
+    /* ══ APP LAYOUT ══════════════════════════════════════════════════ */
+    #app {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    #app.on {
+      display: flex;
+    }
+
+    /* Titlebar drag region for macOS */
+    #titlebar {
+      height: 28px;
+      background: var(--surface);
+      -webkit-app-region: drag;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 1rem;
+      flex-shrink: 0;
+    }
+
+    .tb-title {
+      font-family: var(--serif);
+      font-size: .85rem;
+      color: var(--muted);
+      letter-spacing: .08em;
+    }
+
+    /* Header */
+    #header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .7rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: .8rem;
+    }
+
+    .hbrand {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+    }
+
+    .hlogo {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+
+    .hname {
+      font-family: var(--serif);
+      font-size: 1.3rem;
+      font-weight: 300;
+      color: var(--orange);
+      letter-spacing: .1em;
+      line-height: 1;
+    }
+
+    .hscript {
+      font-size: .6rem;
+      color: var(--muted);
+      letter-spacing: .05em;
+    }
+
+    .hright {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .sdot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4CAF50;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .sdot.off {
+      background: #555;
+      animation: none;
+    }
+
+    .stxt {
+      font-size: .68rem;
+      color: var(--muted);
+    }
+
+    /* API warning banner */
+    #api-warn {
+      display: none;
+      padding: .5rem 1rem;
+      background: rgba(196, 58, 26, .15);
+      border-bottom: 1px solid rgba(196, 58, 26, .3);
+      font-size: .72rem;
+      color: #E07060;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    #api-warn.show {
+      display: block;
+    }
+
+    #api-warn a {
+      color: var(--orange);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Emotion strip */
+    #ebar {
+      padding: .35rem 1rem;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .65rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .epill {
+      padding: 2px 10px;
+      border-radius: 99px;
+      font-size: .62rem;
+      font-weight: 500;
+      letter-spacing: .04em;
+    }
+
+    .mmini {
+      display: flex;
+      gap: .3rem;
+      margin-left: auto;
+    }
+
+    .mseg {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .mbar {
+      width: 26px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--border);
+    }
+
+    .mfill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--orange);
+      transition: width .5s ease;
+    }
+
+    .mlbl {
+      font-size: .5rem;
+      color: var(--dim);
+    }
+
+    /* Chat */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: .8rem;
+      display: flex;
+      flex-direction: column;
+      gap: .7rem;
+      scroll-behavior: smooth;
+    }
+
+    #chat::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    #chat::-webkit-scrollbar-thumb {
+      background: var(--dim);
+      border-radius: 99px;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 86%;
+      animation: msgIn .25s ease forwards;
+    }
+
+    .msg.u {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg.ak {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .bub {
+      padding: .6rem .9rem;
+      border-radius: var(--r);
+      line-height: 1.6;
+      font-size: .88rem;
+    }
+
+    .msg.u .bub {
+      background: #1A1218;
+      border: 1px solid rgba(255, 255, 255, .07);
+      border-bottom-right-radius: 3px;
+      color: var(--text);
+      user-select: text;
+    }
+
+    .msg.ak .bub {
+      background: #0F1420;
+      border: 1px solid rgba(255, 255, 255, .05);
+      border-left: 2px solid rgba(224, 90, 0, .4);
+      border-bottom-left-radius: 3px;
+      color: var(--text);
+      user-select: text;
+    }
+
+    .mmeta {
+      font-size: .58rem;
+      color: var(--muted);
+      margin-top: 2px;
+      padding: 0 3px;
+    }
+
+    .tybub {
+      background: #0F1420;
+      border: 1px solid rgba(255, 255, 255, .05);
+      border-left: 2px solid rgba(224, 90, 0, .4);
+      border-radius: var(--r);
+      border-bottom-left-radius: 3px;
+      padding: .7rem .9rem;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .tyd {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--orange);
+      animation: tyBounce 1.2s ease-in-out infinite;
+    }
+
+    .tyd:nth-child(2) {
+      animation-delay: .15s
+    }
+
+    .tyd:nth-child(3) {
+      animation-delay: .3s
+    }
+
+    /* Input */
+    #iarea {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: .6rem .8rem;
+    }
+
+    .irow {
+      display: flex;
+      align-items: flex-end;
+      gap: .5rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: .45rem .45rem .45rem .9rem;
+      transition: border-color .2s;
+    }
+
+    .irow:focus-within {
+      border-color: rgba(224, 90, 0, .4);
+    }
+
+    #minput {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: .88rem;
+      resize: none;
+      max-height: 100px;
+      min-height: 22px;
+      line-height: 1.5;
+      padding: 0;
+      user-select: text;
+    }
+
+    #minput::placeholder {
+      color: var(--muted);
+    }
+
+    .ibtn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all .15s;
+      font-size: .9rem;
+    }
+
+    #bsend {
+      background: var(--orange);
+      color: #fff;
+    }
+
+    #bsend:hover {
+      background: var(--orange-l);
+    }
+
+    #bsend:active {
+      transform: scale(.92);
+      background: var(--orange-d);
+    }
+
+    #bsend:disabled {
+      background: var(--dim);
+      cursor: default;
+    }
+
+    #bvoice {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    #bvoice:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+    }
+
+    #bvoice.rec {
+      background: rgba(224, 90, 0, .2);
+      border-color: var(--orange);
+      color: var(--orange);
+      animation: recPulse 1s ease-in-out infinite;
+    }
+
+    #bvoice:active {
+      transform: scale(.92);
+    }
+
+    /* Animations */
+    @keyframes draw {
+      to {
+        stroke-dashoffset: 0
+      }
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0)
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1)
+      }
+    }
+
+    @keyframes glowPulse {
+
+      0%,
+      100% {
+        opacity: .7
+      }
+
+      50% {
+        opacity: 1
+      }
+    }
+
+    @keyframes scaleIn {
+      from {
+        opacity: 0;
+        transform: scale(.8)
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1)
+      }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    @keyframes fadeIn {
+      to {
+        opacity: 1
+      }
+    }
+
+    @keyframes loadBar {
+      to {
+        width: 100%
+      }
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: .3
+      }
+
+      50% {
+        opacity: 1
+      }
+    }
+
+    @keyframes msgIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    @keyframes tyBounce {
+
+      0%,
+      100% {
+        transform: translateY(0)
+      }
+
+      50% {
+        transform: translateY(-4px)
+      }
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .4
+      }
+    }
+
+    @keyframes recPulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(224, 90, 0, .4)
+      }
+
+      50% {
+        box-shadow: 0 0 0 7px rgba(224, 90, 0, 0)
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- SPLASH -->
+  <div id="splash">
+    <svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="cg" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FFF" />
+          <stop offset="40%" stop-color="#FFE578" />
+          <stop offset="100%" stop-color="#E05A00" stop-opacity="0" />
+        </radialGradient>
+        <filter id="gf">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <g stroke="#C04000" stroke-width="0.4" opacity="0.2" fill="none">
+        <line class="ml d1" x1="140" y1="6" x2="252" y2="78" />
+        <line class="ml d1" x1="252" y1="78" x2="252" y2="202" />
+        <line class="ml d1" x1="252" y1="202" x2="140" y2="274" />
+        <line class="ml d1" x1="140" y1="274" x2="28" y2="202" />
+        <line class="ml d1" x1="28" y1="202" x2="28" y2="78" />
+        <line class="ml d1" x1="28" y1="78" x2="140" y2="6" />
+        <line class="ml d1" x1="140" y1="6" x2="252" y2="202" />
+        <line class="ml d1" x1="140" y1="6" x2="28" y2="202" />
+        <line class="ml d1" x1="252" y1="78" x2="28" y2="202" />
+        <line class="ml d1" x1="252" y1="78" x2="28" y2="78" />
+        <line class="ml d1" x1="252" y1="202" x2="28" y2="78" />
+        <line class="ml d1" x1="140" y1="274" x2="252" y2="78" />
+        <line class="ml d1" x1="140" y1="274" x2="28" y2="78" />
+      </g>
+      <g stroke="#D05000" stroke-width="0.7" opacity="0.45" fill="none">
+        <line class="ml d2" x1="140" y1="70" x2="252" y2="78" />
+        <line class="ml d2" x1="140" y1="70" x2="28" y2="78" />
+        <line class="ml d2" x1="201" y1="105" x2="252" y2="78" />
+        <line class="ml d2" x1="201" y1="105" x2="252" y2="202" />
+        <line class="ml d2" x1="201" y1="175" x2="252" y2="202" />
+        <line class="ml d2" x1="201" y1="175" x2="140" y2="274" />
+        <line class="ml d2" x1="140" y1="210" x2="140" y2="274" />
+        <line class="ml d2" x1="79" y1="175" x2="140" y2="274" />
+        <line class="ml d2" x1="79" y1="175" x2="28" y2="202" />
+        <line class="ml d2" x1="79" y1="105" x2="28" y2="202" />
+        <line class="ml d2" x1="79" y1="105" x2="28" y2="78" />
+        <line class="ml d2" x1="140" y1="70" x2="140" y2="6" />
+      </g>
+      <g stroke="#E87020" stroke-width="1" opacity="0.7" fill="none">
+        <line class="ml d3" x1="140" y1="70" x2="201" y2="105" />
+        <line class="ml d3" x1="201" y1="105" x2="201" y2="175" />
+        <line class="ml d3" x1="201" y1="175" x2="140" y2="210" />
+        <line class="ml d3" x1="140" y1="210" x2="79" y2="175" />
+        <line class="ml d3" x1="79" y1="175" x2="79" y2="105" />
+        <line class="ml d3" x1="79" y1="105" x2="140" y2="70" />
+      </g>
+      <g stroke="#FF8C30" stroke-width="2" opacity="0.9" fill="none" filter="url(#gf)">
+        <line class="ml d4" x1="140" y1="70" x2="201" y2="175" />
+        <line class="ml d4" x1="201" y1="175" x2="79" y2="175" />
+        <line class="ml d4" x1="79" y1="175" x2="140" y2="70" />
+      </g>
+      <g stroke="#C05010" stroke-width="1.6" opacity="0.85" fill="none">
+        <line class="ml d4" x1="140" y1="210" x2="201" y2="105" />
+        <line class="ml d4" x1="201" y1="105" x2="79" y2="105" />
+        <line class="ml d4" x1="79" y1="105" x2="140" y2="210" />
+      </g>
+      <g stroke="#FF9040" stroke-width="1.2" opacity="0.65" fill="none">
+        <line class="ml d5" x1="140" y1="70" x2="140" y2="210" />
+        <line class="ml d5" x1="79" y1="105" x2="201" y2="175" />
+        <line class="ml d5" x1="201" y1="105" x2="79" y2="175" />
+      </g>
+      <g fill="#D05000" filter="url(#gf)">
+        <circle class="md t1" cx="140" cy="6" r="4" />
+        <circle class="md t2" cx="252" cy="78" r="4" />
+        <circle class="md t3" cx="252" cy="202" r="4" />
+        <circle class="md t4" cx="140" cy="274" r="4" />
+        <circle class="md t5" cx="28" cy="202" r="4" />
+        <circle class="md t6" cx="28" cy="78" r="4" />
+      </g>
+      <g fill="#FF8030" filter="url(#gf)">
+        <circle class="md t7" cx="140" cy="70" r="3.5" />
+        <circle class="md t8" cx="201" cy="105" r="3.5" />
+        <circle class="md t9" cx="201" cy="175" r="3.5" />
+        <circle class="md t10" cx="140" cy="210" r="3.5" />
+        <circle class="md t11" cx="79" cy="175" r="3.5" />
+        <circle class="md t12" cx="79" cy="105" r="3.5" />
+        <circle class="md t13" cx="140" cy="140" r="3" />
+      </g>
+      <circle class="gc" cx="140" cy="140" r="16" fill="url(#cg)" filter="url(#gf)" />
+      <circle cx="140" cy="140" r="4.5" fill="#FFF" opacity=".95" filter="url(#gf)" />
+    </svg>
+    <h1>AKASHA</h1>
+    <p class="sp-script">आकाश</p>
+    <p class="sp-tag">The only AI that tells you the truth.</p>
+    <p class="sp-by">Built by Shivansh &amp; Team</p>
+    <div class="lb">
+      <div class="lbf"></div>
+    </div>
+    <p class="it">Initialising</p>
+  </div>
+
+  <!-- APP -->
+  <div id="app">
+    <div id="titlebar"><span class="tb-title">AKASHA — आकाश</span></div>
+
+    <div id="header">
+      <div class="hbrand">
+        <svg class="hlogo" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#E05A00" fill="none">
+            <line x1="30" y1="2" x2="54" y2="16" stroke-width="0.8" opacity="0.5" />
+            <line x1="54" y1="16" x2="54" y2="44" stroke-width="0.8" opacity="0.5" />
+            <line x1="54" y1="44" x2="30" y2="58" stroke-width="0.8" opacity="0.5" />
+            <line x1="30" y1="58" x2="6" y2="44" stroke-width="0.8" opacity="0.5" />
+            <line x1="6" y1="44" x2="6" y2="16" stroke-width="0.8" opacity="0.5" />
+            <line x1="6" y1="16" x2="30" y2="2" stroke-width="0.8" opacity="0.5" />
+            <line x1="30" y1="14" x2="43" y2="22" stroke-width="1" opacity="0.8" />
+            <line x1="43" y1="22" x2="43" y2="38" stroke-width="1" opacity="0.8" />
+            <line x1="43" y1="38" x2="30" y2="46" stroke-width="1" opacity="0.8" />
+            <line x1="30" y1="46" x2="17" y2="38" stroke-width="1" opacity="0.8" />
+            <line x1="17" y1="38" x2="17" y2="22" stroke-width="1" opacity="0.8" />
+            <line x1="17" y1="22" x2="30" y2="14" stroke-width="1" opacity="0.8" />
+            <line x1="30" y1="14" x2="43" y2="38" stroke-width="1.5" opacity="0.9" />
+            <line x1="43" y1="38" x2="17" y2="38" stroke-width="1.5" opacity="0.9" />
+            <line x1="17" y1="38" x2="30" y2="14" stroke-width="1.5" opacity="0.9" />
+            <line x1="30" y1="46" x2="43" y2="22" stroke-width="1.2" opacity="0.8" />
+            <line x1="43" y1="22" x2="17" y2="22" stroke-width="1.2" opacity="0.8" />
+            <line x1="17" y1="22" x2="30" y2="46" stroke-width="1.2" opacity="0.8" />
+          </g>
+          <circle cx="30" cy="30" r="3" fill="#FF8C30" opacity="0.9" />
+        </svg>
+        <div>
+          <div class="hname">AKASHA</div>
+          <div class="hscript">आकाश · v0.1</div>
+        </div>
+      </div>
+      <div class="hright">
+        <div class="sdot" id="sdot"></div>
+        <span class="stxt" id="stxt">connecting</span>
+      </div>
+    </div>
+
+    <div id="api-warn">
+      AKASHA backend not running.
+      <a onclick="showStartup()">How to start it</a>
+    </div>
+
+    <div id="ebar">
+      <span style="color:var(--muted)">Mood</span>
+      <span class="epill" id="epill" style="background:rgba(106,86,96,.2);color:#7A7068">NEUTRAL</span>
+      <div class="mmini">
+        <div class="mseg">
+          <div class="mlbl">W</div>
+          <div class="mbar">
+            <div class="mfill" id="mw" style="width:70%"></div>
+          </div>
+        </div>
+        <div class="mseg">
+          <div class="mlbl">E</div>
+          <div class="mbar">
+            <div class="mfill" id="me" style="width:75%"></div>
+          </div>
+        </div>
+        <div class="mseg">
+          <div class="mlbl">P</div>
+          <div class="mbar">
+            <div class="mfill" id="mp" style="width:90%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="chat"></div>
+
+    <div id="iarea">
+      <div class="irow">
+        <textarea id="minput" rows="1" placeholder="Talk to AKASHA in Hindi or English…" oninput="ar(this)"
+          onkeydown="hk(event)"></textarea>
+        <button class="ibtn" id="bvoice" onclick="tv()" title="Voice">🎤</button>
+        <button class="ibtn" id="bsend" onclick="send()" title="Send">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : window.location.origin;
+    const UID = 'desktop_user';
+
+    const ES = {
+      sad: { bg: 'rgba(21,88,160,.15)', c: '#5B9BD5' },
+      happy: { bg: 'rgba(29,122,80,.15)', c: '#4CAF80' },
+      angry: { bg: 'rgba(196,58,26,.15)', c: '#E07060' },
+      anxious: { bg: 'rgba(154,96,0,.15)', c: '#D4A050' },
+      sarcasm: { bg: 'rgba(90,85,80,.15)', c: '#A09888' },
+      rude: { bg: 'rgba(196,58,26,.15)', c: '#E07060' },
+      neutral: { bg: 'rgba(106,86,96,.2)', c: '#7A7068' },
+    };
+
+    // Splash → App
+    setTimeout(() => {
+      const s = document.getElementById('splash');
+      s.style.transition = 'opacity 0.5s ease';
+      s.style.opacity = '0';
+      setTimeout(() => {
+        s.style.display = 'none';
+        document.getElementById('app').classList.add('on');
+        ping();
+        setInterval(ping, 6000);
+        addMsg('ak', 'Hi, I\'m AKASHA — आकाश. Built by Shivansh and team. I\'m not here to make you feel good. I\'m here to tell you the truth. What\'s on your mind?', 'neutral', 'system');
+        document.getElementById('minput').focus();
+      }, 500);
+    }, 4200);
+
+
+
+
+    async function ping() {
+      try {
+        const r = await fetch(API + '/health', { signal: AbortSignal.timeout(8000) });
+        setStatus(r.ok);
+      } catch { setStatus(false); }
+    }
+
+    function setStatus(ok) {
+      document.getElementById('sdot').className = 'sdot' + (ok ? '' : ' off');
+      document.getElementById('stxt').textContent = ok ? 'connected' : 'offline';
+      document.getElementById('api-warn').className = ok ? 'show' === 'show' ? '' : '' : 'show';
+      if (!ok) document.getElementById('api-warn').classList.add('show');
+      else document.getElementById('api-warn').classList.remove('show');
+    }
+
+    function showStartup() {
+      addMsg('ak',
+        'To start AKASHA:\n1. Open Command Prompt\n2. cd to your akasha folder\n3. Run: python -m uvicorn api.main:app --port 8000\n\nKeep that window open while using the app.',
+        'neutral', 'system');
+    }
+
+    function addMsg(role, text, emotion, model) {
+      const chat = document.getElementById('chat');
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      const bub = document.createElement('div');
+      bub.className = 'bub';
+      bub.style.whiteSpace = 'pre-wrap';
+      bub.textContent = text;
+      const meta = document.createElement('div');
+      meta.className = 'mmeta';
+      meta.textContent = role === 'u' ? 'You' : 'AKASHA · ' + (model || '—');
+      div.appendChild(bub);
+      div.appendChild(meta);
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      if (emotion && role === 'ak') upEmotion(emotion);
+      return div;
+    }
+
+    function showTyping() {
+      const chat = document.getElementById('chat');
+      const div = document.createElement('div');
+      div.className = 'msg ak'; div.id = 'ty';
+      div.innerHTML = '<div class="tybub"><div class="tyd"></div><div class="tyd"></div><div class="tyd"></div></div>';
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+    function rmTyping() { const e = document.getElementById('ty'); if (e) e.remove(); }
+
+    function upEmotion(e) {
+      const p = document.getElementById('epill');
+      const s = ES[e] || ES.neutral;
+      p.textContent = e.toUpperCase();
+      p.style.background = s.bg;
+      p.style.color = s.c;
+    }
+    function upMood(m) {
+      if (!m) return;
+      document.getElementById('mw').style.width = (m.warmth * 100) + '%';
+      document.getElementById('me').style.width = (m.energy * 100) + '%';
+      document.getElementById('mp').style.width = (m.patience * 100) + '%';
+    }
+
+    async function send() {
+      const inp = document.getElementById('minput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = ''; inp.style.height = 'auto';
+      document.getElementById('bsend').disabled = true;
+      addMsg('u', text);
+      showTyping();
+      try {
+        const r = await fetch(API + '/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, user_id: UID, use_real_models: true }),
+        });
+        const d = await r.json();
+        rmTyping();
+        addMsg('ak', d.response, d.emotion, d.model);
+        upMood(d.mood);
+        if (d.audio_base64) {
+          const audio = new Audio("data:audio/mp3;base64," + d.audio_base64);
+          audio.play().catch(e => console.error("TTS play failed:", e));
+        }
+        setStatus(true);
+      } catch {
+        rmTyping();
+        addMsg('ak', 'Cannot reach backend. Open Command Prompt and run:\npython -m uvicorn api.main:app --port 8000', 'neutral', 'error');
+        setStatus(false);
+      }
+      document.getElementById('bsend').disabled = false;
+      inp.focus();
+    }
+
+    let rec = false, mr = null, ac = [];
+
+    async function tv() {
+      rec ? stopRec() : startRec();
+    }
+
+    async function startRec() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mr = new MediaRecorder(stream); ac = [];
+        mr.ondataavailable = e => ac.push(e.data);
+        mr.onstop = sendVoice;
+        mr.start(); rec = true;
+        document.getElementById('bvoice').classList.add('rec');
+        document.getElementById('bvoice').textContent = '⏹';
+      } catch {
+        addMsg('ak', 'Microphone access denied.', 'neutral', 'system');
+      }
+    }
+    function stopRec() {
+      if (mr && rec) {
+        mr.stop(); mr.stream.getTracks().forEach(t => t.stop());
+        rec = false;
+        document.getElementById('bvoice').classList.remove('rec');
+        document.getElementById('bvoice').textContent = '🎤';
+      }
+    }
+    async function sendVoice() {
+      const blob = new Blob(ac, { type: 'audio/webm' });
+      const form = new FormData();
+      form.append('file', blob, 'voice.webm');
+      addMsg('u', '🎤 Voice message');
+      showTyping();
+      try {
+        const r = await fetch(API + '/voice/chat?user_id=' + UID + '&use_real_models=true',
+          { method: 'POST', body: form });
+        const d = await r.json();
+        rmTyping();
+        if (d.transcribed_text) {
+          const msgs = document.querySelectorAll('.msg.u');
+          if (msgs.length) msgs[msgs.length - 1].querySelector('.bub').textContent = '🎤 ' + d.transcribed_text;
+        }
+        addMsg('ak', d.response, d.emotion, d.model);
+        upMood(d.mood);
+        if (d.audio_base64) {
+          const audio = new Audio("data:audio/mp3;base64," + d.audio_base64);
+          audio.play().catch(e => console.error("TTS play failed:", e));
+        }
+      } catch {
+        rmTyping();
+        addMsg('ak', 'Voice failed. Check backend is running.', 'neutral', 'error');
+      }
+    }
+
+    function ar(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+    }
+    function hk(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    }
+  </script>
+</body>
+
+</html>

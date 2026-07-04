@@ -1,0 +1,16 @@
+ollama
+chromadb
+sentence-transformers
+streamlit
+fastapi
+uvicorn
+transformers
+torch
+requests
+numpy
+python-multipart
+gTTS
+openai-whisper
+sentencepiece
+protobuf
+openai

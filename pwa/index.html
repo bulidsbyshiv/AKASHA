@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#E05A00">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AKASHA">
+  <meta name="description" content="The only AI that tells you the truth.">
+  <title>AKASHA — आकाश</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Variables ── */
+    :root {
+      --bg:        #080810;
+      --surface:   #0F0F1A;
+      --surface2:  #161622;
+      --border:    rgba(255,255,255,0.07);
+      --orange:    #E05A00;
+      --orange-l:  #FF8C40;
+      --orange-d:  #B04500;
+      --gold:      #FFD060;
+      --text:      #E8E0D8;
+      --text-muted:#7A7068;
+      --text-dim:  #3A3028;
+      --user-bg:   #1A1218;
+      --akasha-bg: #0F1420;
+      --akasha-b:  rgba(224,90,0,0.4);
+      --serif:     'Cormorant Garamond', serif;
+      --sans:      'DM Sans', sans-serif;
+      --radius:    18px;
+      --safe-b:    env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* ══════════════════════════════════════════════════════
+       SPLASH SCREEN
+    ══════════════════════════════════════════════════════ */
+    #splash {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    #splash svg {
+      width: min(260px, 65vw);
+      height: min(260px, 65vw);
+      margin-bottom: 2rem;
+      animation: scaleIn 0.8s ease forwards;
+    }
+
+    .m-line {
+      stroke-dasharray: 600;
+      stroke-dashoffset: 600;
+      animation: draw 1.8s ease forwards;
+    }
+    .d1 { animation-delay: 0.1s; }
+    .d2 { animation-delay: 0.4s; }
+    .d3 { animation-delay: 0.7s; }
+    .d4 { animation-delay: 1.0s; }
+    .d5 { animation-delay: 1.2s; }
+
+    .mdot { opacity: 0; animation: popIn 0.25s ease forwards; }
+    .dt1  { animation-delay: 1.4s; } .dt2  { animation-delay: 1.5s; }
+    .dt3  { animation-delay: 1.6s; } .dt4  { animation-delay: 1.7s; }
+    .dt5  { animation-delay: 1.8s; } .dt6  { animation-delay: 1.9s; }
+    .dt7  { animation-delay: 2.0s; } .dt8  { animation-delay: 2.1s; }
+    .dt9  { animation-delay: 2.2s; } .dt10 { animation-delay: 2.3s; }
+    .dt11 { animation-delay: 2.4s; } .dt12 { animation-delay: 2.5s; }
+    .dt13 { animation-delay: 2.6s; }
+
+    .gcore { animation: glowPulse 2s ease-in-out infinite; }
+
+    #splash h1 {
+      font-family: var(--serif);
+      font-size: clamp(2.8rem, 10vw, 4rem);
+      font-weight: 300;
+      color: var(--orange);
+      letter-spacing: 0.2em;
+      opacity: 0;
+      text-shadow: 0 0 40px rgba(224,90,0,0.5);
+      animation: fadeUp 0.8s ease 1.6s forwards;
+    }
+    #splash .script {
+      font-family: var(--serif);
+      font-size: 1.1rem;
+      color: #9A7050;
+      letter-spacing: 0.06em;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 1.8s forwards;
+      margin-top: 0.2rem;
+    }
+    #splash .tagline {
+      font-family: var(--serif);
+      font-size: 0.9rem;
+      color: #5A4030;
+      font-style: italic;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 2.0s forwards;
+      margin-top: 0.6rem;
+    }
+    #splash .builder {
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 2.2s forwards;
+      margin-top: 1.6rem;
+    }
+    .load-bar {
+      width: 140px; height: 1px;
+      background: rgba(255,255,255,0.05);
+      margin: 1.4rem auto 0;
+      overflow: hidden;
+      opacity: 0;
+      animation: fadeIn 0.4s ease 2.1s forwards;
+    }
+    .load-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7F50DD, var(--orange), var(--gold));
+      width: 0;
+      animation: loadBar 2s ease 2.1s forwards;
+    }
+    .init-text {
+      font-size: 0.58rem;
+      color: var(--text-dim);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      opacity: 0;
+      margin-top: 0.5rem;
+      animation: fadeIn 0.4s ease 2.2s forwards, blink 1.2s ease 2.2s infinite;
+    }
+
+    /* ══════════════════════════════════════════════════════
+       MAIN APP
+    ══════════════════════════════════════════════════════ */
+    #app {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+    }
+    #app.visible { display: flex; }
+
+    /* ── Header ── */
+    #header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.8rem 1rem;
+      padding-top: max(0.8rem, env(safe-area-inset-top));
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 0.8rem;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .header-logo {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+    .header-name {
+      font-family: var(--serif);
+      font-size: 1.4rem;
+      font-weight: 300;
+      color: var(--orange);
+      letter-spacing: 0.1em;
+      line-height: 1;
+    }
+    .header-script {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #4CAF50;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .status-dot.offline { background: #666; animation: none; }
+
+    /* ── Emotion bar ── */
+    #emotion-bar {
+      padding: 0.4rem 1rem;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      min-height: 32px;
+      transition: all 0.3s ease;
+    }
+    .emotion-pill {
+      padding: 2px 10px;
+      border-radius: 99px;
+      font-size: 0.65rem;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+    }
+    .mood-mini {
+      display: flex;
+      gap: 0.3rem;
+      margin-left: auto;
+    }
+    .mood-seg {
+      width: 28px; height: 3px;
+      border-radius: 99px;
+      background: var(--border);
+    }
+    .mood-seg-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--orange);
+      transition: width 0.5s ease;
+    }
+
+    /* ── Chat area ── */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+    #chat::-webkit-scrollbar { display: none; }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 88%;
+      animation: msgIn 0.3s ease forwards;
+    }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.akasha { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius);
+      line-height: 1.6;
+      font-size: 0.92rem;
+    }
+    .msg.user .bubble {
+      background: var(--user-bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-bottom-right-radius: 4px;
+      color: var(--text);
+    }
+    .msg.akasha .bubble {
+      background: var(--akasha-bg);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-left: 2px solid var(--akasha-b);
+      border-bottom-left-radius: 4px;
+      color: var(--text);
+    }
+    .msg-meta {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+      padding: 0 4px;
+    }
+
+    /* Typing indicator */
+    .typing-bubble {
+      background: var(--akasha-bg);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-left: 2px solid var(--akasha-b);
+      border-radius: var(--radius);
+      border-bottom-left-radius: 4px;
+      padding: 0.8rem 1rem;
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .typing-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--orange);
+      animation: typingBounce 1.2s ease-in-out infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+    /* ── Input area ── */
+    #input-area {
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 0.7rem 1rem;
+      padding-bottom: max(0.7rem, calc(var(--safe-b) + 0.7rem));
+    }
+    .input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.6rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      transition: border-color 0.2s;
+    }
+    .input-row:focus-within {
+      border-color: rgba(224,90,0,0.4);
+    }
+    #msg-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      resize: none;
+      max-height: 120px;
+      min-height: 24px;
+      line-height: 1.5;
+      padding: 0;
+    }
+    #msg-input::placeholder { color: var(--text-muted); }
+
+    .btn-icon {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s;
+      font-size: 1rem;
+    }
+    #btn-send {
+      background: var(--orange);
+      color: white;
+    }
+    #btn-send:active { transform: scale(0.93); background: var(--orange-d); }
+    #btn-send:disabled { background: var(--text-dim); cursor: default; }
+
+    #btn-voice {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    #btn-voice.recording {
+      background: rgba(224,90,0,0.2);
+      border-color: var(--orange);
+      color: var(--orange);
+      animation: recordPulse 1s ease-in-out infinite;
+    }
+    #btn-voice:active { transform: scale(0.93); }
+
+    /* ── Server config modal ── */
+    #config-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      z-index: 500;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    #config-modal.open { display: flex; }
+    .config-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px 24px 0 0;
+      padding: 1.5rem 1.5rem calc(1.5rem + var(--safe-b));
+      width: 100%;
+      max-width: 480px;
+      animation: slideUp 0.3s ease forwards;
+    }
+    .config-sheet h3 {
+      font-family: var(--serif);
+      font-size: 1.4rem;
+      font-weight: 300;
+      color: var(--orange);
+      margin-bottom: 0.3rem;
+    }
+    .config-sheet p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+    .config-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      outline: none;
+      margin-bottom: 0.8rem;
+    }
+    .config-input:focus { border-color: rgba(224,90,0,0.5); }
+    .btn-primary {
+      width: 100%;
+      padding: 0.85rem;
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary:active { transform: scale(0.98); background: var(--orange-d); }
+    .btn-secondary {
+      width: 100%;
+      padding: 0.75rem;
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: var(--sans);
+      font-size: 0.85rem;
+      cursor: pointer;
+      margin-top: 0.5rem;
+    }
+
+    /* ── Animations ── */
+    @keyframes draw         { to { stroke-dashoffset: 0; } }
+    @keyframes popIn        { from { opacity:0; transform:scale(0); } to { opacity:1; transform:scale(1); } }
+    @keyframes glowPulse    { 0%,100%{ opacity:0.7; } 50%{ opacity:1; } }
+    @keyframes scaleIn      { from { opacity:0; transform:scale(0.8); } to { opacity:1; transform:scale(1); } }
+    @keyframes fadeUp       { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeIn       { to { opacity:1; } }
+    @keyframes loadBar      { to { width:100%; } }
+    @keyframes blink        { 0%,100%{ opacity:0.3; } 50%{ opacity:1; } }
+    @keyframes msgIn        { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes typingBounce { 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-4px); } }
+    @keyframes pulse        { 0%,100%{ opacity:1; } 50%{ opacity:0.4; } }
+    @keyframes recordPulse  { 0%,100%{ box-shadow:0 0 0 0 rgba(224,90,0,0.4); } 50%{ box-shadow:0 0 0 8px rgba(224,90,0,0); } }
+    @keyframes slideUp      { from { transform:translateY(100%); } to { transform:translateY(0); } }
+  </style>
+</head>
+<body>
+
+<!-- ══ SPLASH ═══════════════════════════════════════════════════════════ -->
+<div id="splash">
+  <svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="cg" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FFFFFF"/>
+        <stop offset="40%"  stop-color="#FFE578"/>
+        <stop offset="100%" stop-color="#E05A00" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="gf">
+        <feGaussianBlur stdDeviation="3" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g stroke="#C04000" stroke-width="0.4" opacity="0.2" fill="none">
+      <line class="m-line d1" x1="140" y1="6"   x2="252" y2="78"/>
+      <line class="m-line d1" x1="252" y1="78"  x2="252" y2="202"/>
+      <line class="m-line d1" x1="252" y1="202" x2="140" y2="274"/>
+      <line class="m-line d1" x1="140" y1="274" x2="28"  y2="202"/>
+      <line class="m-line d1" x1="28"  y1="202" x2="28"  y2="78"/>
+      <line class="m-line d1" x1="28"  y1="78"  x2="140" y2="6"/>
+      <line class="m-line d1" x1="140" y1="6"   x2="252" y2="202"/>
+      <line class="m-line d1" x1="140" y1="6"   x2="28"  y2="202"/>
+      <line class="m-line d1" x1="252" y1="78"  x2="28"  y2="202"/>
+      <line class="m-line d1" x1="252" y1="78"  x2="28"  y2="78"/>
+      <line class="m-line d1" x1="252" y1="202" x2="28"  y2="78"/>
+      <line class="m-line d1" x1="140" y1="274" x2="252" y2="78"/>
+      <line class="m-line d1" x1="140" y1="274" x2="28"  y2="78"/>
+    </g>
+    <g stroke="#D05000" stroke-width="0.7" opacity="0.45" fill="none">
+      <line class="m-line d2" x1="140" y1="70"  x2="252" y2="78"/>
+      <line class="m-line d2" x1="140" y1="70"  x2="28"  y2="78"/>
+      <line class="m-line d2" x1="201" y1="105" x2="252" y2="78"/>
+      <line class="m-line d2" x1="201" y1="105" x2="252" y2="202"/>
+      <line class="m-line d2" x1="201" y1="175" x2="252" y2="202"/>
+      <line class="m-line d2" x1="201" y1="175" x2="140" y2="274"/>
+      <line class="m-line d2" x1="140" y1="210" x2="140" y2="274"/>
+      <line class="m-line d2" x1="79"  y1="175" x2="140" y2="274"/>
+      <line class="m-line d2" x1="79"  y1="175" x2="28"  y2="202"/>
+      <line class="m-line d2" x1="79"  y1="105" x2="28"  y2="202"/>
+      <line class="m-line d2" x1="79"  y1="105" x2="28"  y2="78"/>
+      <line class="m-line d2" x1="140" y1="70"  x2="140" y2="6"/>
+    </g>
+    <g stroke="#E87020" stroke-width="1" opacity="0.7" fill="none">
+      <line class="m-line d3" x1="140" y1="70"  x2="201" y2="105"/>
+      <line class="m-line d3" x1="201" y1="105" x2="201" y2="175"/>
+      <line class="m-line d3" x1="201" y1="175" x2="140" y2="210"/>
+      <line class="m-line d3" x1="140" y1="210" x2="79"  y2="175"/>
+      <line class="m-line d3" x1="79"  y1="175" x2="79"  y2="105"/>
+      <line class="m-line d3" x1="79"  y1="105" x2="140" y2="70"/>
+    </g>
+    <g stroke="#FF8C30" stroke-width="2" opacity="0.9" fill="none" filter="url(#gf)">
+      <line class="m-line d4" x1="140" y1="70"  x2="201" y2="175"/>
+      <line class="m-line d4" x1="201" y1="175" x2="79"  y2="175"/>
+      <line class="m-line d4" x1="79"  y1="175" x2="140" y2="70"/>
+    </g>
+    <g stroke="#C05010" stroke-width="1.6" opacity="0.85" fill="none">
+      <line class="m-line d4" x1="140" y1="210" x2="201" y2="105"/>
+      <line class="m-line d4" x1="201" y1="105" x2="79"  y2="105"/>
+      <line class="m-line d4" x1="79"  y1="105" x2="140" y2="210"/>
+    </g>
+    <g stroke="#FF9040" stroke-width="1.2" opacity="0.65" fill="none">
+      <line class="m-line d5" x1="140" y1="70"  x2="140" y2="210"/>
+      <line class="m-line d5" x1="79"  y1="105" x2="201" y2="175"/>
+      <line class="m-line d5" x1="201" y1="105" x2="79"  y2="175"/>
+    </g>
+    <g fill="#D05000" filter="url(#gf)">
+      <circle class="mdot dt1"  cx="140" cy="6"   r="4"/>
+      <circle class="mdot dt2"  cx="252" cy="78"  r="4"/>
+      <circle class="mdot dt3"  cx="252" cy="202" r="4"/>
+      <circle class="mdot dt4"  cx="140" cy="274" r="4"/>
+      <circle class="mdot dt5"  cx="28"  cy="202" r="4"/>
+      <circle class="mdot dt6"  cx="28"  cy="78"  r="4"/>
+    </g>
+    <g fill="#FF8030" filter="url(#gf)">
+      <circle class="mdot dt7"  cx="140" cy="70"  r="3.5"/>
+      <circle class="mdot dt8"  cx="201" cy="105" r="3.5"/>
+      <circle class="mdot dt9"  cx="201" cy="175" r="3.5"/>
+      <circle class="mdot dt10" cx="140" cy="210" r="3.5"/>
+      <circle class="mdot dt11" cx="79"  cy="175" r="3.5"/>
+      <circle class="mdot dt12" cx="79"  cy="105" r="3.5"/>
+      <circle class="mdot dt13" cx="140" cy="140" r="3"/>
+    </g>
+    <circle class="gcore" cx="140" cy="140" r="16" fill="url(#cg)" filter="url(#gf)"/>
+    <circle cx="140" cy="140" r="4.5" fill="#FFFFFF" opacity="0.95" filter="url(#gf)"/>
+  </svg>
+
+  <h1>AKASHA</h1>
+  <p class="script">आकाश</p>
+  <p class="tagline">The only AI that tells you the truth.</p>
+  <p class="builder">Built by Shivansh &amp; Team</p>
+  <div class="load-bar"><div class="load-fill"></div></div>
+  <p class="init-text">Initialising</p>
+</div>
+
+<!-- ══ MAIN APP ══════════════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- Header -->
+  <div id="header">
+    <div class="header-brand">
+      <svg class="header-logo" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#E05A00" fill="none">
+          <line x1="30" y1="2"  x2="54" y2="16" stroke-width="0.8" opacity="0.5"/>
+          <line x1="54" y1="16" x2="54" y2="44" stroke-width="0.8" opacity="0.5"/>
+          <line x1="54" y1="44" x2="30" y2="58" stroke-width="0.8" opacity="0.5"/>
+          <line x1="30" y1="58" x2="6"  y2="44" stroke-width="0.8" opacity="0.5"/>
+          <line x1="6"  y1="44" x2="6"  y2="16" stroke-width="0.8" opacity="0.5"/>
+          <line x1="6"  y1="16" x2="30" y2="2"  stroke-width="0.8" opacity="0.5"/>
+          <line x1="30" y1="14" x2="43" y2="22" stroke-width="1" opacity="0.8"/>
+          <line x1="43" y1="22" x2="43" y2="38" stroke-width="1" opacity="0.8"/>
+          <line x1="43" y1="38" x2="30" y2="46" stroke-width="1" opacity="0.8"/>
+          <line x1="30" y1="46" x2="17" y2="38" stroke-width="1" opacity="0.8"/>
+          <line x1="17" y1="38" x2="17" y2="22" stroke-width="1" opacity="0.8"/>
+          <line x1="17" y1="22" x2="30" y2="14" stroke-width="1" opacity="0.8"/>
+          <line x1="30" y1="14" x2="43" y2="38" stroke-width="1.5" opacity="0.9"/>
+          <line x1="43" y1="38" x2="17" y2="38" stroke-width="1.5" opacity="0.9"/>
+          <line x1="17" y1="38" x2="30" y2="14" stroke-width="1.5" opacity="0.9"/>
+          <line x1="30" y1="46" x2="43" y2="22" stroke-width="1.2" opacity="0.8"/>
+          <line x1="43" y1="22" x2="17" y2="22" stroke-width="1.2" opacity="0.8"/>
+          <line x1="17" y1="22" x2="30" y2="46" stroke-width="1.2" opacity="0.8"/>
+        </g>
+        <circle cx="30" cy="30" r="3" fill="#FF8C30" opacity="0.9"/>
+      </svg>
+      <div>
+        <div class="header-name">AKASHA</div>
+        <div class="header-script">आकाश · v0.1</div>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">connecting</span>
+      <button class="btn-icon" onclick="openConfig()" style="background:transparent;border:1px solid var(--border);color:var(--text-muted);width:30px;height:30px;font-size:0.8rem;margin-left:0.3rem">⚙</button>
+    </div>
+  </div>
+
+  <!-- Emotion bar -->
+  <div id="emotion-bar">
+    <span style="color:var(--text-muted)">Mood</span>
+    <span class="emotion-pill" id="emotion-pill" style="background:rgba(106,86,96,0.2);color:#7A7068">NEUTRAL</span>
+    <div class="mood-mini">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="font-size:0.55rem;color:var(--text-muted)">W</div>
+        <div class="mood-seg"><div class="mood-seg-fill" id="mood-w" style="width:70%"></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="font-size:0.55rem;color:var(--text-muted)">E</div>
+        <div class="mood-seg"><div class="mood-seg-fill" id="mood-e" style="width:75%"></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+        <div style="font-size:0.55rem;color:var(--text-muted)">P</div>
+        <div class="mood-seg"><div class="mood-seg-fill" id="mood-p" style="width:90%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat"></div>
+
+  <!-- Input -->
+  <div id="input-area">
+    <div class="input-row">
+      <textarea id="msg-input" rows="1" placeholder="Talk to AKASHA in Hindi or English…"
+                oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+      <button class="btn-icon" id="btn-voice" onclick="toggleVoice()" title="Voice input">🎤</button>
+      <button class="btn-icon" id="btn-send" onclick="sendMsg()" title="Send">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CONFIG MODAL ═══════════════════════════════════════════════════════ -->
+<div id="config-modal">
+  <div class="config-sheet">
+    <h3>Connect to AKASHA</h3>
+    <p>Enter the URL where your AKASHA backend is running. If using ngrok, paste your ngrok URL.</p>
+    <input class="config-input" id="server-url" type="url"
+           placeholder="https://your-ngrok-url.ngrok-free.app"
+           value="">
+    <button class="btn-primary" onclick="saveConfig()">Connect</button>
+    <button class="btn-secondary" onclick="closeConfig()">Cancel</button>
+  </div>
+</div>
+
+<script>
+  // ── Config ────────────────────────────────────────────────────────────
+  let API = localStorage.getItem('akasha_api') || 'http://localhost:8000';
+  let userId = 'mobile_user_' + Math.random().toString(36).slice(2, 8);
+  let isRecording = false;
+  let mediaRecorder = null;
+  let audioChunks = [];
+
+  const EMOTION_STYLES = {
+    sad:     { bg: 'rgba(21,88,160,0.15)', color: '#5B9BD5' },
+    happy:   { bg: 'rgba(29,122,80,0.15)', color: '#4CAF80' },
+    angry:   { bg: 'rgba(196,58,26,0.15)', color: '#E07060' },
+    anxious: { bg: 'rgba(154,96,0,0.15)',  color: '#D4A050' },
+    sarcasm: { bg: 'rgba(90,85,80,0.15)',  color: '#A09888' },
+    rude:    { bg: 'rgba(196,58,26,0.15)', color: '#E07060' },
+    neutral: { bg: 'rgba(106,86,96,0.2)',  color: '#7A7068' },
+  };
+
+  // ── Splash → App transition ───────────────────────────────────────────
+  setTimeout(() => {
+    document.getElementById('splash').style.transition = 'opacity 0.5s ease';
+    document.getElementById('splash').style.opacity = '0';
+    setTimeout(() => {
+      document.getElementById('splash').style.display = 'none';
+      document.getElementById('app').classList.add('visible');
+      checkServer();
+      addMsg('akasha', 'Hi, I\'m AKASHA — आकाश. I was built by Shivansh and team. I\'m not here to make you feel good. I\'m here to tell you the truth. What\'s on your mind?', 'neutral', 'system');
+    }, 500);
+  }, 4200);
+
+  // ── Server check ──────────────────────────────────────────────────────
+  async function checkServer() {
+    try {
+      const r = await fetch(API + '/health', { signal: AbortSignal.timeout(5000) });
+      if (r.ok) {
+        setStatus(true);
+      } else { setStatus(false); }
+    } catch {
+      setStatus(false);
+      if (!localStorage.getItem('akasha_api')) openConfig();
+    }
+  }
+
+  function setStatus(online) {
+    document.getElementById('status-dot').className = 'status-dot' + (online ? '' : ' offline');
+    document.getElementById('status-text').textContent = online ? 'connected' : 'offline';
+  }
+
+  // ── Config modal ──────────────────────────────────────────────────────
+  function openConfig() {
+    document.getElementById('server-url').value = API;
+    document.getElementById('config-modal').classList.add('open');
+  }
+  function closeConfig() {
+    document.getElementById('config-modal').classList.remove('open');
+  }
+  function saveConfig() {
+    const url = document.getElementById('server-url').value.trim().replace(/\/$/, '');
+    if (url) {
+      API = url;
+      localStorage.setItem('akasha_api', url);
+      closeConfig();
+      checkServer();
+    }
+  }
+
+  // ── Chat ──────────────────────────────────────────────────────────────
+  function addMsg(role, text, emotion, model) {
+    const chat = document.getElementById('chat');
+    const div  = document.createElement('div');
+    div.className = 'msg ' + role;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    if (role === 'akasha') {
+      meta.textContent = 'AKASHA · ' + (model || '—');
+    } else {
+      meta.textContent = 'You';
+    }
+
+    div.appendChild(bubble);
+    div.appendChild(meta);
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+
+    if (emotion && role === 'akasha') updateEmotion(emotion);
+    return div;
+  }
+
+  function showTyping() {
+    const chat = document.getElementById('chat');
+    const div  = document.createElement('div');
+    div.className = 'msg akasha';
+    div.id = 'typing-indicator';
+    div.innerHTML = '<div class="typing-bubble"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>';
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function updateEmotion(emotion) {
+    const pill = document.getElementById('emotion-pill');
+    const style = EMOTION_STYLES[emotion] || EMOTION_STYLES.neutral;
+    pill.textContent = emotion.toUpperCase();
+    pill.style.background = style.bg;
+    pill.style.color = style.color;
+  }
+
+  function updateMood(mood) {
+    if (!mood) return;
+    document.getElementById('mood-w').style.width = (mood.warmth  * 100) + '%';
+    document.getElementById('mood-e').style.width = (mood.energy  * 100) + '%';
+    document.getElementById('mood-p').style.width = (mood.patience* 100) + '%';
+  }
+
+  // ── Send message ──────────────────────────────────────────────────────
+  async function sendMsg() {
+    const input = document.getElementById('msg-input');
+    const text  = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    document.getElementById('btn-send').disabled = true;
+
+    addMsg('user', text, null, null);
+    showTyping();
+
+    try {
+      const r = await fetch(API + '/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, user_id: userId, use_real_models: true }),
+      });
+      const data = await r.json();
+      removeTyping();
+      addMsg('akasha', data.response, data.emotion, data.model);
+      updateMood(data.mood);
+      setStatus(true);
+    } catch (e) {
+      removeTyping();
+      addMsg('akasha', 'Could not reach AKASHA server. Tap ⚙ to check your connection.', 'neutral', 'error');
+      setStatus(false);
+    }
+
+    document.getElementById('btn-send').disabled = false;
+    input.focus();
+  }
+
+  // ── Voice ─────────────────────────────────────────────────────────────
+  async function toggleVoice() {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  }
+
+  async function startRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = sendVoice;
+      mediaRecorder.start();
+
+      isRecording = true;
+      document.getElementById('btn-voice').classList.add('recording');
+      document.getElementById('btn-voice').textContent = '⏹';
+    } catch {
+      addMsg('akasha', 'Microphone access denied. Please allow mic access and try again.', 'neutral', 'system');
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop();
+      mediaRecorder.stream.getTracks().forEach(t => t.stop());
+      isRecording = false;
+      document.getElementById('btn-voice').classList.remove('recording');
+      document.getElementById('btn-voice').textContent = '🎤';
+    }
+  }
+
+  async function sendVoice() {
+    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+    const form = new FormData();
+    form.append('file', blob, 'voice.webm');
+
+    showTyping();
+    addMsg('user', '🎤 Voice message', null, null);
+
+    try {
+      const r = await fetch(API + '/voice/chat?user_id=' + userId + '&use_real_models=true', {
+        method: 'POST',
+        body: form,
+      });
+      const data = await r.json();
+      removeTyping();
+      if (data.transcribed_text) {
+        const lastUser = document.querySelectorAll('.msg.user');
+        if (lastUser.length) {
+          lastUser[lastUser.length-1].querySelector('.bubble').textContent =
+            '🎤 ' + data.transcribed_text;
+        }
+      }
+      addMsg('akasha', data.response, data.emotion, data.model);
+      updateMood(data.mood);
+    } catch {
+      removeTyping();
+      addMsg('akasha', 'Voice transcription failed. Check your connection and try again.', 'neutral', 'error');
+    }
+  }
+
+  // ── Input helpers ─────────────────────────────────────────────────────
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMsg();
+    }
+  }
+
+  // ── Service Worker ────────────────────────────────────────────────────
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>

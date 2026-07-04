@@ -1,0 +1,45 @@
+{
+  "name": "akasha",
+  "version": "0.1.0",
+  "description": "AKASHA — The only AI that tells you the truth.",
+  "main": "main.js",
+  "author": "Shivansh and Team",
+  "license": "MIT",
+  "scripts": {
+    "start":      "electron .",
+    "build:win":  "electron-builder --win",
+    "build:mac":  "electron-builder --mac",
+    "build:linux":"electron-builder --linux"
+  },
+  "build": {
+    "appId":       "ai.akasha.app",
+    "productName": "AKASHA",
+    "copyright":   "Built by Shivansh and Team",
+    "directories": { "output": "dist" },
+    "files": ["main.js","preload.js","ui/**/*","assets/**/*"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["x64","arm64"] }],
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": ["AppImage","deb"],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AKASHA"
+    }
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  }
+}
