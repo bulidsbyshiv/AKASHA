@@ -80,7 +80,7 @@ AKASHA/
 ---
 
 ## Built by
-**Shivansh** & team at LJ Polytechnic, Ahmedabad, India.
+**Shivansh** & team at Ahmedabad, India.
 Starting April 2026.
-
+**"The infinite space where consciousness lives."**
 **"Intelligence that flows through all things."**
