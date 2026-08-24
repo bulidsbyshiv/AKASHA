@@ -20,8 +20,9 @@ pip install -r requirements.txt
 ```bash
 # Windows — download from ollama.com
 
-# Pull the model (8GB download, do once)
-ollama pull gemma:2b
+# Pull the models (do once)
+ollama pull qwen2.5:1.5b
+ollama pull qwen2.5:7b
 
 # Start Ollama in a terminal (keep it running)
 ollama serve
@@ -61,6 +62,16 @@ AKASHA/
 1. Do **not** modify `akasha_core` directly.
 2. Build your module in a separate GitHub repository (e.g. `AKASHA_Modules`).
 3. Your module must communicate with the Core Brain entirely through the FastAPI endpoints (e.g., `http://127.0.0.1:8000/chat`).
+
+---
+
+## 💻 God-Mode System Automation
+
+AKASHA is a proper **Agentic AI**. She has native tools to control your Windows PC directly:
+- **File System Mastery**: Say *"find my college presentation"* and she uses a blazing-fast PowerShell sweep to locate it.
+- **App Control**: She can natively launch and force-kill applications (e.g. *"Close Chrome"*).
+- **Desktop Notifications**: Ask her to remind you of things, and she will send native Windows Toast Notifications directly to your screen.
+- **Unrestricted Terminal**: She has root-level access to execute Python scripts, system queries, and terminal commands on your behalf.
 
 ---
 

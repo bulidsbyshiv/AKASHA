@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AKASHA Developer Manual — The Jarvis Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 18mm 25mm 18mm;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    font-size: 11pt;
+    line-height: 1.7;
+    color: #1a1a2e;
+    background: #fff;
+  }
+
+  /* ── Cover Page ─────────────────────────────────── */
+  .cover {
+    page-break-after: always;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: linear-gradient(160deg, #0a0a14 0%, #1a0f0a 50%, #0a0a14 100%);
+    color: #fff;
+    padding: 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(224,90,0,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .cover-logo {
+    font-size: 5rem;
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: #E05A00;
+    text-shadow: 0 0 60px rgba(224,90,0,0.4);
+    margin-bottom: 0.3rem;
+    position: relative;
+  }
+  .cover-hindi {
+    font-size: 1.8rem;
+    color: #9A7050;
+    margin-bottom: 1rem;
+  }
+  .cover-subtitle {
+    font-size: 1.6rem;
+    font-weight: 300;
+    color: #ccc;
+    margin-bottom: 0.5rem;
+  }
+  .cover-subtitle2 {
+    font-size: 1rem;
+    color: #777;
+    font-style: italic;
+    margin-bottom: 3rem;
+  }
+  .cover-meta {
+    font-size: 0.85rem;
+    color: #555;
+    line-height: 2;
+  }
+  .cover-meta strong { color: #E05A00; }
+  .cover-version {
+    margin-top: 2rem;
+    padding: 6px 24px;
+    border: 1px solid rgba(224,90,0,0.3);
+    border-radius: 99px;
+    font-size: 0.75rem;
+    color: #E05A00;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── TOC ─────────────────────────────────────────── */
+  .toc-page {
+    page-break-after: always;
+    padding-top: 2rem;
+  }
+  .toc-title {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #E05A00;
+    margin-bottom: 1.5rem;
+    border-bottom: 2px solid #E05A00;
+    padding-bottom: 0.5rem;
+  }
+  .toc-section {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px dotted #ddd;
+    font-size: 0.95rem;
+  }
+  .toc-section .num { color: #E05A00; font-weight: 600; margin-right: 8px; }
+  .toc-section .title { flex: 1; }
+  .toc-sub {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0 4px 28px;
+    font-size: 0.85rem;
+    color: #555;
+  }
+
+  /* ── Chapter Headings ───────────────────────────── */
+  .chapter {
+    page-break-before: always;
+    padding-top: 1rem;
+  }
+  .chapter:first-of-type { page-break-before: avoid; }
+  h1.ch {
+    font-size: 2rem;
+    font-weight: 800;
+    color: #E05A00;
+    border-bottom: 3px solid #E05A00;
+    padding-bottom: 0.4rem;
+    margin-bottom: 1.2rem;
+  }
+  h1.ch .chnum {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #999;
+    display: block;
+    margin-bottom: 2px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-top: 1.8rem;
+    margin-bottom: 0.6rem;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eee;
+  }
+  h3 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #333;
+    margin-top: 1.2rem;
+    margin-bottom: 0.4rem;
+  }
+  h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #E05A00;
+    margin-top: 1rem;
+    margin-bottom: 0.3rem;
+  }
+
+  /* ── Content ────────────────────────────────────── */
+  p { margin-bottom: 0.8rem; }
+  ul, ol { margin-left: 1.5rem; margin-bottom: 0.8rem; }
+  li { margin-bottom: 0.3rem; }
+
+  /* ── Code Blocks ────────────────────────────────── */
+  pre {
+    background: #0d1117;
+    color: #e6edf3;
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+    border-left: 3px solid #E05A00;
+  }
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85em;
+    background: #f0f0f0;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #c0392b;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: inherit;
+  }
+  .kw { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cm { color: #8b949e; }
+  .fn { color: #d2a8ff; }
+  .num { color: #79c0ff; }
+
+  /* ── Boxes ──────────────────────────────────────── */
+  .box {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 1rem;
+    font-size: 0.92rem;
+  }
+  .box-note {
+    background: #e8f4fd;
+    border-left: 4px solid #2196F3;
+  }
+  .box-warn {
+    background: #fff3e0;
+    border-left: 4px solid #FF9800;
+  }
+  .box-danger {
+    background: #fde8e8;
+    border-left: 4px solid #f44336;
+  }
+  .box-tip {
+    background: #e8f5e9;
+    border-left: 4px solid #4CAF50;
+  }
+  .box-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .box-note .box-title { color: #1565C0; }
+  .box-warn .box-title { color: #E65100; }
+  .box-danger .box-title { color: #c62828; }
+  .box-tip .box-title { color: #2E7D32; }
+
+  /* ── Tables ─────────────────────────────────────── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+  }
+  th {
+    background: #1a1a2e;
+    color: #fff;
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+  }
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #eee;
+  }
+  tr:nth-child(even) td { background: #fafafa; }
+
+  /* ── Diagram Boxes ──────────────────────────────── */
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+    font-size: 0.82rem;
+  }
+  .arch-box {
+    background: #1a1a2e;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-weight: 500;
+  }
+  .arch-box.orange { background: #E05A00; }
+  .arch-box.green { background: #2E7D32; }
+  .arch-box.blue { background: #1565C0; }
+  .arch-box.purple { background: #6A1B9A; }
+  .arch-arrow { color: #999; font-size: 1.2rem; }
+
+  /* ── Utility ────────────────────────────────────── */
+  .text-muted { color: #777; }
+  .text-orange { color: #E05A00; }
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .badge-green { background: #e8f5e9; color: #2E7D32; }
+  .badge-orange { background: #fff3e0; color: #E65100; }
+  .badge-red { background: #fde8e8; color: #c62828; }
+  .badge-blue { background: #e8f4fd; color: #1565C0; }
+
+  .separator {
+    border: none;
+    border-top: 1px solid #eee;
+    margin: 1.5rem 0;
+  }
+
+  .footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: #999;
+    margin-top: 3rem;
+    padding-top: 1rem;
+    border-top: 1px solid #eee;
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- COVER PAGE -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="cover">
+  <div class="cover-logo">AKASHA</div>
+  <div class="cover-hindi">आकाश</div>
+  <div class="cover-subtitle">The Jarvis Protocol</div>
+  <div class="cover-subtitle2">Complete Developer Manual & Implementation Guide</div>
+  <div class="cover-meta">
+    <strong>Target Hardware:</strong> ASUS ROG Strix G16 · i7-14650HX · RTX 5050 (8GB) · 16GB RAM · 1TB SSD<br>
+    <strong>Built By:</strong> Shivansh & Team<br>
+    <strong>Date:</strong> August 2026
+  </div>
+  <div class="cover-version">INTERNAL v2.0 · CONFIDENTIAL</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- TABLE OF CONTENTS -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="toc-page">
+  <div class="toc-title">Table of Contents</div>
+
+  <div class="toc-section"><span><span class="num">01</span><span class="title">System Architecture Overview</span></span></div>
+  <div class="toc-sub"><span>1.1 High-Level Architecture</span></div>
+  <div class="toc-sub"><span>1.2 Directory Structure</span></div>
+  <div class="toc-sub"><span>1.3 Data Flow</span></div>
+
+  <div class="toc-section"><span><span class="num">02</span><span class="title">Hardware & Software Prerequisites</span></span></div>
+  <div class="toc-sub"><span>2.1 Hardware Specifications</span></div>
+  <div class="toc-sub"><span>2.2 Software Stack</span></div>
+  <div class="toc-sub"><span>2.3 Python Dependencies</span></div>
+  <div class="toc-sub"><span>2.4 Ollama Model Downloads</span></div>
+
+  <div class="toc-section"><span><span class="num">03</span><span class="title">Model Selection Guide</span></span></div>
+  <div class="toc-sub"><span>3.1 Model Families Explained</span></div>
+  <div class="toc-sub"><span>3.2 Quantization & Compression</span></div>
+  <div class="toc-sub"><span>3.3 VRAM Budget Calculator</span></div>
+  <div class="toc-sub"><span>3.4 Recommended Models for Your Hardware</span></div>
+
+  <div class="toc-section"><span><span class="num">04</span><span class="title">Feature 1: Text Chat (The Brain)</span></span></div>
+  <div class="toc-sub"><span>4.1 SmartRouter Architecture</span></div>
+  <div class="toc-sub"><span>4.2 Tool Calling / Function Calling</span></div>
+  <div class="toc-sub"><span>4.3 Conversation Memory</span></div>
+
+  <div class="toc-section"><span><span class="num">05</span><span class="title">Feature 2: Vision (The Eyes)</span></span></div>
+  <div class="toc-sub"><span>5.1 How Vision-Language Models Work</span></div>
+  <div class="toc-sub"><span>5.2 Frontend: Image Upload UI</span></div>
+  <div class="toc-sub"><span>5.3 Backend: Ollama Vision API</span></div>
+  <div class="toc-sub"><span>5.4 Complete Code Example</span></div>
+
+  <div class="toc-section"><span><span class="num">06</span><span class="title">Feature 3: PDF Summarization (The Reader)</span></span></div>
+  <div class="toc-sub"><span>6.1 PDF Parsing Libraries</span></div>
+  <div class="toc-sub"><span>6.2 Chunking Strategy for Large Documents</span></div>
+  <div class="toc-sub"><span>6.3 Frontend: File Upload Component</span></div>
+  <div class="toc-sub"><span>6.4 Complete Code Example</span></div>
+
+  <div class="toc-section"><span><span class="num">07</span><span class="title">Feature 4: Voice Pipeline (The Ears & Mouth)</span></span></div>
+  <div class="toc-sub"><span>7.1 Speech-to-Text (Whisper)</span></div>
+  <div class="toc-sub"><span>7.2 Text-to-Speech (gTTS / Edge TTS)</span></div>
+  <div class="toc-sub"><span>7.3 Voice-to-Voice Loop</span></div>
+
+  <div class="toc-section"><span><span class="num">08</span><span class="title">Feature 5: System Automation (The Hands)</span></span></div>
+  <div class="toc-sub"><span>8.1 App Open/Close</span></div>
+  <div class="toc-sub"><span>8.2 Web Search & Personalized Browsing</span></div>
+  <div class="toc-sub"><span>8.3 File & Folder Search</span></div>
+  <div class="toc-sub"><span>8.4 Terminal Access</span></div>
+
+  <div class="toc-section"><span><span class="num">09</span><span class="title">Feature 6: Biometric Security (The Guardian)</span></span></div>
+  <div class="toc-sub"><span>9.1 Speaker Verification vs. Speech Recognition</span></div>
+  <div class="toc-sub"><span>9.2 ECAPA-TDNN Voice Embeddings</span></div>
+  <div class="toc-sub"><span>9.3 Enrollment (Saving Your Voice Print)</span></div>
+  <div class="toc-sub"><span>9.4 Live Verification Pipeline</span></div>
+  <div class="toc-sub"><span>9.5 Secure Commands (Lock/Unlock)</span></div>
+
+  <div class="toc-section"><span><span class="num">10</span><span class="title">Deployment & Launch</span></span></div>
+  <div class="toc-sub"><span>10.1 Desktop Shortcut</span></div>
+  <div class="toc-sub"><span>10.2 Auto-Start on Boot</span></div>
+  <div class="toc-sub"><span>10.3 Error Handling & Logging</span></div>
+
+  <div class="toc-section"><span><span class="num">11</span><span class="title">Team Task Division</span></span></div>
+
+  <div class="toc-section"><span><span class="num">12</span><span class="title">Productization & Packaging</span></span></div>
+  <div class="toc-sub"><span>12.1 Bundling the Frontend (Electron Builder)</span></div>
+  <div class="toc-sub"><span>12.2 Freezing the Backend (PyInstaller)</span></div>
+  <div class="toc-sub"><span>12.3 Embedding Ollama & Silent Install</span></div>
+  <div class="toc-sub"><span>12.4 Hardware Auto-Detection</span></div>
+
+  <div class="toc-section"><span><span class="num">13</span><span class="title">Appendix: All Commands & Quick Reference</span></span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 1 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 01</span>System Architecture Overview</h1>
+
+  <h2>1.1 High-Level Architecture</h2>
+  <p>AKASHA is a <strong>decoupled, modular AI system</strong> with three distinct layers:</p>
+
+  <div class="arch-flow">
+    <div class="arch-box orange">Electron UI (Frontend)</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box blue">FastAPI Server (Backend)</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box purple">Ollama (LLM Engine)</div>
+  </div>
+
+  <ul>
+    <li><strong>Frontend (Electron + HTML/JS):</strong> The user-facing chat interface. Handles text input, voice recording, file uploads, and displays responses.</li>
+    <li><strong>Backend (Python FastAPI):</strong> The brain. Receives requests from the frontend, processes emotions, manages memory, routes to the correct model, executes tool calls, and returns structured responses.</li>
+    <li><strong>LLM Engine (Ollama):</strong> Hosts and runs the actual AI models locally on your GPU. Exposes a simple HTTP API that the FastAPI backend calls.</li>
+  </ul>
+
+  <h2>1.2 Directory Structure</h2>
+<pre>
+AKASHA/
+├── akasha_core/                 # Python Backend
+│   ├── api/
+│   │   └── main.py              # FastAPI endpoints (/chat, /voice/chat, /health)
+│   ├── core/
+│   │   ├── emotion_detector.py  # Detects user emotion from text
+│   │   ├── memory_system.py     # Stores and recalls conversation context
+│   │   └── router.py            # Routes queries to correct model + tier
+│   ├── personality/
+│   │   ├── honesty_layer.py     # Builds the "honest AI" system prompt
+│   │   └── mood_vector.py       # Tracks warmth, energy, patience
+│   ├── main.py                  # AKASHAPipeline — the master orchestrator
+│   └── chat_history.py          # Saves all chats to JSON
+├── akasha_electron/             # Electron Frontend
+│   ├── ui/
+│   │   └── index.html           # The entire UI (HTML + CSS + JS)
+│   ├── main.js                  # Electron window manager
+│   └── package.json
+├── data/                        # Runtime data (logs, chat history)
+├── scripts/
+│   ├── launch_akasha.bat        # One-click launcher
+│   └── create_shortcut.ps1      # Desktop shortcut creator
+├── venv/                        # Python virtual environment
+└── requirements.txt
+</pre>
+
+  <h2>1.3 Data Flow (Single Chat Message)</h2>
+  <p>When a user sends a message, the following happens in order:</p>
+  <ol>
+    <li><strong>UI</strong> sends <code>POST /chat</code> with <code>{message, user_id, model_family}</code></li>
+    <li><strong>FastAPI</strong> receives it and calls <code>AKASHAPipeline.chat()</code></li>
+    <li><strong>EmotionDetector</strong> classifies the emotion (happy, sad, angry, etc.)</li>
+    <li><strong>MemorySystem</strong> recalls past context relevant to this message</li>
+    <li><strong>MoodVector</strong> updates warmth/energy/patience values</li>
+    <li><strong>HonestyLayer</strong> builds a system prompt enforcing honest behaviour</li>
+    <li><strong>SmartRouter</strong> decides which model to use based on complexity + chosen family</li>
+    <li><strong>Ollama</strong> generates the response (with optional tool calls)</li>
+    <li><strong>Memory</strong> stores the exchange for future recall</li>
+    <li><strong>FastAPI</strong> returns <code>{response, emotion, mood, model, tier}</code> to the UI</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 2 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 02</span>Hardware & Software Prerequisites</h1>
+
+  <h2>2.1 Hardware Specifications</h2>
+  <table>
+    <tr><th>Component</th><th>Your System</th><th>Role in AKASHA</th></tr>
+    <tr><td>CPU</td><td>Intel i7-14650HX (20 threads)</td><td>Runs FastAPI server, Whisper STT, Python scripts</td></tr>
+    <tr><td>GPU</td><td>NVIDIA RTX 5050 (8GB GDDR7 VRAM)</td><td>Runs LLMs via Ollama at GPU speed</td></tr>
+    <tr><td>RAM</td><td>16GB DDR5</td><td>OS + Backend + Model overflow (if VRAM full)</td></tr>
+    <tr><td>Storage</td><td>1TB NVMe SSD</td><td>Stores models (~5GB each), chat history, PDFs</td></tr>
+  </table>
+
+  <div class="box box-tip">
+    <div class="box-title">💡 Tip</div>
+    Your RTX 5050 with 8GB VRAM can comfortably run any 7B-parameter model entirely on the GPU, giving you blazing-fast inference speeds of 30-50 tokens/second.
+  </div>
+
+  <h2>2.2 Software Stack</h2>
+  <table>
+    <tr><th>Software</th><th>Version</th><th>Install Command / Link</th></tr>
+    <tr><td>Python</td><td>3.10+</td><td><code>python.org/downloads</code></td></tr>
+    <tr><td>Node.js</td><td>18+</td><td><code>nodejs.org</code></td></tr>
+    <tr><td>Ollama</td><td>Latest</td><td><code>ollama.com/download</code></td></tr>
+    <tr><td>Git</td><td>Latest</td><td><code>git-scm.com</code></td></tr>
+    <tr><td>Everything (Voidtools)</td><td>Latest</td><td><code>voidtools.com</code> (for instant file search)</td></tr>
+    <tr><td>FFmpeg</td><td>Latest</td><td><code>ffmpeg.org</code> (needed by Whisper for audio)</td></tr>
+  </table>
+
+  <h2>2.3 Python Dependencies</h2>
+  <p>Install all at once using:</p>
+<pre>
+pip install fastapi uvicorn ollama pydantic gtts
+pip install PyMuPDF         # PDF parsing
+pip install openai-whisper  # Speech-to-text
+pip install speechbrain     # Voice biometrics
+pip install edge-tts        # High-quality TTS (alternative to gTTS)
+pip install Pillow          # Image handling
+</pre>
+
+  <h2>2.4 Ollama Model Downloads</h2>
+  <p>Run these commands in your terminal. Each model will be downloaded once and cached on your SSD.</p>
+
+  <h3>Text Models (The Brain)</h3>
+<pre>
+ollama pull qwen2.5:7b         # ~4.7 GB — Best all-rounder for chat
+ollama pull gemma2:9b          # ~5.4 GB — Google's alternative
+</pre>
+
+  <h3>Vision Models (The Eyes)</h3>
+<pre>
+ollama pull qwen2.5-vl:7b     # ~4.9 GB — Can "see" and analyse images
+</pre>
+
+  <h3>Coding Models (Optional)</h3>
+<pre>
+ollama pull qwen2.5-coder:7b  # ~4.7 GB — Specialised for code generation
+</pre>
+
+  <div class="box box-warn">
+    <div class="box-title">⚠️ VRAM Warning</div>
+    You have 8GB of VRAM. Only ONE model can be loaded at a time. Ollama handles this automatically — when you switch models, it unloads the previous one. Do NOT try to run two 7B models simultaneously.
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 3 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 03</span>Model Selection Guide</h1>
+
+  <h2>3.1 Model Families Explained</h2>
+  <table>
+    <tr><th>Family</th><th>Developer</th><th>Strengths</th><th>Weaknesses</th></tr>
+    <tr><td><strong>Qwen 2.5</strong></td><td>Alibaba</td><td>Multilingual (Hindi!), huge context (128K tokens), excellent reasoning</td><td>Slightly slower on CPU-only systems</td></tr>
+    <tr><td><strong>Gemma 2</strong></td><td>Google</td><td>Very efficient, fast on GPU, clean outputs</td><td>English-centric, shorter context window</td></tr>
+    <tr><td><strong>Llama 3.1</strong></td><td>Meta</td><td>Well-rounded, massive community support</td><td>Larger file sizes, less efficient</td></tr>
+    <tr><td><strong>Qwen 2.5-VL</strong></td><td>Alibaba</td><td>Can process images + text simultaneously</td><td>Vision queries use more VRAM</td></tr>
+  </table>
+
+  <h2>3.2 Quantization & Compression</h2>
+  <p>AI models are compressed using "quantization" to fit into less memory. Here is the tradeoff:</p>
+  <table>
+    <tr><th>Quantization</th><th>Bits per Weight</th><th>Quality Loss</th><th>7B Model Size</th></tr>
+    <tr><td>FP16 (Full)</td><td>16 bits</td><td>None</td><td>~14 GB</td></tr>
+    <tr><td>Q8_0</td><td>8 bits</td><td>Negligible</td><td>~7 GB</td></tr>
+    <tr><td><strong>Q4_K_M</strong></td><td>4 bits</td><td>Minimal</td><td><strong>~4.5 GB</strong></td></tr>
+    <tr><td>Q3_K_S</td><td>3 bits</td><td>Noticeable</td><td>~3.5 GB</td></tr>
+    <tr><td>Q2_K</td><td>2 bits</td><td>Severe — unusable</td><td>~2.5 GB</td></tr>
+  </table>
+
+  <div class="box box-tip">
+    <div class="box-title">💡 Golden Rule</div>
+    <strong>Q4_K_M is the sweet spot.</strong> This is what Ollama uses by default. It preserves 95%+ of the model's intelligence while cutting the file size by 70%. Never go below Q4 for production use.
+  </div>
+
+  <h2>3.3 VRAM Budget Calculator</h2>
+  <p>Formula: <code>VRAM needed ≈ (Parameters × Bits per Weight) / 8 + 1GB overhead</code></p>
+  <table>
+    <tr><th>Model</th><th>Params</th><th>Quantization</th><th>VRAM Needed</th><th>Fits in 8GB?</th></tr>
+    <tr><td>qwen2.5:1.5b</td><td>1.5B</td><td>Q4</td><td>~1.2 GB</td><td><span class="badge badge-green">YES</span></td></tr>
+    <tr><td>gemma2:2b</td><td>2B</td><td>Q4</td><td>~1.6 GB</td><td><span class="badge badge-green">YES</span></td></tr>
+    <tr><td>qwen2.5:7b</td><td>7B</td><td>Q4</td><td>~4.7 GB</td><td><span class="badge badge-green">YES</span></td></tr>
+    <tr><td>gemma2:9b</td><td>9B</td><td>Q4</td><td>~5.4 GB</td><td><span class="badge badge-green">YES</span></td></tr>
+    <tr><td>qwen2.5-vl:7b</td><td>7B</td><td>Q4</td><td>~5.5 GB</td><td><span class="badge badge-green">YES</span></td></tr>
+    <tr><td>llama3.1:8b</td><td>8B</td><td>Q4</td><td>~5.0 GB</td><td><span class="badge badge-green">YES</span></td></tr>
+    <tr><td>qwen2.5:14b</td><td>14B</td><td>Q4</td><td>~9 GB</td><td><span class="badge badge-red">NO — overflow</span></td></tr>
+    <tr><td>gemma2:27b</td><td>27B</td><td>Q4</td><td>~15 GB</td><td><span class="badge badge-red">NO — will freeze</span></td></tr>
+  </table>
+
+  <h2>3.4 Recommended Models for AKASHA</h2>
+  <table>
+    <tr><th>Task</th><th>Recommended Model</th><th>Ollama Tag</th><th>Why</th></tr>
+    <tr><td>General Chat</td><td>Qwen 2.5 7B</td><td><code>qwen2.5:7b</code></td><td>Best Hindi+English, 128K context</td></tr>
+    <tr><td>Image Analysis</td><td>Qwen 2.5-VL 7B</td><td><code>qwen2.5-vl:7b</code></td><td>Only VLM that fits in 8GB VRAM</td></tr>
+    <tr><td>Code Generation</td><td>Qwen 2.5-Coder 7B</td><td><code>qwen2.5-coder:7b</code></td><td>Optimised for Python/JS</td></tr>
+    <tr><td>Fallback (Low RAM)</td><td>Gemma 2 2B</td><td><code>gemma2:2b</code></td><td>Ultra-lightweight, runs on anything</td></tr>
+  </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 4 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 04</span>Feature 1: Text Chat (The Brain)</h1>
+
+  <h2>4.1 SmartRouter Architecture</h2>
+  <p>The SmartRouter analyses every incoming message and decides how "complex" it is. Based on complexity, it routes to a different tier:</p>
+  <table>
+    <tr><th>Tier</th><th>When Triggered</th><th>Max Tokens</th></tr>
+    <tr><td><span class="badge badge-green">LITE</span></td><td>Greetings, short questions ("hi", "time kya hai")</td><td>1024</td></tr>
+    <tr><td><span class="badge badge-blue">STANDARD</span></td><td>Normal conversations, emotional support</td><td>4096</td></tr>
+    <tr><td><span class="badge badge-orange">PRO</span></td><td>Long questions, "explain", "analyse", coding requests</td><td>8192</td></tr>
+  </table>
+
+  <p>The router code lives in <code>akasha_core/core/router.py</code>. The <code>model_family</code> parameter (sent from the UI dropdown) determines which set of models are used.</p>
+
+  <h2>4.2 Tool Calling (Function Calling)</h2>
+  <p>This is the most important concept for building a Jarvis-like agent. Tool calling allows the LLM to <strong>execute real actions</strong> on your system.</p>
+
+  <h3>How it works:</h3>
+  <ol>
+    <li>You define a list of "tools" (functions) with names, descriptions, and parameters.</li>
+    <li>You send this list to Ollama along with the user's message.</li>
+    <li>The LLM reads the message and decides: "Should I respond with text, or should I call one of these tools?"</li>
+    <li>If it decides to call a tool, it returns JSON like: <code>{"name": "open_app", "arguments": {"app_name": "chrome"}}</code></li>
+    <li>Your Python code intercepts this JSON, executes the function, and sends the result back to the LLM.</li>
+    <li>The LLM then generates a final human-readable response.</li>
+  </ol>
+
+  <h3>Defining a Tool:</h3>
+<pre>
+tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_web",
+            "description": "Search the web using Google Chrome.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The search query"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    }
+]
+
+<span class="cm"># Send to Ollama with tools</span>
+response = ollama.chat(
+    model='qwen2.5:7b',
+    messages=messages,
+    tools=tools
+)
+</pre>
+
+  <h3>Executing the Tool Call:</h3>
+<pre>
+msg = response["message"]
+if msg.get("tool_calls"):
+    for tool in msg["tool_calls"]:
+        name = tool["function"]["name"]
+        args = tool["function"]["arguments"]
+
+        if name == "search_web":
+            query = args["query"]
+            import os, urllib.parse
+            url = f"https://www.google.com/search?q={urllib.parse.quote(query)}"
+            os.system(f'start chrome "{url}"')
+            output = f"Opened Chrome with search: {query}"
+
+        <span class="cm"># Send tool output back to LLM for final response</span>
+        messages.append(msg)
+        messages.append({"role": "tool", "content": output})
+        response = ollama.chat(model='qwen2.5:7b', messages=messages, tools=tools)
+</pre>
+
+  <h2>4.3 Conversation Memory</h2>
+  <p>AKASHA uses two types of memory:</p>
+  <ul>
+    <li><strong>Short-term:</strong> The last 4 conversation turns are included in every LLM call as context (stored in <code>self.conversation_history</code>).</li>
+    <li><strong>Long-term:</strong> All exchanges are stored in <code>data/akasha_chats.json</code> via <code>chat_history.py</code>.</li>
+  </ul>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 5 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 05</span>Feature 2: Vision (The Eyes)</h1>
+
+  <h2>5.1 How Vision-Language Models Work</h2>
+  <p>A Vision-Language Model (VLM) like <code>qwen2.5-vl:7b</code> has two internal components:</p>
+  <ul>
+    <li><strong>Vision Encoder:</strong> Converts an image into a series of numerical "tokens" (just like words). It essentially "reads" the image pixel by pixel.</li>
+    <li><strong>Language Model:</strong> Takes both the image tokens and the text tokens and generates a response.</li>
+  </ul>
+
+  <div class="arch-flow">
+    <div class="arch-box">Image (Base64)</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box green">Vision Encoder</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box blue">Image Tokens</div>
+    <span class="arch-arrow">+</span>
+    <div class="arch-box">Text Prompt</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box purple">LLM</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box orange">Response</div>
+  </div>
+
+  <h2>5.2 Frontend: Image Upload Button</h2>
+  <p>Add this HTML snippet inside the <code>.irow</code> div in <code>index.html</code>, next to the voice button:</p>
+<pre>
+&lt;!-- Hidden file input --&gt;
+&lt;input type="file" id="img-input" accept="image/*"
+       style="display:none" onchange="handleImage(this)"&gt;
+
+&lt;!-- Visible button --&gt;
+&lt;button class="ibtn" onclick="document.getElementById('img-input').click()"
+        title="Upload Image"&gt;🖼️&lt;/button&gt;
+</pre>
+
+  <h3>JavaScript Handler:</h3>
+<pre>
+let pendingImage = null;
+
+function handleImage(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        <span class="cm">// e.target.result is "data:image/png;base64,iVBOR..."</span>
+        <span class="cm">// Strip the prefix to get raw base64</span>
+        pendingImage = e.target.result.split(',')[1];
+
+        <span class="cm">// Show preview in chat</span>
+        addMsg('u', '🖼️ Image uploaded — type your question about it');
+    };
+    reader.readAsDataURL(file);
+}
+</pre>
+
+  <p>Then modify the <code>send()</code> function to include the image:</p>
+<pre>
+body: JSON.stringify({
+    message: text,
+    user_id: UID,
+    use_real_models: true,
+    model_family: 'qwen',  <span class="cm">// Force vision model</span>
+    image_base64: pendingImage
+})
+</pre>
+
+  <h2>5.3 Backend: Ollama Vision API</h2>
+  <p>Update <code>ChatRequest</code> in <code>api/main.py</code>:</p>
+<pre>
+class ChatRequest(BaseModel):
+    message:         str
+    user_id:         Optional[str]  = "default_user"
+    use_real_models: Optional[bool] = False
+    model_family:    Optional[str]  = "gemma"
+    image_base64:    Optional[str]  = None   <span class="cm"># NEW</span>
+</pre>
+
+  <p>Then in <code>_ollama_generate()</code> inside <code>main.py</code>, modify the user message:</p>
+<pre>
+user_msg = {"role": "user", "content": message}
+
+<span class="cm"># If an image was provided, attach it</span>
+if image_base64:
+    user_msg["images"] = [image_base64]
+    <span class="cm"># Force the vision model</span>
+    model = "qwen2.5-vl:7b"
+
+messages.append(user_msg)
+resp = ollama.chat(model=model, messages=messages)
+</pre>
+
+  <div class="box box-note">
+    <div class="box-title">📝 Note</div>
+    Ollama's Python library natively supports the <code>images</code> key inside messages. You don't need any external image processing library — just pass the raw base64 string.
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 6 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 06</span>Feature 3: PDF Summarization (The Reader)</h1>
+
+  <h2>6.1 PDF Parsing Libraries</h2>
+  <table>
+    <tr><th>Library</th><th>Install</th><th>Strengths</th></tr>
+    <tr><td><strong>PyMuPDF (fitz)</strong></td><td><code>pip install PyMuPDF</code></td><td>Fastest, handles images + text, small file size</td></tr>
+    <tr><td>pdfplumber</td><td><code>pip install pdfplumber</code></td><td>Great for tables and structured data</td></tr>
+    <tr><td>PyPDF2</td><td><code>pip install PyPDF2</code></td><td>Lightweight but slower, no image support</td></tr>
+  </table>
+
+  <div class="box box-tip">
+    <div class="box-title">💡 Recommendation</div>
+    Use <strong>PyMuPDF</strong>. It is the fastest and most reliable PDF parser, and it can also extract images from PDFs (useful for vision models later).
+  </div>
+
+  <h2>6.2 Chunking Strategy for Large Documents</h2>
+  <p><code>qwen2.5:7b</code> supports a 128K token context window (~100,000 words). Most PDFs will fit entirely. However, for very large documents (500+ pages), you should chunk:</p>
+<pre>
+def chunk_text(text, max_chars=80000):
+    """Split text into chunks that fit in the model's context window."""
+    chunks = []
+    while text:
+        chunks.append(text[:max_chars])
+        text = text[max_chars:]
+    return chunks
+</pre>
+
+  <h2>6.3 Complete Code Example</h2>
+  <h4>New API Endpoint: <code>/pdf/summarize</code></h4>
+<pre>
+import fitz  <span class="cm"># PyMuPDF</span>
+
+@app.post("/pdf/summarize")
+async def summarize_pdf(
+    file: UploadFile = File(...),
+    user_id: str = "default_user",
+):
+    <span class="cm"># 1. Save the uploaded file temporarily</span>
+    tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
+    tmp.write(await file.read())
+    tmp.close()
+
+    try:
+        <span class="cm"># 2. Extract all text from the PDF</span>
+        doc = fitz.open(tmp.name)
+        full_text = ""
+        for page in doc:
+            full_text += page.get_text()
+        doc.close()
+
+        if len(full_text.strip()) < 10:
+            raise HTTPException(400, "PDF appears to be empty or image-only.")
+
+        <span class="cm"># 3. Build a summarization prompt</span>
+        prompt = (
+            "You are AKASHA. The user uploaded a PDF document. "
+            "Read it carefully and provide a clear, honest summary.\n\n"
+            f"--- DOCUMENT START ---\n{full_text[:80000]}\n--- DOCUMENT END ---\n\n"
+            "Summarize the key points of this document."
+        )
+
+        <span class="cm"># 4. Send to the LLM</span>
+        import ollama
+        response = ollama.chat(
+            model="qwen2.5:7b",
+            messages=[
+                {"role": "system", "content": "You are AKASHA, an honest AI."},
+                {"role": "user", "content": prompt}
+            ]
+        )
+
+        return {
+            "summary": response["message"]["content"],
+            "pages": len(fitz.open(tmp.name)),
+            "chars_extracted": len(full_text)
+        }
+    finally:
+        os.unlink(tmp.name)
+</pre>
+
+  <h2>6.4 Frontend: PDF Upload</h2>
+<pre>
+&lt;input type="file" id="pdf-input" accept=".pdf"
+       style="display:none" onchange="handlePDF(this)"&gt;
+
+&lt;button class="ibtn" onclick="document.getElementById('pdf-input').click()"
+        title="Upload PDF"&gt;📄&lt;/button&gt;
+</pre>
+
+<pre>
+async function handlePDF(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    addMsg('u', '📄 Uploaded: ' + file.name);
+    showTyping();
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+        const r = await fetch(API + '/pdf/summarize?user_id=' + UID,
+            { method: 'POST', body: form });
+        const d = await r.json();
+        rmTyping();
+        addMsg('ak', d.summary, 'neutral', 'qwen2.5:7b');
+    } catch {
+        rmTyping();
+        addMsg('ak', 'PDF processing failed.', 'neutral', 'error');
+    }
+}
+</pre>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 7 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 07</span>Feature 4: Voice Pipeline (The Ears & Mouth)</h1>
+
+  <h2>7.1 Speech-to-Text (Whisper)</h2>
+  <p>AKASHA already uses OpenAI's Whisper for transcription. The current setup:</p>
+  <ul>
+    <li><strong>Model:</strong> <code>whisper base</code> (~140MB, fast, decent accuracy)</li>
+    <li><strong>Upgrade option:</strong> <code>whisper small</code> (~460MB, much better for Hindi)</li>
+    <li><strong>Hindi support:</strong> Pass <code>language="hi"</code> and the <code>initial_prompt</code> with Hindi vocabulary hints</li>
+  </ul>
+
+<pre>
+import whisper
+
+model = whisper.load_model("base")  <span class="cm"># or "small" for better Hindi</span>
+
+result = model.transcribe(
+    "audio.wav",
+    fp16=False,               <span class="cm"># Required for CPU</span>
+    language="hi",             <span class="cm"># Force Hindi recognition</span>
+    initial_prompt="नमस्ते। मैं हिंदी में बात कर रहा हूं।"
+)
+
+print(result["text"])  <span class="cm"># → "मुझे आज बहुत टेंशन है"</span>
+</pre>
+
+  <h2>7.2 Text-to-Speech (TTS)</h2>
+  <p>AKASHA currently uses <code>gTTS</code> (Google Text-to-Speech). It works but sounds robotic. For a more natural "Jarvis" feel, upgrade to <code>edge-tts</code>:</p>
+
+  <h3>Option A: gTTS (Current — Simple)</h3>
+<pre>
+from gtts import gTTS
+import io, base64
+
+tts = gTTS(text="Hello sir, system is online.", lang="en")
+fp = io.BytesIO()
+tts.write_to_fp(fp)
+fp.seek(0)
+audio_b64 = base64.b64encode(fp.read()).decode("utf-8")
+</pre>
+
+  <h3>Option B: Edge-TTS (Recommended — Natural Voice)</h3>
+<pre>
+pip install edge-tts
+</pre>
+<pre>
+import edge_tts
+import asyncio
+
+async def speak(text, output_file="response.mp3"):
+    communicate = edge_tts.Communicate(
+        text,
+        voice="en-IN-PrabhatNeural"  <span class="cm"># Indian English male voice</span>
+    )
+    await communicate.save(output_file)
+
+asyncio.run(speak("Hello sir, AKASHA is online."))
+</pre>
+
+  <p>Available Indian voices:</p>
+  <table>
+    <tr><th>Voice ID</th><th>Language</th><th>Gender</th></tr>
+    <tr><td><code>en-IN-PrabhatNeural</code></td><td>English (India)</td><td>Male</td></tr>
+    <tr><td><code>en-IN-NeerjaNeural</code></td><td>English (India)</td><td>Female</td></tr>
+    <tr><td><code>hi-IN-MadhurNeural</code></td><td>Hindi</td><td>Male</td></tr>
+    <tr><td><code>hi-IN-SwaraNeural</code></td><td>Hindi</td><td>Female</td></tr>
+    <tr><td><code>gu-IN-DhwaniNeural</code></td><td>Gujarati</td><td>Female</td></tr>
+  </table>
+
+  <h2>7.3 Voice-to-Voice Loop (Full Pipeline)</h2>
+  <div class="arch-flow">
+    <div class="arch-box">🎤 Microphone</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box green">Whisper STT</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box blue">Text</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box purple">LLM (qwen2.5:7b)</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box orange">Edge-TTS</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box">🔊 Speaker</div>
+  </div>
+  <p>This is already partially implemented in the <code>/voice/chat</code> endpoint. You just need to swap <code>gTTS</code> for <code>edge-tts</code> for higher quality audio.</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 8 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 08</span>Feature 5: System Automation (The Hands)</h1>
+
+  <h2>8.1 App Open/Close</h2>
+  <p>Already implemented in <code>main.py</code> via the <code>APP_REGISTRY</code> dictionary and the <code>_open_app()</code> method. The system supports:</p>
+  <ul>
+    <li><strong>Direct registry lookup:</strong> Maps "chrome" → <code>chrome.exe</code>, "notepad" → <code>notepad.exe</code></li>
+    <li><strong>Start Menu fuzzy search:</strong> Uses PowerShell's <code>Get-StartApps</code> to find any installed app by partial name</li>
+    <li><strong>Closing apps:</strong> Uses <code>taskkill /IM processname.exe /F</code></li>
+  </ul>
+
+  <h2>8.2 Web Search & Personalized Browsing</h2>
+  <p>To handle commands like <em>"open Chrome, go to YouTube, and search for BBS"</em>, add this tool:</p>
+
+<pre>
+import urllib.parse
+import os
+
+def personalized_search(app, platform, query):
+    """
+    app: "chrome", "edge", "firefox"
+    platform: "youtube", "google", "github", "stackoverflow"
+    query: the search term
+    """
+    safe_query = urllib.parse.quote(query)
+
+    urls = {
+        "youtube":       f"https://www.youtube.com/results?search_query={safe_query}",
+        "google":        f"https://www.google.com/search?q={safe_query}",
+        "github":        f"https://github.com/search?q={safe_query}",
+        "stackoverflow": f"https://stackoverflow.com/search?q={safe_query}",
+        "amazon":        f"https://www.amazon.in/s?k={safe_query}",
+    }
+
+    url = urls.get(platform, urls["google"])
+    browser = {"chrome": "chrome", "edge": "msedge", "firefox": "firefox"}.get(app, "chrome")
+
+    os.system(f'start {browser} "{url}"')
+    return f"Opened {platform.title()} in {app.title()} → searching '{query}'"
+</pre>
+
+  <h3>Register it as a Tool for the LLM:</h3>
+<pre>
+{
+    "type": "function",
+    "function": {
+        "name": "personalized_search",
+        "description": "Open a browser and search on a specific platform like YouTube, Google, GitHub, etc.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "app": {"type": "string", "description": "Browser to use: chrome, edge, firefox"},
+                "platform": {"type": "string", "description": "Platform: youtube, google, github, stackoverflow, amazon"},
+                "query": {"type": "string", "description": "The search query"}
+            },
+            "required": ["platform", "query"]
+        }
+    }
+}
+</pre>
+
+  <h2>8.3 File & Folder Search</h2>
+  <h3>Method 1: Python os.walk (Slow but no dependencies)</h3>
+<pre>
+import os
+
+def search_files(filename, root="C:\\"):
+    """Search entire system for a file. SLOW on 1TB drives."""
+    results = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        for f in filenames:
+            if filename.lower() in f.lower():
+                results.append(os.path.join(dirpath, f))
+                if len(results) >= 10:
+                    return results
+    return results
+</pre>
+
+  <h3>Method 2: Everything CLI (Instant — Recommended)</h3>
+  <ol>
+    <li>Download "Everything" from <code>voidtools.com</code></li>
+    <li>Enable the CLI tool (<code>es.exe</code>) from Options → General → Install ES (command line)</li>
+    <li>Use it from Python:</li>
+  </ol>
+<pre>
+import subprocess
+
+def search_files_fast(query):
+    """Instant file search using Everything's NTFS index."""
+    try:
+        result = subprocess.check_output(
+            f'es.exe "{query}"',
+            shell=True, text=True, timeout=5
+        )
+        files = result.strip().split('\n')[:10]  <span class="cm"># Top 10 results</span>
+        return files
+    except Exception as e:
+        return [f"Search failed: {e}"]
+</pre>
+
+  <h2>8.4 Terminal Access</h2>
+  <p>Already implemented via the <code>run_command</code> tool in <code>main.py</code>. The LLM can execute any Windows command:</p>
+<pre>
+<span class="cm"># The LLM generates this tool call:</span>
+{"name": "run_command", "arguments": {"command": "systeminfo"}}
+
+<span class="cm"># Your code executes it:</span>
+output = subprocess.check_output(cmd, shell=True, text=True, timeout=10)
+
+<span class="cm"># The output is fed back to the LLM for a human-readable response</span>
+</pre>
+
+  <div class="box box-danger">
+    <div class="box-title">🔴 Security Warning</div>
+    The <code>run_command</code> tool gives the LLM full terminal access. In production, you MUST add a whitelist/blacklist of dangerous commands (like <code>format</code>, <code>del /s</code>, <code>rm -rf</code>) and require voice biometric confirmation before executing destructive commands.
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 9 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 09</span>Feature 6: Biometric Security (The Guardian)</h1>
+
+  <h2>9.1 Speaker Verification vs. Speech Recognition</h2>
+  <table>
+    <tr><th></th><th>Speech Recognition (Whisper)</th><th>Speaker Verification (ECAPA)</th></tr>
+    <tr><td><strong>Question it answers</strong></td><td>"WHAT did they say?"</td><td>"WHO said it?"</td></tr>
+    <tr><td><strong>Output</strong></td><td>Text transcription</td><td>Similarity score (0.0 to 1.0)</td></tr>
+    <tr><td><strong>Use case</strong></td><td>Converting speech to text</td><td>Authenticating identity</td></tr>
+  </table>
+
+  <p><strong>For AKASHA's security layer, you need BOTH:</strong></p>
+  <div class="arch-flow">
+    <div class="arch-box">🎤 Audio</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box green">ECAPA-TDNN (WHO?)</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box blue">Identity Check</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box purple">Whisper (WHAT?)</div>
+    <span class="arch-arrow">→</span>
+    <div class="arch-box orange">Execute Command</div>
+  </div>
+
+  <h2>9.2 ECAPA-TDNN Voice Embeddings</h2>
+  <p>ECAPA-TDNN is a neural network that converts any audio clip into a <strong>192-dimensional vector</strong> (a "voice fingerprint"). Two clips from the same person will have very similar vectors.</p>
+
+<pre>
+pip install speechbrain torchaudio
+</pre>
+
+<pre>
+from speechbrain.inference.speaker import EncoderClassifier
+
+<span class="cm"># Load the pre-trained model (downloads ~80MB on first run)</span>
+classifier = EncoderClassifier.from_hparams(
+    source="speechbrain/spkrec-ecapa-voxceleb",
+    savedir="models/ecapa"
+)
+
+<span class="cm"># Generate an embedding from an audio file</span>
+embedding = classifier.encode_batch(
+    classifier.load_audio("audio.wav")
+)
+
+print(embedding.shape)  <span class="cm"># torch.Size([1, 1, 192])</span>
+</pre>
+
+  <h2>9.3 Enrollment (Saving Your Voice Print)</h2>
+  <p>Before AKASHA can verify you, it needs to learn your voice. Run this enrollment script once:</p>
+
+<pre>
+import torch
+import json
+from speechbrain.inference.speaker import EncoderClassifier
+
+classifier = EncoderClassifier.from_hparams(
+    source="speechbrain/spkrec-ecapa-voxceleb",
+    savedir="models/ecapa"
+)
+
+<span class="cm"># Record 3-5 samples of yourself speaking naturally</span>
+samples = [
+    "enrollment_1.wav",  <span class="cm"># "Hello AKASHA, this is Shivansh"</span>
+    "enrollment_2.wav",  <span class="cm"># "Open Chrome and search YouTube"</span>
+    "enrollment_3.wav",  <span class="cm"># "Lock my laptop please"</span>
+]
+
+embeddings = []
+for sample in samples:
+    signal = classifier.load_audio(sample)
+    emb = classifier.encode_batch(signal)
+    embeddings.append(emb.squeeze())
+
+<span class="cm"># Average all samples to create a robust voice print</span>
+voice_print = torch.stack(embeddings).mean(dim=0)
+
+<span class="cm"># Save to disk</span>
+torch.save(voice_print, "data/shivansh_voiceprint.pt")
+print("Voice print saved! 192-dimensional fingerprint stored.")
+</pre>
+
+  <h2>9.4 Live Verification Pipeline</h2>
+<pre>
+import torch
+from torch.nn.functional import cosine_similarity
+
+<span class="cm"># Load saved voice print</span>
+owner_print = torch.load("data/shivansh_voiceprint.pt")
+
+def verify_speaker(audio_path, threshold=0.85):
+    """
+    Returns (is_owner: bool, confidence: float)
+    """
+    signal = classifier.load_audio(audio_path)
+    test_emb = classifier.encode_batch(signal).squeeze()
+
+    <span class="cm"># Cosine similarity: 1.0 = identical, 0.0 = completely different</span>
+    similarity = cosine_similarity(
+        owner_print.unsqueeze(0),
+        test_emb.unsqueeze(0)
+    ).item()
+
+    return (similarity > threshold, similarity)
+
+<span class="cm"># Usage</span>
+is_owner, confidence = verify_speaker("incoming_audio.wav")
+if is_owner:
+    print(f"✅ Identity confirmed ({confidence:.1%})")
+else:
+    print(f"❌ Access denied ({confidence:.1%})")
+</pre>
+
+  <h2>9.5 Secure Commands (Lock/Unlock)</h2>
+  <p>Integrate the verification into the voice chat pipeline:</p>
+
+<pre>
+import ctypes
+
+<span class="cm"># List of commands that require biometric verification</span>
+SECURE_COMMANDS = [
+    "lock my laptop", "lock the system", "lock screen",
+    "unlock my laptop", "shut down", "restart",
+    "delete", "format", "erase"
+]
+
+def process_secure_command(audio_path, transcribed_text):
+    <span class="cm"># Check if the command is security-sensitive</span>
+    is_secure = any(cmd in transcribed_text.lower() for cmd in SECURE_COMMANDS)
+
+    if not is_secure:
+        return None  <span class="cm"># Not a secure command, proceed normally</span>
+
+    <span class="cm"># Verify the speaker's identity</span>
+    is_owner, confidence = verify_speaker(audio_path)
+
+    if not is_owner:
+        return {
+            "response": f"Access denied. Voice confidence: {confidence:.1%}. "
+                        f"Only Shivansh can execute system commands.",
+            "executed": False
+        }
+
+    <span class="cm"># Execute the command</span>
+    if "lock" in transcribed_text.lower():
+        ctypes.windll.user32.LockWorkStation()
+        return {"response": "System locked, sir.", "executed": True}
+
+    elif "shut down" in transcribed_text.lower():
+        import os
+        os.system("shutdown /s /t 5")
+        return {"response": "Shutting down in 5 seconds.", "executed": True}
+
+    elif "restart" in transcribed_text.lower():
+        import os
+        os.system("shutdown /r /t 5")
+        return {"response": "Restarting in 5 seconds.", "executed": True}
+</pre>
+
+  <div class="box box-warn">
+    <div class="box-title">⚠️ Important Notes</div>
+    <ul>
+      <li>The 85% threshold is conservative. Increase to 90% for critical actions like shutdown/format.</li>
+      <li>Background noise can reduce similarity scores. Record enrollment samples in the same environment where you'll use AKASHA.</li>
+      <li>Windows "unlock" from a locked screen requires a Windows credential provider plugin, which is extremely complex. Start with "lock" only.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 10 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 10</span>Deployment & Launch</h1>
+
+  <h2>10.1 Desktop Shortcut</h2>
+  <p>AKASHA uses <code>scripts/launch_akasha.bat</code> to start everything in one click:</p>
+<pre>
+@echo off
+title AKASHA Launcher
+
+echo Starting Ollama...
+start /B ollama serve
+
+echo Starting AKASHA Backend...
+cd /d "%~dp0..\akasha_core"
+start /B ..\venv\Scripts\python.exe -m uvicorn api.main:app --port 8000
+
+echo Starting AKASHA UI...
+cd /d "%~dp0..\akasha_electron"
+start /B npx electron .
+
+echo AKASHA is online.
+pause
+</pre>
+
+  <h2>10.2 Auto-Start on Boot</h2>
+  <p>To make AKASHA start automatically when you log in:</p>
+  <ol>
+    <li>Press <code>Win + R</code> and type <code>shell:startup</code></li>
+    <li>Copy <code>launch_akasha.bat</code> (or its shortcut) into the folder</li>
+    <li>AKASHA will now boot with Windows</li>
+  </ol>
+
+  <h2>10.3 Error Handling & Logging</h2>
+  <p>All backend logs are saved to <code>data/akasha_backend.log</code>. If the system freezes or crashes, check this file first.</p>
+
+  <div class="box box-tip">
+    <div class="box-title">💡 Debugging Tip</div>
+    If AKASHA is stuck on "thinking", open a new terminal and run:
+    <pre>curl http://127.0.0.1:8000/health</pre>
+    If you get <code>{"status": "healthy"}</code>, the backend is running fine and the problem is with Ollama. Check if <code>ollama serve</code> is running.
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 11 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 11</span>Team Task Division</h1>
+
+  <p>With a team of 4, divide the work as follows:</p>
+
+  <table>
+    <tr><th>Person</th><th>Role</th><th>Files to Work On</th><th>Key Skills Needed</th></tr>
+    <tr>
+      <td><strong>Person 1</strong><br><span class="text-muted">Frontend</span></td>
+      <td>UI Developer</td>
+      <td><code>index.html</code></td>
+      <td>HTML, CSS, JavaScript, FileReader API</td>
+    </tr>
+    <tr>
+      <td><strong>Person 2</strong><br><span class="text-muted">Backend AI</span></td>
+      <td>AI Engineer</td>
+      <td><code>main.py</code>, <code>router.py</code></td>
+      <td>Python, Ollama API, Tool Calling, Prompt Engineering</td>
+    </tr>
+    <tr>
+      <td><strong>Person 3</strong><br><span class="text-muted">System</span></td>
+      <td>System Integrations</td>
+      <td><code>main.py</code> (tools section)</td>
+      <td>Python subprocess, Windows APIs, file search, browser automation</td>
+    </tr>
+    <tr>
+      <td><strong>Person 4</strong><br><span class="text-muted">Security</span></td>
+      <td>Security & Voice</td>
+      <td>New: <code>voice_auth.py</code></td>
+      <td>PyTorch, SpeechBrain, audio processing, Windows security APIs</td>
+    </tr>
+  </table>
+
+  <h3>Sprint Plan (8 Weeks)</h3>
+  <table>
+    <tr><th>Week</th><th>Milestone</th><th>Owner</th></tr>
+    <tr><td>1-2</td><td>Text chat working perfectly with qwen2.5:7b, model selector in UI</td><td>P1 + P2</td></tr>
+    <tr><td>3</td><td>PDF upload + summarization working end-to-end</td><td>P1 + P2</td></tr>
+    <tr><td>4</td><td>Image upload + vision model (qwen2.5-vl:7b) working</td><td>P1 + P2</td></tr>
+    <tr><td>5</td><td>Web automation: personalized search across YouTube/Google/GitHub</td><td>P3</td></tr>
+    <tr><td>6</td><td>File search (Everything CLI) + terminal access hardened</td><td>P3</td></tr>
+    <tr><td>7</td><td>Voice enrollment + biometric verification pipeline</td><td>P4</td></tr>
+    <tr><td>8</td><td>Secure commands (lock/shutdown) + integration testing</td><td>All</td></tr>
+  </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 12 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 12</span>Productization & Packaging</h1>
+
+  <p>To turn AKASHA from a developer project into a standalone product (like a local version of ChatGPT) that anyone can install with one click, you must package the frontend, backend, and LLM engine together.</p>
+
+  <h2>12.1 Bundling the Frontend (Electron Builder)</h2>
+  <p>You cannot ask users to run <code>npm start</code>. Use <code>electron-builder</code> to compile your HTML, CSS, and JS into a polished executable.</p>
+<pre>
+npm install electron-builder --save-dev
+</pre>
+  <p>Update <code>package.json</code> and run the build command to generate an <code>AKASHA.exe</code> setup file with your custom icon.</p>
+
+  <h2>12.2 Freezing the Backend (PyInstaller)</h2>
+  <p>End-users do not have Python installed. You must compile the FastAPI server and all its dependencies (Whisper, SpeechBrain, fitz) into a standalone binary.</p>
+<pre>
+pip install pyinstaller
+pyinstaller --name "akasha-engine" --onedir --noconsole api/main.py
+</pre>
+  <p>This creates a folder with <code>akasha-engine.exe</code>. The Electron app will silently launch this executable in the background when the user opens AKASHA.</p>
+
+  <h2>12.3 Embedding Ollama & Silent Install</h2>
+  <p>To make the product plug-and-play, bundle the official <code>OllamaSetup.exe</code> inside your installer.</p>
+  <ul>
+    <li>When the user installs AKASHA, run OllamaSetup silently in the background: <code>OllamaSetup.exe /S</code></li>
+    <li>On the first launch of AKASHA, show an "Initializing Neural Pathways..." loading screen in the UI.</li>
+    <li>In the background, your backend executes: <code>subprocess.Popen(["ollama", "pull", "qwen2.5:7b"])</code></li>
+  </ul>
+
+  <h2>12.4 Hardware Auto-Detection (Crucial)</h2>
+  <p>If your packaged app runs a 7B model on an 8GB college PC, it will crash. If it runs a 1.5B model on an RTX 5050, it wastes the GPU. The backend must detect the hardware on startup and adapt.</p>
+<pre>
+import psutil
+
+def auto_configure_models():
+    ram_gb = psutil.virtual_memory().total / (1024**3)
+    
+    # In a real app, use PyNVML to detect VRAM. 
+    # Here is a simplified logic:
+    if ram_gb > 16:
+        return {"chat": "qwen2.5:7b", "vision": "qwen2.5-vl:7b"}
+    else:
+        return {"chat": "qwen2.5:1.5b", "vision": "moondream"}
+
+CONFIG = auto_configure_models()
+</pre>
+  <p>With this logic, the exact same <code>AKASHA.exe</code> installer will provide a massive, brilliant AI on your Strix G16, and a fast, lightweight AI on your friend's 8GB laptop, entirely automatically.</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- CHAPTER 13 -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h1 class="ch"><span class="chnum">Chapter 13</span>Appendix: Quick Reference</h1>
+
+  <h2>All Ollama Commands</h2>
+  <table>
+    <tr><th>Command</th><th>What it Does</th></tr>
+    <tr><td><code>ollama serve</code></td><td>Start the Ollama server (required before anything)</td></tr>
+    <tr><td><code>ollama pull qwen2.5:7b</code></td><td>Download a model</td></tr>
+    <tr><td><code>ollama run qwen2.5:7b</code></td><td>Download + start interactive chat</td></tr>
+    <tr><td><code>ollama list</code></td><td>Show all downloaded models</td></tr>
+    <tr><td><code>ollama rm modelname</code></td><td>Delete a model to free disk space</td></tr>
+    <tr><td><code>ollama ps</code></td><td>Show currently loaded model + VRAM usage</td></tr>
+  </table>
+
+  <h2>All pip Packages</h2>
+<pre>
+<span class="cm"># Core</span>
+pip install fastapi uvicorn ollama pydantic
+
+<span class="cm"># Voice</span>
+pip install gtts edge-tts openai-whisper
+
+<span class="cm"># Documents</span>
+pip install PyMuPDF Pillow
+
+<span class="cm"># Security</span>
+pip install speechbrain torchaudio torch
+
+<span class="cm"># Utilities</span>
+pip install python-multipart  <span class="cm"># Required by FastAPI for file uploads</span>
+</pre>
+
+  <h2>All Windows System Commands Used</h2>
+  <table>
+    <tr><th>Command</th><th>Purpose</th></tr>
+    <tr><td><code>start "" "chrome"</code></td><td>Open Chrome browser</td></tr>
+    <tr><td><code>taskkill /IM chrome.exe /F</code></td><td>Force-close Chrome</td></tr>
+    <tr><td><code>rundll32.exe user32.dll,LockWorkStation</code></td><td>Lock the screen</td></tr>
+    <tr><td><code>shutdown /s /t 5</code></td><td>Shutdown in 5 seconds</td></tr>
+    <tr><td><code>shutdown /r /t 5</code></td><td>Restart in 5 seconds</td></tr>
+    <tr><td><code>es.exe "filename"</code></td><td>Instant file search (Everything CLI)</td></tr>
+    <tr><td><code>explorer shell:AppsFolder\\AppID</code></td><td>Open any Start Menu app</td></tr>
+    <tr><td><code>systeminfo</code></td><td>Get full system hardware info</td></tr>
+  </table>
+
+  <h2>Key API Endpoints</h2>
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr>
+    <tr><td>GET</td><td><code>/health</code></td><td>Check if backend is alive</td></tr>
+    <tr><td>POST</td><td><code>/chat</code></td><td>Send a text message, get AI response</td></tr>
+    <tr><td>POST</td><td><code>/voice/chat</code></td><td>Send audio, get transcription + AI response + TTS</td></tr>
+    <tr><td>POST</td><td><code>/pdf/summarize</code></td><td>Upload PDF, get summary (to be built)</td></tr>
+    <tr><td>GET</td><td><code>/mood/{user_id}</code></td><td>Get current mood vector</td></tr>
+    <tr><td>POST</td><td><code>/mood/{user_id}/reset</code></td><td>Reset mood to neutral</td></tr>
+  </table>
+
+  <hr class="separator">
+
+  <div class="footer">
+    <strong>AKASHA — आकाश</strong> · The Jarvis Protocol · Developer Manual v2.0<br>
+    Built by Shivansh & Team · August 2026 · CONFIDENTIAL<br>
+    <em>"The only AI that tells you the truth."</em>
+  </div>
+</div>
+
+</body>
+</html>

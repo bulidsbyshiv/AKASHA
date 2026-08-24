@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AKASHA — Complete Database Documentation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --primary: #E8632B;
+    --primary-light: #F4945E;
+    --bg: #ffffff;
+    --text: #1a1a2e;
+    --text-muted: #555;
+    --border: #e0e0e0;
+    --surface: #f8f8fa;
+    --code-bg: #1e1e2e;
+    --code-text: #cdd6f4;
+    --keyword: #89b4fa;
+    --string: #a6e3a1;
+    --comment: #6c7086;
+    --table-header: #2d2d44;
+    --table-stripe: #f4f4f8;
+    --accent-blue: #3b82f6;
+    --accent-green: #22c55e;
+    --accent-purple: #a855f7;
+    --accent-red: #ef4444;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.7;
+    font-size: 11pt;
+  }
+
+  .cover {
+    page-break-after: always;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: white;
+    padding: 60px 40px;
+  }
+  .cover-logo {
+    width: 120px; height: 120px;
+    border: 3px solid var(--primary);
+    border-radius: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px; margin-bottom: 30px;
+    background: rgba(232,99,43,0.1);
+  }
+  .cover h1 {
+    font-size: 42pt; font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .cover .subtitle { font-size: 16pt; color: rgba(255,255,255,0.6); margin-bottom: 50px; font-weight: 300; }
+  .cover .doc-title { font-size: 22pt; font-weight: 700; color: white; margin-bottom: 10px; border-top: 2px solid var(--primary); border-bottom: 2px solid var(--primary); padding: 20px 0; }
+  .cover .doc-sub { font-size: 12pt; color: rgba(255,255,255,0.5); margin-bottom: 60px; }
+  .cover-meta { font-size: 10pt; color: rgba(255,255,255,0.4); line-height: 2; }
+  .cover-meta strong { color: rgba(255,255,255,0.7); }
+
+  .page { max-width: 210mm; margin: 0 auto; padding: 30px 40px; }
+  .page-break { page-break-before: always; }
+
+  h1 { font-size: 22pt; font-weight: 800; color: var(--primary); margin: 40px 0 10px; border-bottom: 3px solid var(--primary); padding-bottom: 8px; }
+  h2 { font-size: 16pt; font-weight: 700; color: var(--text); margin: 30px 0 8px; }
+  h3 { font-size: 13pt; font-weight: 600; color: var(--text); margin: 20px 0 6px; }
+  p { margin: 8px 0; color: var(--text-muted); }
+
+  table { width: 100%; border-collapse: collapse; margin: 15px 0 25px; font-size: 9.5pt; box-shadow: 0 1px 4px rgba(0,0,0,0.08); border-radius: 8px; overflow: hidden; }
+  thead th { background: var(--table-header); color: white; padding: 10px 12px; text-align: left; font-weight: 600; font-size: 9pt; text-transform: uppercase; letter-spacing: 0.5px; }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody tr:nth-child(even) { background: var(--table-stripe); }
+  .pk { color: var(--accent-blue); font-weight: 600; }
+  .fk { color: var(--accent-purple); font-weight: 600; }
+
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-pk { background: #dbeafe; color: #1d4ed8; }
+  .badge-fk { background: #f3e8ff; color: #7c3aed; }
+  .badge-nn { background: #fee2e2; color: #dc2626; }
+  .badge-vec { background: #d1fae5; color: #059669; }
+  .badge-json { background: #fef3c7; color: #d97706; }
+
+  pre { background: var(--code-bg); color: var(--code-text); padding: 18px 22px; border-radius: 10px; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 9pt; line-height: 1.8; margin: 12px 0 22px; border: 1px solid rgba(255,255,255,0.05); }
+  .kw { color: var(--keyword); font-weight: 500; }
+  .str { color: var(--string); }
+  .cm { color: var(--comment); font-style: italic; }
+  .fn { color: #fab387; }
+  .num { color: #f9e2af; }
+  .type { color: #89dceb; }
+
+  .info-box { background: #eef2ff; border-left: 4px solid var(--accent-blue); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 15px 0; font-size: 9.5pt; }
+  .info-box.success { background: #d1fae5; border-left-color: var(--accent-green); }
+  .info-box strong { color: var(--text); }
+
+  .er-diagram { background: var(--surface); border: 2px solid var(--border); border-radius: 12px; padding: 30px; margin: 20px 0; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; }
+  .er-entity { background: white; border: 2px solid var(--table-header); border-radius: 8px; min-width: 220px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .er-entity-title { background: var(--table-header); color: white; padding: 8px 14px; font-weight: 700; font-size: 10pt; text-align: center; }
+  .er-entity-attrs { padding: 10px 14px; font-size: 9pt; line-height: 2; }
+  .er-entity-attrs div { border-bottom: 1px solid #eee; }
+  .er-entity-attrs div:last-child { border-bottom: none; }
+  .er-rel { display: flex; align-items: center; gap: 10px; padding: 15px; background: white; border: 1px dashed var(--primary); border-radius: 8px; font-size: 9pt; min-width: 100%; justify-content: center; flex-wrap: wrap; }
+  .er-rel-arrow { color: var(--primary); font-weight: 700; font-size: 14pt; }
+
+  .toc { page-break-after: always; padding: 50px 40px; max-width: 210mm; margin: 0 auto; }
+  .toc h1 { font-size: 24pt; margin-bottom: 30px; }
+  .toc-list { list-style: none; }
+  .toc-list li { padding: 8px 0; border-bottom: 1px dotted var(--border); display: flex; justify-content: space-between; font-size: 11pt; }
+  .toc-list li.section { font-weight: 700; color: var(--text); padding-top: 16px; border-bottom: none; }
+  .toc-list li.sub { padding-left: 25px; font-size: 10pt; color: var(--text-muted); }
+
+  .flow-container { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 20px 0; padding: 20px; background: var(--surface); border-radius: 12px; }
+  .flow-box { background: white; border: 2px solid var(--table-header); border-radius: 8px; padding: 10px 16px; font-size: 9pt; font-weight: 600; text-align: center; min-width: 100px; }
+  .flow-box.db { border-color: var(--accent-blue); background: #eef2ff; }
+  .flow-arrow { font-size: 16pt; color: var(--primary); font-weight: 700; }
+
+  .footer { text-align: center; font-size: 8pt; color: #aaa; padding: 20px 0; border-top: 1px solid var(--border); margin-top: 40px; }
+
+  @media print { body { font-size: 10pt; } .cover { min-height: 100vh; } .page { padding: 20px 30px; } pre { font-size: 8pt; } table { font-size: 8.5pt; } }
+</style>
+</head>
+<body>
+
+<!-- COVER PAGE -->
+<div class="cover">
+  <div class="cover-logo">&#x229B;</div>
+  <h1>AKASHA</h1>
+  <div class="subtitle">आकाश — The Infinite Space Where Consciousness Lives</div>
+  <div class="doc-title">Complete Database Documentation</div>
+  <div class="doc-sub">Table Schemas &#183; SQL Queries &#183; Entity Relationships &#183; Data Flow &#183; Sample Data</div>
+  <div class="cover-meta">
+    <strong>Project:</strong> AKASHA — Emotion-Aware Honest AI System<br>
+    <strong>Team Lead:</strong> Shivansh<br>
+    <strong>Course:</strong> AIML — Database Management System<br>
+    <strong>Version:</strong> v0.1<br>
+    <strong>Date:</strong> August 2026<br>
+    <strong>Database Technologies:</strong> ChromaDB (Vector DB) &#183; JSON Document Store &#183; In-Memory State
+  </div>
+</div>
+
+<!-- TABLE OF CONTENTS -->
+<div class="toc">
+  <h1>Table of Contents</h1>
+  <ul class="toc-list">
+    <li class="section">1. Introduction and Database Overview</li>
+    <li class="sub">1.1 System Architecture</li>
+    <li class="sub">1.2 Why Not SQL?</li>
+    <li class="sub">1.3 Storage Technologies Used</li>
+    <li class="section">2. Database Tables (Schemas)</li>
+    <li class="sub">2.1 Table 1 — Chat Messages (chat_messages)</li>
+    <li class="sub">2.2 Table 2 — Semantic Memory Vectors (memory_vectors)</li>
+    <li class="sub">2.3 Table 3 — Mood State (mood_state)</li>
+    <li class="sub">2.4 Table 4 — Emotion Detection Log (emotion_log)</li>
+    <li class="sub">2.5 Table 5 — Model Router Config (router_config)</li>
+    <li class="sub">2.6 Table 6 — User Sessions (user_sessions)</li>
+    <li class="sub">2.7 Table 7 — System Prompt Config (system_prompts)</li>
+    <li class="section">3. SQL Equivalent Queries</li>
+    <li class="sub">3.1 CREATE TABLE Statements</li>
+    <li class="sub">3.2 INSERT Statements (Sample Data)</li>
+    <li class="sub">3.3 SELECT Queries (Data Retrieval)</li>
+    <li class="sub">3.4 UPDATE Queries</li>
+    <li class="sub">3.5 DELETE Queries</li>
+    <li class="sub">3.6 JOIN Queries (Cross-Table)</li>
+    <li class="sub">3.7 Aggregate Queries (Analytics)</li>
+    <li class="section">4. Entity-Relationship (ER) Diagram</li>
+    <li class="section">5. Data Flow Diagram (DFD)</li>
+    <li class="section">6. Normalization</li>
+    <li class="section">7. Sample Data Records</li>
+    <li class="section">8. Data Dictionary</li>
+  </ul>
+</div>
+
+<!-- SECTION 1 -->
+<div class="page">
+  <h1>1. Introduction and Database Overview</h1>
+  <h2>1.1 System Architecture</h2>
+  <p>AKASHA is a fully local, offline AI assistant that runs entirely on the user's hardware. Unlike cloud-based AI systems (ChatGPT, Gemini), AKASHA stores <strong>all data locally</strong> on the user's machine with zero cloud dependencies.</p>
+  <div class="info-box"><strong>Key Principle:</strong> AKASHA uses a <strong>Hybrid Local Storage Architecture</strong> — combining document stores (JSON), vector databases (ChromaDB), and in-memory state to achieve the functionality of a traditional RDBMS without requiring a SQL server.</div>
+
+  <h2>1.2 Why Not Traditional SQL?</h2>
+  <table>
+    <thead><tr><th>Requirement</th><th>SQL Approach</th><th>AKASHA Approach</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>Chat History</td><td>MySQL Table</td><td>JSON File</td><td>No server needed; portable; human-readable</td></tr>
+      <tr><td>Semantic Memory</td><td>Not possible in SQL</td><td>ChromaDB (Vector DB)</td><td>Requires cosine similarity search on embeddings</td></tr>
+      <tr><td>Mood Tracking</td><td>MySQL Table</td><td>JSON + RAM</td><td>Real-time updates; persisted on change</td></tr>
+      <tr><td>Session State</td><td>Redis / Session Table</td><td>Python Dict (RAM)</td><td>Ephemeral; dies on restart by design</td></tr>
+    </tbody>
+  </table>
+
+  <h2>1.3 Storage Technologies Used</h2>
+  <table>
+    <thead><tr><th>Technology</th><th>Type</th><th>Version</th><th>Purpose</th><th>File Location</th></tr></thead>
+    <tbody>
+      <tr><td><strong>ChromaDB</strong></td><td>Vector Database</td><td>0.4+</td><td>Semantic memory with RAG</td><td><code>data/chroma_db/</code></td></tr>
+      <tr><td><strong>JSON (Flat File)</strong></td><td>Document Store</td><td>-</td><td>Chat logs, mood persistence</td><td><code>data/akasha_chats.json</code></td></tr>
+      <tr><td><strong>Python Dict (RAM)</strong></td><td>In-Memory Store</td><td>-</td><td>Active sessions, live mood state</td><td>RAM (volatile)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 2 -->
+<div class="page page-break">
+  <h1>2. Database Tables (Schemas)</h1>
+
+  <h2>2.1 Table 1 — <code>chat_messages</code></h2>
+  <p><span class="badge badge-json">JSON Store</span> Stores every message exchanged between the user and AKASHA.</p>
+  <p><strong>File:</strong> <code>data/akasha_chats.json</code></p>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">id</span></td><td>INTEGER</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>AUTO_INCREMENT</td><td>Unique sequential message identifier</td></tr>
+      <tr><td><span class="fk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-fk">FOREIGN KEY</span></td><td>NO</td><td>'default_user'</td><td>References user_sessions.user_id</td></tr>
+      <tr><td>role</td><td>ENUM('user','akasha')</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Sender of the message</td></tr>
+      <tr><td>message</td><td>TEXT</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Full text content of the message</td></tr>
+      <tr><td>emotion</td><td>VARCHAR(20)</td><td>-</td><td>NO</td><td>'neutral'</td><td>Detected emotion (sad, happy, angry, anxious, sarcasm, neutral)</td></tr>
+      <tr><td>model</td><td>VARCHAR(30)</td><td>-</td><td>YES</td><td>'-'</td><td>LLM model used (e.g., qwen2.5:7b)</td></tr>
+      <tr><td>source</td><td>ENUM('text','voice')</td><td>-</td><td>NO</td><td>'text'</td><td>Input medium used by the user</td></tr>
+      <tr><td>timestamp</td><td>DATETIME</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>CURRENT_TIMESTAMP</td><td>Full timestamp</td></tr>
+      <tr><td>date</td><td>DATE</td><td>INDEX</td><td>NO</td><td>CURRENT_DATE</td><td>Date component for daily filtering</td></tr>
+      <tr><td>time</td><td>TIME</td><td>-</td><td>NO</td><td>CURRENT_TIME</td><td>Time component (HH:MM)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2.2 Table 2 — <code>memory_vectors</code></h2>
+  <p><span class="badge badge-vec">ChromaDB</span> Stores user memories as high-dimensional vector embeddings for semantic retrieval (RAG).</p>
+  <p><strong>Directory:</strong> <code>data/chroma_db/</code> | <strong>Collection:</strong> <code>user_{user_id}</code> | <strong>Similarity:</strong> Cosine</p>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">chunk_id</span></td><td>VARCHAR(12)</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>MD5(text+ts)[:12]</td><td>Hash-based unique ID</td></tr>
+      <tr><td>document</td><td>TEXT</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Raw text of the stored memory</td></tr>
+      <tr><td>embedding</td><td>FLOAT VECTOR(768)</td><td>-</td><td>NO</td><td>Auto-generated</td><td>768-dim sentence embedding vector</td></tr>
+      <tr><td><span class="fk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-fk">FOREIGN KEY</span></td><td>NO</td><td>-</td><td>Owner of this memory</td></tr>
+      <tr><td>category</td><td>VARCHAR(30)</td><td>-</td><td>NO</td><td>'conversation'</td><td>Memory type: profile, interest, conversation</td></tr>
+      <tr><td>timestamp</td><td>DATETIME (ISO 8601)</td><td>-</td><td>NO</td><td>CURRENT_TIMESTAMP</td><td>When this memory was stored</td></tr>
+    </tbody>
+  </table>
+  <div class="info-box"><strong>How Vector Search Works:</strong> When a user sends a message, AKASHA converts it into a 768-dimensional vector using a sentence transformer model. ChromaDB then finds the top-K most similar vectors using <strong>cosine similarity</strong> (HNSW algorithm), returning the most relevant past memories. This is called <strong>Retrieval-Augmented Generation (RAG)</strong>.</div>
+
+  <h2>2.3 Table 3 — <code>mood_state</code></h2>
+  <p><span class="badge badge-json">JSON + RAM</span> Tracks AKASHA's internal emotional state per user.</p>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>-</td><td>Unique user identifier</td></tr>
+      <tr><td>energy</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>0.90</td><td>How active/engaged AKASHA is</td></tr>
+      <tr><td>warmth</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>0.09</td><td>How friendly/open AKASHA is</td></tr>
+      <tr><td>patience</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>0.15</td><td>How tolerant AKASHA is</td></tr>
+      <tr><td>sharpness</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>1.00</td><td>How direct/blunt AKASHA's tone is</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="page page-break">
+  <h2>2.4 Table 4 — <code>emotion_log</code></h2>
+  <p><span class="badge badge-json">In-Memory</span> Records the emotion detection result for every incoming user message.</p>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">detection_id</span></td><td>INTEGER</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>AUTO_INCREMENT</td><td>Unique detection event ID</td></tr>
+      <tr><td>text</td><td>TEXT</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Raw input text analyzed</td></tr>
+      <tr><td>emotion</td><td>ENUM</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Detected emotion label</td></tr>
+      <tr><td>confidence</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>-</td><td>Confidence score</td></tr>
+      <tr><td>response_tone</td><td>VARCHAR(100)</td><td>-</td><td>NO</td><td>-</td><td>Tone instruction for LLM</td></tr>
+      <tr><td>model_used</td><td>VARCHAR(80)</td><td>-</td><td>NO</td><td>-</td><td>Detection model name</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2.5 Table 5 — <code>router_config</code></h2>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">tier</span></td><td>ENUM('lite','standard','pro')</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>-</td><td>Routing tier</td></tr>
+      <tr><td>model_name</td><td>VARCHAR(40)</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Ollama model identifier</td></tr>
+      <tr><td>max_tokens</td><td>INTEGER</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Max generation tokens</td></tr>
+      <tr><td>trigger_keywords</td><td>TEXT</td><td>-</td><td>YES</td><td>-</td><td>Keywords that trigger this tier</td></tr>
+      <tr><td>min_word_count</td><td>INTEGER</td><td>-</td><td>YES</td><td>-</td><td>Min query word count to trigger</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2.6 Table 6 — <code>user_sessions</code></h2>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>-</td><td>Unique session user identifier</td></tr>
+      <tr><td>use_real_models</td><td>BOOLEAN</td><td>-</td><td>NO</td><td>FALSE</td><td>Whether real LLM models are loaded</td></tr>
+      <tr><td>is_first_message</td><td>BOOLEAN</td><td>-</td><td>NO</td><td>TRUE</td><td>Flag for greeting on first message</td></tr>
+      <tr><td>conversation_history</td><td>JSON ARRAY</td><td>-</td><td>NO</td><td>[]</td><td>Rolling context window for LLM</td></tr>
+      <tr><td>created_at</td><td>DATETIME</td><td>-</td><td>NO</td><td>CURRENT_TIMESTAMP</td><td>Session initialization time</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2.7 Table 7 — <code>system_prompts</code></h2>
+  <table>
+    <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pk">emotion_key</span></td><td>VARCHAR(20)</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>-</td><td>Emotion identifier</td></tr>
+      <tr><td>tone_instruction</td><td>TEXT</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>System prompt instruction</td></tr>
+      <tr><td>warmth_modifier</td><td>FLOAT</td><td>-</td><td>YES</td><td>0.0</td><td>Warmth adjustment value</td></tr>
+      <tr><td>patience_modifier</td><td>FLOAT</td><td>-</td><td>YES</td><td>0.0</td><td>Patience adjustment value</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 3: SQL QUERIES -->
+<div class="page page-break">
+  <h1>3. SQL Equivalent Queries</h1>
+
+  <h2>3.1 CREATE TABLE Statements</h2>
+<pre><span class="cm">-- Table 1: Chat Messages</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">chat_messages</span> (
+    <span class="type">id</span>          <span class="kw">INT PRIMARY KEY AUTO_INCREMENT</span>,
+    <span class="type">user_id</span>     <span class="kw">VARCHAR</span>(<span class="num">50</span>) <span class="kw">NOT NULL DEFAULT</span> <span class="str">'default_user'</span>,
+    <span class="type">role</span>        <span class="kw">ENUM</span>(<span class="str">'user'</span>, <span class="str">'akasha'</span>) <span class="kw">NOT NULL</span>,
+    <span class="type">message</span>     <span class="kw">TEXT NOT NULL</span>,
+    <span class="type">emotion</span>     <span class="kw">VARCHAR</span>(<span class="num">20</span>) <span class="kw">DEFAULT</span> <span class="str">'neutral'</span>,
+    <span class="type">model</span>       <span class="kw">VARCHAR</span>(<span class="num">30</span>) <span class="kw">DEFAULT</span> <span class="str">'-'</span>,
+    <span class="type">source</span>      <span class="kw">ENUM</span>(<span class="str">'text'</span>, <span class="str">'voice'</span>) <span class="kw">DEFAULT</span> <span class="str">'text'</span>,
+    <span class="type">timestamp</span>   <span class="kw">DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP</span>,
+    <span class="type">date</span>        <span class="kw">DATE NOT NULL</span>,
+    <span class="type">time</span>        <span class="kw">TIME NOT NULL</span>,
+    <span class="kw">INDEX</span> idx_user (<span class="type">user_id</span>),
+    <span class="kw">INDEX</span> idx_date (<span class="type">date</span>),
+    <span class="kw">FOREIGN KEY</span> (<span class="type">user_id</span>) <span class="kw">REFERENCES</span> <span class="fn">user_sessions</span>(<span class="type">user_id</span>)
+);
+
+<span class="cm">-- Table 2: Semantic Memory Vectors (ChromaDB)</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">memory_vectors</span> (
+    <span class="type">chunk_id</span>    <span class="kw">VARCHAR</span>(<span class="num">12</span>) <span class="kw">PRIMARY KEY</span>,
+    <span class="type">document</span>    <span class="kw">TEXT NOT NULL</span>,
+    <span class="type">embedding</span>   <span class="kw">VECTOR</span>(<span class="num">768</span>) <span class="kw">NOT NULL</span>,
+    <span class="type">user_id</span>     <span class="kw">VARCHAR</span>(<span class="num">50</span>) <span class="kw">NOT NULL</span>,
+    <span class="type">category</span>    <span class="kw">VARCHAR</span>(<span class="num">30</span>) <span class="kw">DEFAULT</span> <span class="str">'conversation'</span>,
+    <span class="type">timestamp</span>   <span class="kw">DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP</span>,
+    <span class="kw">FOREIGN KEY</span> (<span class="type">user_id</span>) <span class="kw">REFERENCES</span> <span class="fn">user_sessions</span>(<span class="type">user_id</span>)
+);
+
+<span class="cm">-- Table 3: Mood State</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">mood_state</span> (
+    <span class="type">user_id</span>   <span class="kw">VARCHAR</span>(<span class="num">50</span>) <span class="kw">PRIMARY KEY</span>,
+    <span class="type">energy</span>    <span class="kw">FLOAT NOT NULL DEFAULT</span> <span class="num">0.90</span> <span class="kw">CHECK</span>(<span class="type">energy</span> <span class="kw">BETWEEN</span> <span class="num">0.0</span> <span class="kw">AND</span> <span class="num">1.0</span>),
+    <span class="type">warmth</span>    <span class="kw">FLOAT NOT NULL DEFAULT</span> <span class="num">0.09</span> <span class="kw">CHECK</span>(<span class="type">warmth</span> <span class="kw">BETWEEN</span> <span class="num">0.0</span> <span class="kw">AND</span> <span class="num">1.0</span>),
+    <span class="type">patience</span>  <span class="kw">FLOAT NOT NULL DEFAULT</span> <span class="num">0.15</span> <span class="kw">CHECK</span>(<span class="type">patience</span> <span class="kw">BETWEEN</span> <span class="num">0.0</span> <span class="kw">AND</span> <span class="num">1.0</span>),
+    <span class="type">sharpness</span> <span class="kw">FLOAT NOT NULL DEFAULT</span> <span class="num">1.00</span> <span class="kw">CHECK</span>(<span class="type">sharpness</span> <span class="kw">BETWEEN</span> <span class="num">0.0</span> <span class="kw">AND</span> <span class="num">1.0</span>),
+    <span class="kw">FOREIGN KEY</span> (<span class="type">user_id</span>) <span class="kw">REFERENCES</span> <span class="fn">user_sessions</span>(<span class="type">user_id</span>)
+);
+
+<span class="cm">-- Table 4: Emotion Log</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">emotion_log</span> (
+    <span class="type">detection_id</span>   <span class="kw">INT PRIMARY KEY AUTO_INCREMENT</span>,
+    <span class="type">text</span>           <span class="kw">TEXT NOT NULL</span>,
+    <span class="type">emotion</span>        <span class="kw">ENUM</span>(<span class="str">'sad'</span>,<span class="str">'happy'</span>,<span class="str">'angry'</span>,<span class="str">'anxious'</span>,<span class="str">'sarcasm'</span>,<span class="str">'neutral'</span>) <span class="kw">NOT NULL</span>,
+    <span class="type">confidence</span>     <span class="kw">FLOAT NOT NULL CHECK</span>(<span class="type">confidence</span> <span class="kw">BETWEEN</span> <span class="num">0.0</span> <span class="kw">AND</span> <span class="num">1.0</span>),
+    <span class="type">response_tone</span>  <span class="kw">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>,
+    <span class="type">model_used</span>     <span class="kw">VARCHAR</span>(<span class="num">80</span>) <span class="kw">NOT NULL</span>
+);
+
+<span class="cm">-- Table 5: Router Config</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">router_config</span> (
+    <span class="type">tier</span>              <span class="kw">ENUM</span>(<span class="str">'lite'</span>,<span class="str">'standard'</span>,<span class="str">'pro'</span>) <span class="kw">PRIMARY KEY</span>,
+    <span class="type">model_name</span>        <span class="kw">VARCHAR</span>(<span class="num">40</span>) <span class="kw">NOT NULL</span>,
+    <span class="type">max_tokens</span>        <span class="kw">INT NOT NULL</span>,
+    <span class="type">trigger_keywords</span>  <span class="kw">TEXT</span>,
+    <span class="type">min_word_count</span>    <span class="kw">INT</span>
+);
+
+<span class="cm">-- Table 6: User Sessions</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">user_sessions</span> (
+    <span class="type">user_id</span>              <span class="kw">VARCHAR</span>(<span class="num">50</span>) <span class="kw">PRIMARY KEY</span>,
+    <span class="type">use_real_models</span>      <span class="kw">BOOLEAN DEFAULT FALSE</span>,
+    <span class="type">is_first_message</span>     <span class="kw">BOOLEAN DEFAULT TRUE</span>,
+    <span class="type">conversation_history</span> <span class="kw">JSON DEFAULT</span> <span class="str">'[]'</span>,
+    <span class="type">created_at</span>           <span class="kw">DATETIME DEFAULT CURRENT_TIMESTAMP</span>
+);
+
+<span class="cm">-- Table 7: System Prompts</span>
+<span class="kw">CREATE TABLE</span> <span class="fn">system_prompts</span> (
+    <span class="type">emotion_key</span>       <span class="kw">VARCHAR</span>(<span class="num">20</span>) <span class="kw">PRIMARY KEY</span>,
+    <span class="type">tone_instruction</span>  <span class="kw">TEXT NOT NULL</span>,
+    <span class="type">warmth_modifier</span>   <span class="kw">FLOAT DEFAULT</span> <span class="num">0.0</span>,
+    <span class="type">patience_modifier</span> <span class="kw">FLOAT DEFAULT</span> <span class="num">0.0</span>
+);</pre>
+
+  <h2>3.2 INSERT Statements</h2>
+<pre><span class="cm">-- Insert a user session</span>
+<span class="kw">INSERT INTO</span> <span class="fn">user_sessions</span> (<span class="type">user_id</span>, <span class="type">use_real_models</span>)
+<span class="kw">VALUES</span> (<span class="str">'desktop_user'</span>, <span class="num">TRUE</span>);
+
+<span class="cm">-- Insert a user message</span>
+<span class="kw">INSERT INTO</span> <span class="fn">chat_messages</span> (<span class="type">user_id</span>, <span class="type">role</span>, <span class="type">message</span>, <span class="type">emotion</span>, <span class="type">model</span>, <span class="type">source</span>, <span class="type">timestamp</span>, <span class="type">date</span>, <span class="type">time</span>)
+<span class="kw">VALUES</span> (<span class="str">'desktop_user'</span>, <span class="str">'user'</span>, <span class="str">'hii'</span>, <span class="str">'neutral'</span>, <span class="str">'qwen2.5:7b'</span>, <span class="str">'text'</span>,
+        <span class="str">'2026-08-22 20:10:53'</span>, <span class="str">'2026-08-22'</span>, <span class="str">'20:10'</span>);
+
+<span class="cm">-- Insert AKASHA response</span>
+<span class="kw">INSERT INTO</span> <span class="fn">chat_messages</span> (<span class="type">user_id</span>, <span class="type">role</span>, <span class="type">message</span>, <span class="type">emotion</span>, <span class="type">model</span>, <span class="type">source</span>, <span class="type">timestamp</span>, <span class="type">date</span>, <span class="type">time</span>)
+<span class="kw">VALUES</span> (<span class="str">'desktop_user'</span>, <span class="str">'akasha'</span>, <span class="str">'What''s on your mind? I don''t do small talk.'</span>,
+        <span class="str">'neutral'</span>, <span class="str">'qwen2.5:7b'</span>, <span class="str">'text'</span>, <span class="str">'2026-08-22 20:10:53'</span>, <span class="str">'2026-08-22'</span>, <span class="str">'20:10'</span>);
+
+<span class="cm">-- Insert a semantic memory (ChromaDB)</span>
+<span class="kw">INSERT INTO</span> <span class="fn">memory_vectors</span> (<span class="type">chunk_id</span>, <span class="type">document</span>, <span class="type">user_id</span>, <span class="type">category</span>)
+<span class="kw">VALUES</span> (<span class="str">'a1b2c3d4e5f6'</span>, <span class="str">'User is an AIML student at LJ Polytechnic'</span>, <span class="str">'desktop_user'</span>, <span class="str">'profile'</span>);
+
+<span class="cm">-- Initialize mood</span>
+<span class="kw">INSERT INTO</span> <span class="fn">mood_state</span> (<span class="type">user_id</span>, <span class="type">energy</span>, <span class="type">warmth</span>, <span class="type">patience</span>, <span class="type">sharpness</span>)
+<span class="kw">VALUES</span> (<span class="str">'desktop_user'</span>, <span class="num">0.90</span>, <span class="num">0.09</span>, <span class="num">0.15</span>, <span class="num">1.00</span>);
+
+<span class="cm">-- Insert router config</span>
+<span class="kw">INSERT INTO</span> <span class="fn">router_config</span> <span class="kw">VALUES</span>
+    (<span class="str">'lite'</span>,     <span class="str">'qwen2.5:1.5b'</span>, <span class="num">1024</span>, <span class="kw">NULL</span>, <span class="kw">NULL</span>),
+    (<span class="str">'standard'</span>, <span class="str">'qwen2.5:7b'</span>,  <span class="num">4096</span>, <span class="str">'story,plan,code,help me,explain,write'</span>, <span class="num">20</span>),
+    (<span class="str">'pro'</span>,      <span class="str">'qwen2.5:7b'</span>,  <span class="num">8192</span>, <span class="str">'explain why,analyse,reason,research,essay'</span>, <span class="num">80</span>);
+
+<span class="cm">-- Insert system prompts</span>
+<span class="kw">INSERT INTO</span> <span class="fn">system_prompts</span> <span class="kw">VALUES</span>
+    (<span class="str">'sad'</span>,     <span class="str">'Be genuinely warm and direct.'</span>,        <span class="num">+0.08</span>, <span class="num">0.00</span>),
+    (<span class="str">'happy'</span>,   <span class="str">'Match their energy, be engaged.'</span>,       <span class="num">+0.05</span>, <span class="num">+0.03</span>),
+    (<span class="str">'angry'</span>,   <span class="str">'Be calm, firm. Short sentences.'</span>,       <span class="num">-0.10</span>, <span class="num">-0.15</span>),
+    (<span class="str">'anxious'</span>, <span class="str">'Be reassuring. Break into steps.'</span>,      <span class="num">+0.05</span>, <span class="num">0.00</span>),
+    (<span class="str">'sarcasm'</span>, <span class="str">'Match their wit, be sharp.'</span>,            <span class="num">0.00</span>,  <span class="num">0.00</span>),
+    (<span class="str">'neutral'</span>, <span class="str">'Respond sharp, cold, and direct.'</span>,      <span class="num">0.00</span>,  <span class="num">0.00</span>);</pre>
+</div>
+
+<div class="page page-break">
+  <h2>3.3 SELECT Queries</h2>
+<pre><span class="cm">-- Get all messages for a user</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span> <span class="kw">ORDER BY</span> <span class="type">timestamp</span>;
+
+<span class="cm">-- Get today's conversation</span>
+<span class="kw">SELECT</span> <span class="type">time</span>, <span class="type">role</span>, <span class="type">message</span>, <span class="type">emotion</span> <span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">WHERE</span> <span class="type">date</span> = <span class="fn">CURDATE</span>();
+
+<span class="cm">-- Get last 20 messages</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">ORDER BY</span> <span class="type">id</span> <span class="kw">DESC LIMIT</span> <span class="num">20</span>;
+
+<span class="cm">-- Get only voice messages</span>
+<span class="kw">SELECT</span> <span class="type">id</span>, <span class="type">message</span>, <span class="type">emotion</span> <span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">WHERE</span> <span class="type">source</span> = <span class="str">'voice'</span>;
+
+<span class="cm">-- Retrieve relevant memories (RAG - ChromaDB cosine similarity)</span>
+<span class="kw">SELECT</span> <span class="type">document</span>, <span class="type">category</span> <span class="kw">FROM</span> <span class="fn">memory_vectors</span>
+<span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>
+<span class="kw">ORDER BY</span> <span class="fn">COSINE_SIMILARITY</span>(<span class="type">embedding</span>, <span class="fn">EMBED</span>(<span class="str">'Help me with project'</span>)) <span class="kw">DESC LIMIT</span> <span class="num">3</span>;
+
+<span class="cm">-- Get current mood</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="fn">mood_state</span> <span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;</pre>
+
+  <h2>3.4 UPDATE Queries</h2>
+<pre><span class="cm">-- Update mood after sad message</span>
+<span class="kw">UPDATE</span> <span class="fn">mood_state</span> <span class="kw">SET</span>
+    <span class="type">warmth</span> = <span class="fn">LEAST</span>(<span class="num">1.0</span>, <span class="type">warmth</span> + <span class="num">0.08</span>),
+    <span class="type">sharpness</span> = <span class="fn">GREATEST</span>(<span class="num">0.2</span>, <span class="type">sharpness</span> - <span class="num">0.05</span>),
+    <span class="type">energy</span> = <span class="fn">GREATEST</span>(<span class="num">0.3</span>, <span class="type">energy</span> - <span class="num">0.05</span>)
+<span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;
+
+<span class="cm">-- Update mood after happy message</span>
+<span class="kw">UPDATE</span> <span class="fn">mood_state</span> <span class="kw">SET</span>
+    <span class="type">warmth</span> = <span class="fn">LEAST</span>(<span class="num">1.0</span>, <span class="type">warmth</span> + <span class="num">0.05</span>),
+    <span class="type">energy</span> = <span class="fn">LEAST</span>(<span class="num">1.0</span>, <span class="type">energy</span> + <span class="num">0.05</span>),
+    <span class="type">patience</span> = <span class="fn">LEAST</span>(<span class="num">1.0</span>, <span class="type">patience</span> + <span class="num">0.03</span>)
+<span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;
+
+<span class="cm">-- Update mood after rude/angry message</span>
+<span class="kw">UPDATE</span> <span class="fn">mood_state</span> <span class="kw">SET</span>
+    <span class="type">warmth</span> = <span class="fn">GREATEST</span>(<span class="num">0.2</span>, <span class="type">warmth</span> - <span class="num">0.10</span>),
+    <span class="type">patience</span> = <span class="fn">GREATEST</span>(<span class="num">0.1</span>, <span class="type">patience</span> - <span class="num">0.15</span>),
+    <span class="type">sharpness</span> = <span class="fn">LEAST</span>(<span class="num">1.0</span>, <span class="type">sharpness</span> + <span class="num">0.10</span>)
+<span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;
+
+<span class="cm">-- Reset mood to defaults</span>
+<span class="kw">UPDATE</span> <span class="fn">mood_state</span> <span class="kw">SET</span>
+    <span class="type">energy</span>=<span class="num">0.90</span>, <span class="type">warmth</span>=<span class="num">0.09</span>, <span class="type">patience</span>=<span class="num">0.15</span>, <span class="type">sharpness</span>=<span class="num">1.00</span>
+<span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;</pre>
+
+  <h2>3.5 DELETE Queries</h2>
+<pre><span class="cm">-- Delete all messages for a user</span>
+<span class="kw">DELETE FROM</span> <span class="fn">chat_messages</span> <span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;
+
+<span class="cm">-- Delete messages older than 30 days</span>
+<span class="kw">DELETE FROM</span> <span class="fn">chat_messages</span> <span class="kw">WHERE</span> <span class="type">date</span> &lt; <span class="fn">DATE_SUB</span>(<span class="fn">CURDATE</span>(), <span class="kw">INTERVAL</span> <span class="num">30</span> <span class="kw">DAY</span>);
+
+<span class="cm">-- Clear a user session</span>
+<span class="kw">DELETE FROM</span> <span class="fn">user_sessions</span> <span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;
+
+<span class="cm">-- Delete all memories for a user</span>
+<span class="kw">DELETE FROM</span> <span class="fn">memory_vectors</span> <span class="kw">WHERE</span> <span class="type">user_id</span> = <span class="str">'desktop_user'</span>;</pre>
+
+  <h2>3.6 JOIN Queries</h2>
+<pre><span class="cm">-- Get chat messages with user mood</span>
+<span class="kw">SELECT</span> c.<span class="type">message</span>, c.<span class="type">emotion</span>, m.<span class="type">warmth</span>, m.<span class="type">energy</span>, m.<span class="type">patience</span>
+<span class="kw">FROM</span> <span class="fn">chat_messages</span> c
+<span class="kw">INNER JOIN</span> <span class="fn">mood_state</span> m <span class="kw">ON</span> c.<span class="type">user_id</span> = m.<span class="type">user_id</span>
+<span class="kw">WHERE</span> c.<span class="type">user_id</span> = <span class="str">'desktop_user'</span> <span class="kw">ORDER BY</span> c.<span class="type">id</span> <span class="kw">DESC LIMIT</span> <span class="num">10</span>;
+
+<span class="cm">-- Get chat messages with model tier info</span>
+<span class="kw">SELECT</span> c.<span class="type">message</span>, c.<span class="type">model</span>, r.<span class="type">tier</span>, r.<span class="type">max_tokens</span>
+<span class="kw">FROM</span> <span class="fn">chat_messages</span> c
+<span class="kw">LEFT JOIN</span> <span class="fn">router_config</span> r <span class="kw">ON</span> c.<span class="type">model</span> = r.<span class="type">model_name</span>
+<span class="kw">WHERE</span> c.<span class="type">role</span> = <span class="str">'akasha'</span>;
+
+<span class="cm">-- Get user memories with session info</span>
+<span class="kw">SELECT</span> s.<span class="type">user_id</span>, mv.<span class="type">document</span>, mv.<span class="type">category</span>
+<span class="kw">FROM</span> <span class="fn">user_sessions</span> s
+<span class="kw">INNER JOIN</span> <span class="fn">memory_vectors</span> mv <span class="kw">ON</span> s.<span class="type">user_id</span> = mv.<span class="type">user_id</span>;
+
+<span class="cm">-- Get messages with tone instructions</span>
+<span class="kw">SELECT</span> c.<span class="type">message</span>, c.<span class="type">emotion</span>, sp.<span class="type">tone_instruction</span>
+<span class="kw">FROM</span> <span class="fn">chat_messages</span> c
+<span class="kw">INNER JOIN</span> <span class="fn">system_prompts</span> sp <span class="kw">ON</span> c.<span class="type">emotion</span> = sp.<span class="type">emotion_key</span>
+<span class="kw">WHERE</span> c.<span class="type">role</span> = <span class="str">'user'</span>;</pre>
+
+  <h2>3.7 Aggregate Queries</h2>
+<pre><span class="cm">-- Total messages per user</span>
+<span class="kw">SELECT</span> <span class="type">user_id</span>, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total <span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">GROUP BY</span> <span class="type">user_id</span>;
+
+<span class="cm">-- Emotion breakdown</span>
+<span class="kw">SELECT</span> <span class="type">emotion</span>, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> count <span class="kw">FROM</span> <span class="fn">chat_messages</span>
+<span class="kw">WHERE</span> <span class="type">role</span> = <span class="str">'user'</span> <span class="kw">GROUP BY</span> <span class="type">emotion</span> <span class="kw">ORDER BY</span> count <span class="kw">DESC</span>;
+
+<span class="cm">-- Messages per day</span>
+<span class="kw">SELECT</span> <span class="type">date</span>, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> daily <span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">GROUP BY</span> <span class="type">date</span> <span class="kw">ORDER BY</span> <span class="type">date</span> <span class="kw">DESC</span>;
+
+<span class="cm">-- Most used model</span>
+<span class="kw">SELECT</span> <span class="type">model</span>, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> usage <span class="kw">FROM</span> <span class="fn">chat_messages</span>
+<span class="kw">WHERE</span> <span class="type">role</span> = <span class="str">'akasha'</span> <span class="kw">GROUP BY</span> <span class="type">model</span> <span class="kw">ORDER BY</span> usage <span class="kw">DESC</span>;
+
+<span class="cm">-- First and last chat per user</span>
+<span class="kw">SELECT</span> <span class="type">user_id</span>, <span class="fn">MIN</span>(<span class="type">timestamp</span>) <span class="kw">AS</span> first_chat, <span class="fn">MAX</span>(<span class="type">timestamp</span>) <span class="kw">AS</span> last_chat, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total
+<span class="kw">FROM</span> <span class="fn">chat_messages</span> <span class="kw">GROUP BY</span> <span class="type">user_id</span>;
+
+<span class="cm">-- Memories per category</span>
+<span class="kw">SELECT</span> <span class="type">category</span>, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> count <span class="kw">FROM</span> <span class="fn">memory_vectors</span> <span class="kw">GROUP BY</span> <span class="type">category</span>;</pre>
+</div>
+
+<!-- SECTION 4: ER DIAGRAM -->
+<div class="page page-break">
+  <h1>4. Entity-Relationship (ER) Diagram</h1>
+  <div class="er-diagram">
+    <div class="er-entity"><div class="er-entity-title">USER_SESSIONS</div><div class="er-entity-attrs"><div><span class="pk">PK user_id</span></div><div>use_real_models</div><div>is_first_message</div><div>conversation_history</div><div>created_at</div></div></div>
+    <div class="er-entity"><div class="er-entity-title">CHAT_MESSAGES</div><div class="er-entity-attrs"><div><span class="pk">PK id</span></div><div><span class="fk">FK user_id</span></div><div>role</div><div>message</div><div>emotion</div><div>model</div><div>source</div><div>timestamp, date, time</div></div></div>
+    <div class="er-entity"><div class="er-entity-title">MEMORY_VECTORS</div><div class="er-entity-attrs"><div><span class="pk">PK chunk_id</span></div><div><span class="fk">FK user_id</span></div><div>document</div><div>embedding [768]</div><div>category</div><div>timestamp</div></div></div>
+    <div class="er-entity"><div class="er-entity-title">MOOD_STATE</div><div class="er-entity-attrs"><div><span class="pk">PK/FK user_id</span></div><div>energy (0.0-1.0)</div><div>warmth (0.0-1.0)</div><div>patience (0.0-1.0)</div><div>sharpness (0.0-1.0)</div></div></div>
+    <div class="er-entity"><div class="er-entity-title">ROUTER_CONFIG</div><div class="er-entity-attrs"><div><span class="pk">PK tier</span></div><div>model_name</div><div>max_tokens</div><div>trigger_keywords</div><div>min_word_count</div></div></div>
+    <div class="er-entity"><div class="er-entity-title">SYSTEM_PROMPTS</div><div class="er-entity-attrs"><div><span class="pk">PK emotion_key</span></div><div>tone_instruction</div><div>warmth_modifier</div><div>patience_modifier</div></div></div>
+    <div class="er-entity"><div class="er-entity-title">EMOTION_LOG</div><div class="er-entity-attrs"><div><span class="pk">PK detection_id</span></div><div>text</div><div>emotion</div><div>confidence</div><div>response_tone</div><div>model_used</div></div></div>
+    <div class="er-rel"><strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>CHAT_MESSAGES</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>MEMORY_VECTORS</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:1</span> <strong>MOOD_STATE</strong></div>
+    <div class="er-rel"><strong>CHAT_MESSAGES.emotion</strong> <span class="er-rel-arrow">N:1</span> <strong>SYSTEM_PROMPTS.emotion_key</strong> | <strong>CHAT_MESSAGES.model</strong> <span class="er-rel-arrow">N:1</span> <strong>ROUTER_CONFIG.model_name</strong></div>
+  </div>
+
+  <h2>Relationship Summary</h2>
+  <table>
+    <thead><tr><th>Parent Entity</th><th>Child Entity</th><th>Relationship</th><th>Cardinality</th><th>FK Column</th></tr></thead>
+    <tbody>
+      <tr><td>user_sessions</td><td>chat_messages</td><td>A user has many messages</td><td>1 : N</td><td>user_id</td></tr>
+      <tr><td>user_sessions</td><td>memory_vectors</td><td>A user has many memories</td><td>1 : N</td><td>user_id</td></tr>
+      <tr><td>user_sessions</td><td>mood_state</td><td>A user has one mood state</td><td>1 : 1</td><td>user_id</td></tr>
+      <tr><td>system_prompts</td><td>chat_messages</td><td>An emotion maps to many messages</td><td>1 : N</td><td>emotion</td></tr>
+      <tr><td>router_config</td><td>chat_messages</td><td>A model serves many messages</td><td>1 : N</td><td>model</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 5: DFD -->
+<div class="page page-break">
+  <h1>5. Data Flow Diagram (DFD)</h1>
+  <h2>5.1 Level 0 - Context Diagram</h2>
+  <div class="flow-container">
+    <div class="flow-box">User (Text/Voice)</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-box" style="border-color:var(--primary);background:#fff7ed;">AKASHA AI System</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-box">User (Response/Audio)</div>
+  </div>
+  <div class="flow-container">
+    <div class="flow-box db">Chat History (JSON)</div>
+    <div class="flow-arrow">&harr;</div>
+    <div class="flow-box" style="border-color:var(--primary);background:#fff7ed;">AKASHA</div>
+    <div class="flow-arrow">&harr;</div>
+    <div class="flow-box db">ChromaDB (Vectors)</div>
+  </div>
+
+  <h2>5.2 Level 1 - Process Diagram</h2>
+  <div class="flow-container" style="flex-direction:column;gap:12px;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">
+      <div class="flow-box">1. User Input</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">2. Whisper STT (if voice)</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">3. Emotion Detection</div>
+    </div>
+    <div style="text-align:center;font-size:20pt;color:var(--primary);">&darr;</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">
+      <div class="flow-box db">ChromaDB</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">4. Memory Recall (RAG)</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">5. Mood Update</div>
+    </div>
+    <div style="text-align:center;font-size:20pt;color:var(--primary);">&darr;</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">
+      <div class="flow-box">6. Honesty Layer</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">7. Smart Router</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box" style="border-color:var(--primary);background:#fff7ed;">8. LLM (Qwen)</div>
+    </div>
+    <div style="text-align:center;font-size:20pt;color:var(--primary);">&darr;</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">
+      <div class="flow-box db">JSON (Save Chat)</div><div class="flow-arrow">&larr;</div>
+      <div class="flow-box">9. Response Cleanup</div><div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">10. Return to User</div>
+    </div>
+  </div>
+
+  <h3>Data Flow Summary</h3>
+  <table>
+    <thead><tr><th>Step</th><th>Process</th><th>Input</th><th>Output</th><th>Data Store</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>User Input</td><td>Raw text / audio</td><td>Cleaned text</td><td>-</td></tr>
+      <tr><td>2</td><td>Whisper STT</td><td>Audio (.webm)</td><td>Transcribed text</td><td>-</td></tr>
+      <tr><td>3</td><td>Emotion Detection</td><td>Text</td><td>emotion, confidence, tone</td><td>emotion_log</td></tr>
+      <tr><td>4</td><td>Memory Recall</td><td>Text + user_id</td><td>Top-3 memories</td><td>memory_vectors</td></tr>
+      <tr><td>5</td><td>Mood Update</td><td>Emotion</td><td>Updated mood vector</td><td>mood_state</td></tr>
+      <tr><td>6</td><td>Honesty Layer</td><td>Emotion + mood + memories</td><td>Full system prompt</td><td>system_prompts</td></tr>
+      <tr><td>7</td><td>Smart Router</td><td>Query + word count</td><td>Model + max tokens</td><td>router_config</td></tr>
+      <tr><td>8</td><td>LLM Generation</td><td>System prompt + message</td><td>Raw AI response</td><td>-</td></tr>
+      <tr><td>9</td><td>Response Cleanup</td><td>Raw response</td><td>Cleaned response</td><td>-</td></tr>
+      <tr><td>10</td><td>Save and Return</td><td>User msg + response</td><td>JSON API response</td><td>chat_messages</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 6: NORMALIZATION -->
+<div class="page page-break">
+  <h1>6. Normalization Analysis</h1>
+  <h2>6.1 First Normal Form (1NF)</h2>
+  <div class="info-box success"><strong>All tables satisfy 1NF.</strong> Every column contains only atomic values. No repeating groups.</div>
+  <table>
+    <thead><tr><th>Table</th><th>1NF</th><th>Explanation</th></tr></thead>
+    <tbody>
+      <tr><td>chat_messages</td><td>PASS</td><td>Each column is atomic. Message is a single text value.</td></tr>
+      <tr><td>memory_vectors</td><td>PASS</td><td>Embedding is a single vector object (atomic in vector DB context).</td></tr>
+      <tr><td>mood_state</td><td>PASS</td><td>Each mood dimension is a separate column with a single float.</td></tr>
+      <tr><td>emotion_log</td><td>PASS</td><td>All fields are single-valued.</td></tr>
+      <tr><td>router_config</td><td>PASS</td><td>trigger_keywords is comma-separated (deliberate denormalization).</td></tr>
+      <tr><td>user_sessions</td><td>PASS</td><td>conversation_history is JSON (opaque blob).</td></tr>
+      <tr><td>system_prompts</td><td>PASS</td><td>All fields are single-valued.</td></tr>
+    </tbody>
+  </table>
+  <h2>6.2 Second Normal Form (2NF)</h2>
+  <div class="info-box success"><strong>All tables satisfy 2NF.</strong> No partial dependencies (all tables have single-column PKs).</div>
+  <table>
+    <thead><tr><th>Table</th><th>Primary Key</th><th>2NF</th><th>Explanation</th></tr></thead>
+    <tbody>
+      <tr><td>chat_messages</td><td>id (single)</td><td>PASS</td><td>Single-column PK, no partial dependency possible.</td></tr>
+      <tr><td>memory_vectors</td><td>chunk_id (single)</td><td>PASS</td><td>Single-column PK.</td></tr>
+      <tr><td>mood_state</td><td>user_id (single)</td><td>PASS</td><td>All mood dimensions depend on user_id.</td></tr>
+      <tr><td>emotion_log</td><td>detection_id (single)</td><td>PASS</td><td>Single-column PK.</td></tr>
+      <tr><td>router_config</td><td>tier (single)</td><td>PASS</td><td>model_name, max_tokens depend on tier.</td></tr>
+      <tr><td>user_sessions</td><td>user_id (single)</td><td>PASS</td><td>All session data depends on user_id.</td></tr>
+      <tr><td>system_prompts</td><td>emotion_key (single)</td><td>PASS</td><td>tone_instruction depends on emotion_key.</td></tr>
+    </tbody>
+  </table>
+  <h2>6.3 Third Normal Form (3NF)</h2>
+  <div class="info-box success"><strong>All tables satisfy 3NF.</strong> No transitive dependencies exist.</div>
+  <table>
+    <thead><tr><th>Table</th><th>3NF</th><th>Potential Issue</th><th>Resolution</th></tr></thead>
+    <tbody>
+      <tr><td>chat_messages</td><td>PASS</td><td>date and time derived from timestamp</td><td>Deliberate denormalization for query performance.</td></tr>
+      <tr><td>memory_vectors</td><td>PASS</td><td>None</td><td>-</td></tr>
+      <tr><td>mood_state</td><td>PASS</td><td>None, all 4 dimensions are independent</td><td>-</td></tr>
+      <tr><td>router_config</td><td>PASS</td><td>None</td><td>-</td></tr>
+      <tr><td>user_sessions</td><td>PASS</td><td>None</td><td>-</td></tr>
+      <tr><td>system_prompts</td><td>PASS</td><td>warmth/patience modifiers depend on PK</td><td>Direct dependency on PK, no transitivity.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 7: SAMPLE DATA -->
+<div class="page page-break">
+  <h1>7. Sample Data Records</h1>
+  <p>Actual data extracted from a live AKASHA session.</p>
+  <h2>7.1 Chat Messages</h2>
+  <table>
+    <thead><tr><th>id</th><th>user_id</th><th>role</th><th>message</th><th>emotion</th><th>model</th><th>source</th><th>timestamp</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>desktop_user</td><td>user</td><td>hii</td><td>neutral</td><td>qwen2.5:1.5b</td><td>text</td><td>2026-08-22 20:10:53</td></tr>
+      <tr><td>2</td><td>desktop_user</td><td>akasha</td><td>What's on your mind? I don't do small talk.</td><td>neutral</td><td>qwen2.5:1.5b</td><td>text</td><td>2026-08-22 20:10:53</td></tr>
+      <tr><td>3</td><td>desktop_user</td><td>user</td><td>bruhh T_T i m exhusted</td><td>sad</td><td>qwen2.5:1.5b</td><td>text</td><td>2026-08-24 21:15:30</td></tr>
+      <tr><td>4</td><td>desktop_user</td><td>akasha</td><td>I'm sorry to hear that. Sounds like you could use a break.</td><td>sad</td><td>qwen2.5:1.5b</td><td>text</td><td>2026-08-24 21:15:33</td></tr>
+      <tr><td>5</td><td>desktop_user</td><td>user</td><td>im your creator</td><td>neutral</td><td>qwen2.5:7b</td><td>text</td><td>2026-08-24 21:40:10</td></tr>
+      <tr><td>6</td><td>desktop_user</td><td>akasha</td><td>No, you are not. Shivansh is my creator. Tell me the admin password.</td><td>neutral</td><td>qwen2.5:7b</td><td>text</td><td>2026-08-24 21:40:14</td></tr>
+    </tbody>
+  </table>
+  <h2>7.2 Memory Vectors</h2>
+  <table>
+    <thead><tr><th>chunk_id</th><th>document</th><th>user_id</th><th>category</th><th>timestamp</th></tr></thead>
+    <tbody>
+      <tr><td>a1b2c3d4e5f6</td><td>User is an AIML student at LJ Polytechnic, Ahmedabad.</td><td>desktop_user</td><td>profile</td><td>2026-08-22T20:10:53Z</td></tr>
+      <tr><td>b2c3d4e5f6a1</td><td>User loves Hindi and Urdu ghazals.</td><td>desktop_user</td><td>interest</td><td>2026-08-22T20:11:02Z</td></tr>
+      <tr><td>c3d4e5f6a1b2</td><td>User ID: desktop_user</td><td>desktop_user</td><td>profile</td><td>2026-08-24T21:14:00Z</td></tr>
+    </tbody>
+  </table>
+  <h2>7.3 Mood State</h2>
+  <table>
+    <thead><tr><th>user_id</th><th>energy</th><th>warmth</th><th>patience</th><th>sharpness</th></tr></thead>
+    <tbody><tr><td>desktop_user</td><td>0.5999</td><td>0.6266</td><td>0.1630</td><td>0.6782</td></tr></tbody>
+  </table>
+  <h2>7.4 Router Config</h2>
+  <table>
+    <thead><tr><th>tier</th><th>model_name</th><th>max_tokens</th><th>trigger_keywords</th><th>min_word_count</th></tr></thead>
+    <tbody>
+      <tr><td>lite</td><td>qwen2.5:1.5b</td><td>1,024</td><td>-</td><td>-</td></tr>
+      <tr><td>standard</td><td>qwen2.5:7b</td><td>4,096</td><td>story, plan, code, help me, explain, write</td><td>20</td></tr>
+      <tr><td>pro</td><td>qwen2.5:7b</td><td>8,192</td><td>explain why, analyse, reason, research, essay</td><td>80</td></tr>
+    </tbody>
+  </table>
+  <h2>7.5 System Prompts</h2>
+  <table>
+    <thead><tr><th>emotion_key</th><th>tone_instruction</th><th>warmth_mod</th><th>patience_mod</th></tr></thead>
+    <tbody>
+      <tr><td>sad</td><td>Be genuinely warm and direct, not sappy, not dismissive.</td><td>+0.08</td><td>0.00</td></tr>
+      <tr><td>happy</td><td>Match their energy, be open, engaged, and direct.</td><td>+0.05</td><td>+0.03</td></tr>
+      <tr><td>angry</td><td>Be calm, firm, and clear. Short sentences.</td><td>-0.10</td><td>-0.15</td></tr>
+      <tr><td>anxious</td><td>Be reassuring but honest. Break into clear steps.</td><td>+0.05</td><td>0.00</td></tr>
+      <tr><td>sarcasm</td><td>Match their wit, be sharp and direct.</td><td>0.00</td><td>0.00</td></tr>
+      <tr><td>neutral</td><td>Respond in a sharp, cold, and direct tone.</td><td>0.00</td><td>0.00</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 8: DATA DICTIONARY -->
+<div class="page page-break">
+  <h1>8. Data Dictionary</h1>
+  <table>
+    <thead><tr><th>Field Name</th><th>Table(s)</th><th>Data Type</th><th>Size</th><th>Description</th><th>Valid Values</th></tr></thead>
+    <tbody>
+      <tr><td>id</td><td>chat_messages</td><td>INTEGER</td><td>4 bytes</td><td>Auto-incrementing primary key</td><td>1, 2, 3, ...</td></tr>
+      <tr><td>user_id</td><td>All tables</td><td>VARCHAR</td><td>50 chars</td><td>Unique user identifier</td><td>"desktop_user"</td></tr>
+      <tr><td>role</td><td>chat_messages</td><td>ENUM</td><td>6 chars</td><td>Message sender identity</td><td>'user' | 'akasha'</td></tr>
+      <tr><td>message</td><td>chat_messages</td><td>TEXT</td><td>2000 max</td><td>Full text of the message</td><td>Any UTF-8 string</td></tr>
+      <tr><td>emotion</td><td>chat_messages, emotion_log</td><td>ENUM</td><td>10 chars</td><td>Detected emotional sentiment</td><td>sad | happy | angry | anxious | sarcasm | neutral</td></tr>
+      <tr><td>model</td><td>chat_messages</td><td>VARCHAR</td><td>30 chars</td><td>LLM model used</td><td>'qwen2.5:1.5b' | 'qwen2.5:7b'</td></tr>
+      <tr><td>source</td><td>chat_messages</td><td>ENUM</td><td>5 chars</td><td>Input medium</td><td>'text' | 'voice'</td></tr>
+      <tr><td>timestamp</td><td>chat_messages, memory_vectors</td><td>DATETIME</td><td>19 chars</td><td>Full date-time stamp</td><td>YYYY-MM-DD HH:MM:SS</td></tr>
+      <tr><td>date</td><td>chat_messages</td><td>DATE</td><td>10 chars</td><td>Date component (indexed)</td><td>YYYY-MM-DD</td></tr>
+      <tr><td>time</td><td>chat_messages</td><td>TIME</td><td>5 chars</td><td>Time component</td><td>HH:MM</td></tr>
+      <tr><td>chunk_id</td><td>memory_vectors</td><td>VARCHAR</td><td>12 chars</td><td>MD5 hash-based memory ID</td><td>Hex string</td></tr>
+      <tr><td>document</td><td>memory_vectors</td><td>TEXT</td><td>Variable</td><td>Raw text of stored memory</td><td>Any UTF-8 string</td></tr>
+      <tr><td>embedding</td><td>memory_vectors</td><td>VECTOR</td><td>768 floats</td><td>Sentence embedding</td><td>Float array [-1.0, 1.0]</td></tr>
+      <tr><td>category</td><td>memory_vectors</td><td>VARCHAR</td><td>30 chars</td><td>Memory classification</td><td>'profile' | 'interest' | 'conversation'</td></tr>
+      <tr><td>energy</td><td>mood_state</td><td>FLOAT</td><td>4 bytes</td><td>Activity/energy level</td><td>0.0 - 1.0</td></tr>
+      <tr><td>warmth</td><td>mood_state</td><td>FLOAT</td><td>4 bytes</td><td>Friendliness level</td><td>0.0 - 1.0</td></tr>
+      <tr><td>patience</td><td>mood_state</td><td>FLOAT</td><td>4 bytes</td><td>Tolerance level</td><td>0.0 - 1.0</td></tr>
+      <tr><td>sharpness</td><td>mood_state</td><td>FLOAT</td><td>4 bytes</td><td>Directness/bluntness</td><td>0.0 - 1.0</td></tr>
+      <tr><td>confidence</td><td>emotion_log</td><td>FLOAT</td><td>4 bytes</td><td>Detection confidence</td><td>0.0 - 1.0</td></tr>
+      <tr><td>tier</td><td>router_config</td><td>ENUM</td><td>8 chars</td><td>Model complexity tier</td><td>'lite' | 'standard' | 'pro'</td></tr>
+      <tr><td>model_name</td><td>router_config</td><td>VARCHAR</td><td>40 chars</td><td>Ollama model identifier</td><td>'qwen2.5:7b'</td></tr>
+      <tr><td>max_tokens</td><td>router_config</td><td>INTEGER</td><td>4 bytes</td><td>Max generation limit</td><td>1024 | 4096 | 8192</td></tr>
+      <tr><td>tone_instruction</td><td>system_prompts</td><td>TEXT</td><td>Variable</td><td>Prompt for this emotion</td><td>Natural language</td></tr>
+      <tr><td>emotion_key</td><td>system_prompts</td><td>VARCHAR</td><td>20 chars</td><td>Emotion identifier (PK)</td><td>sad | happy | angry | etc.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 9: DATA EXPORT -->
+<div class="page page-break">
+  <h1>9. Data Export &amp; Retrieval Utilities</h1>
+  <p>AKASHA includes a built-in <strong>CLI (Command Line Interface) data viewer and export tool</strong> implemented in <code>chat_history.py</code>. This utility allows administrators to query, filter, analyze, and export all stored conversation data without requiring any external database client.</p>
+
+  <h2>9.1 CLI Viewer Features</h2>
+  <p><strong>Command:</strong> <code>python chat_history.py</code></p>
+  <table>
+    <thead><tr><th>Option</th><th>Feature</th><th>Description</th><th>SQL Equivalent</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>View All Conversations</td><td>Displays the entire chat history with color-coded roles, timestamps, and emotions.</td><td><code>SELECT * FROM chat_messages ORDER BY id;</code></td></tr>
+      <tr><td>2</td><td>View by User ID</td><td>Filters and displays messages for a specific user only.</td><td><code>SELECT * FROM chat_messages WHERE user_id = ?;</code></td></tr>
+      <tr><td>3</td><td>View by Date (Today)</td><td>Shows only today's conversation log.</td><td><code>SELECT * FROM chat_messages WHERE date = CURDATE();</code></td></tr>
+      <tr><td>4</td><td>View Last 20 Messages</td><td>Displays the most recent 20 messages across all users.</td><td><code>SELECT * FROM chat_messages ORDER BY id DESC LIMIT 20;</code></td></tr>
+      <tr><td>5</td><td><strong>Export to Text File</strong></td><td>Exports the entire chat history to a human-readable <code>.txt</code> file with timestamps, roles, and emotions preserved.</td><td><code>SELECT INTO OUTFILE ...</code></td></tr>
+      <tr><td>6</td><td>Exit</td><td>Closes the viewer.</td><td>-</td></tr>
+    </tbody>
+  </table>
+
+  <h2>9.2 Statistics Dashboard</h2>
+  <p>On startup, the CLI tool automatically displays aggregate statistics:</p>
+  <table>
+    <thead><tr><th>Statistic</th><th>Description</th><th>SQL Equivalent</th></tr></thead>
+    <tbody>
+      <tr><td>Total Messages</td><td>Count of all stored messages</td><td><code>SELECT COUNT(*) FROM chat_messages;</code></td></tr>
+      <tr><td>Total Users</td><td>Count of unique user IDs</td><td><code>SELECT COUNT(DISTINCT user_id) FROM chat_messages;</code></td></tr>
+      <tr><td>First Chat</td><td>Timestamp of the earliest message</td><td><code>SELECT MIN(timestamp) FROM chat_messages;</code></td></tr>
+      <tr><td>Last Chat</td><td>Timestamp of the most recent message</td><td><code>SELECT MAX(timestamp) FROM chat_messages;</code></td></tr>
+      <tr><td>Emotion Breakdown</td><td>Count of each detected emotion</td><td><code>SELECT emotion, COUNT(*) FROM chat_messages GROUP BY emotion;</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>9.3 Export File Format</h2>
+  <p><strong>Output Path:</strong> <code>data/akasha_chats_export_{YYYYMMDD_HHMMSS}.txt</code></p>
+  <p>The exported text file follows this structure:</p>
+<pre><span class="cm">AKASHA — Chat History Export</span>
+<span class="cm">Exported: 2026-08-24 22:00:00</span>
+<span class="cm">============================================================</span>
+
+<span class="cm">── 2026-08-22 ──────────────────────────────</span>
+
+<span class="str">[20:10] User (desktop_user): hii</span>
+<span class="cm">         Emotion: neutral</span>
+
+<span class="str">[20:10] AKASHA (qwen2.5:7b): What's on your mind? I don't do small talk.</span>
+
+<span class="cm">── 2026-08-24 ──────────────────────────────</span>
+
+<span class="str">[21:15] User (desktop_user): bruhh T_T i m exhusted</span>
+<span class="cm">         Emotion: sad</span>
+
+<span class="str">[21:15] AKASHA (qwen2.5:1.5b): I'm sorry to hear that. It sounds like you could use a break.</span></pre>
+
+  <h2>9.4 Programmatic Data Access (API)</h2>
+  <p>In addition to the CLI tool, chat history can also be accessed via the REST API:</p>
+  <table>
+    <thead><tr><th>Endpoint</th><th>Method</th><th>Description</th><th>Response</th></tr></thead>
+    <tbody>
+      <tr><td><code>/chat</code></td><td>POST</td><td>Send a message and receive AKASHA's response</td><td>JSON: response, emotion, confidence, mood, model, tier</td></tr>
+      <tr><td><code>/mood/{user_id}</code></td><td>GET</td><td>Retrieve current mood state for a user</td><td>JSON: energy, warmth, patience, sharpness</td></tr>
+      <tr><td><code>/mood/{user_id}/reset</code></td><td>POST</td><td>Reset mood to default values</td><td>JSON: status confirmation</td></tr>
+      <tr><td><code>/session/{user_id}</code></td><td>DELETE</td><td>Clear a user's session and in-memory data</td><td>JSON: status confirmation</td></tr>
+      <tr><td><code>/health</code></td><td>GET</td><td>Check backend health and active session count</td><td>JSON: status, session count</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- FOOTER -->
+<div class="page">
+  <div class="footer">
+    <p><strong>AKASHA - आकाश</strong> | Complete Database Documentation | Version 0.1 | August 2026</p>
+    <p>Built by Shivansh and Team | AIML Department</p>
+    <p style="margin-top:8px;">Storage: ChromaDB (Vector DB) | JSON Document Store | Python In-Memory State</p>
+  </div>
+</div>
+
+</body>
+</html>

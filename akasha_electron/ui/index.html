@@ -849,6 +849,9 @@
         </div>
       </div>
       <div class="hright">
+        <select id="model-select" style="background: var(--surface2); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; font-size: 0.7rem; outline: none; margin-right: 10px;">
+          <option value="qwen">Qwen</option>
+        </select>
         <div class="sdot" id="sdot"></div>
         <span class="stxt" id="stxt">connecting</span>
       </div>
@@ -1010,7 +1013,7 @@
         const r = await fetch(API + '/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, user_id: UID, use_real_models: true }),
+          body: JSON.stringify({ message: text, user_id: UID, use_real_models: true, model_family: document.getElementById('model-select').value }),
         });
         const d = await r.json();
         rmTyping();
@@ -1064,7 +1067,8 @@
       addMsg('u', '🎤 Voice message');
       showTyping();
       try {
-        const r = await fetch(API + '/voice/chat?user_id=' + UID + '&use_real_models=true',
+        const mf = document.getElementById('model-select').value;
+        const r = await fetch(API + '/voice/chat?user_id=' + UID + '&use_real_models=true&model_family=' + mf,
           { method: 'POST', body: form });
         const d = await r.json();
         rmTyping();

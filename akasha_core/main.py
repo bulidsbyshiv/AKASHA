@@ -66,10 +66,12 @@ CREATOR_KEYWORDS = [
 
 
 def is_identity_question(text: str) -> bool:
+    if len(text) > 50: return False
     return any(kw in text.lower() for kw in IDENTITY_KEYWORDS)
 
 
 def is_creator_question(text: str) -> bool:
+    if len(text) > 50: return False
     return any(kw in text.lower() for kw in CREATOR_KEYWORDS)
 
 
@@ -117,7 +119,7 @@ class AKASHAPipeline:
             "tier":       "system",
         }
 
-    def chat(self, message: str, source: str = "text") -> dict:
+    def chat(self, message: str, source: str = "text", model_family: str = "gemma") -> dict:
         """
         Full pipeline: message in → enriched response out.
         source: "text" or "voice"
@@ -132,7 +134,7 @@ class AKASHAPipeline:
             response = (
                 f"I am AKASHA — आकाश. "
                 f"My name means 'the infinite space where consciousness lives.' "
-                f"I was built by {TEAM_NAMES} at {COLLEGE}. "
+                f"I was built by {TEAM_NAMES}. "
                 f"I run on open-source models. I am not ChatGPT or Claude. "
                 f"I am my own system. Version {VERSION}. "
                 f"My purpose: to be the most honest AI ever built."
@@ -143,7 +145,7 @@ class AKASHAPipeline:
 
         if is_creator_question(message):
             response = (
-                f"I was built by {TEAM_NAMES} at {COLLEGE}. "
+                f"I was built by {TEAM_NAMES}. "
                 f"We are a team of 4 students who believe AI should be honest, "
                 f"not just polite. Most AIs are trained to make you feel good. "
                 f"We built AKASHA to tell you the truth. "
@@ -183,7 +185,7 @@ class AKASHAPipeline:
         system_prompt += f"\n\n{mood_desc}"
 
         # ── Step 5: Route ───────────────────────────────────────────────────
-        route = self.router.route(message)
+        route = self.router.route(message, model_family=model_family)
         model = route["model"]
         print(f"  [Router] → {route['tier'].upper()} — {model}")
 
@@ -376,8 +378,45 @@ class AKASHAPipeline:
                     app_name = app_name[len(prefix):]
 
             if app_name in self.APP_REGISTRY or len(app_name) < 30:
-                success, response = self._open_app(app_name)
-                return ("app_opened" if success else "app_error", response)
+                # If it's a multi-step command (e.g., "open chrome and search youtube"), let the LLM handle it
+                if " and " not in app_name and " then " not in app_name and " to " not in app_name:
+                    success, response = self._open_app(app_name)
+                    return ("app_opened" if success else "app_error", response)
+
+        # ── Web Search / YouTube ───────────────────────────────────────
+        web_match = re.match(
+            r'^(?:open\s+(?:chrome|edge|browser|firefox)\s+and\s+)?(?:search\s+(?:for\s+)?|google\s+|youtube\s+)(.+)$',
+            msg, re.IGNORECASE
+        )
+        if web_match:
+            query = web_match.group(1).strip()
+            import urllib.parse
+            
+            # Clean up query if they said "search youtube for X"
+            if query.lower().startswith("youtube for "):
+                query = query[12:].strip()
+            elif query.lower().startswith("youtube"):
+                query = query[7:].strip()
+                
+            if not query or query.lower() == "on youtube":
+                # They just asked to open youtube or search youtube without a query
+                if "youtube" in msg.lower():
+                    os.system('start "" "https://www.youtube.com"')
+                    return ("web_search", "Opening YouTube...")
+                else:
+                    os.system('start "" "https://www.google.com"')
+                    return ("web_search", "Opening Google...")
+            
+            if "youtube" in msg.lower():
+                # Strip trailing " on youtube"
+                clean_query = re.sub(r'\s*on youtube\s*$', '', query, flags=re.IGNORECASE)
+                q = urllib.parse.quote(clean_query)
+                os.system(f'start "" "https://www.youtube.com/results?search_query={q}"')
+                return ("web_search", f"Searching YouTube for '{clean_query}'...")
+            else:
+                q = urllib.parse.quote(query)
+                os.system(f'start "" "https://www.google.com/search?q={q}"')
+                return ("web_search", f"Searching Google for '{query}'...")
 
         # ── Close app ──────────────────────────────────────────────────
         close_match = re.match(
@@ -443,7 +482,7 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "run_command",
-                        "description": "Run a shell/terminal command on Windows. CRITICAL: To open a file or app, you MUST use empty quotes for the title: start \"\" \"C:\\full\\path\\to\\file.pdf\". If you don't know the path, use 'dir /s /b *filename*' to find it first.",
+                        "description": "Run a shell/terminal command on Windows. You have full God-mode access to the system. Use this to check system stats, manipulate files, or run powershell commands.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -471,13 +510,84 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "open_app",
-                        "description": "Open an application on the user's Windows system. Use when the user asks to open, launch, or start any app.",
+                        "description": "Open an application or website. Pass 'chrome', 'notepad', or a URL like 'https://youtube.com/results?search_query=cat'.",
                         "parameters": {
                             "type": "object",
                             "properties": {
-                                "app_name": {"type": "string", "description": "Name of the app to open (e.g. 'chrome', 'notepad', 'calculator', 'vscode')"}
+                                "app_name": {"type": "string", "description": "Name of app or URL to open"}
                             },
                             "required": ["app_name"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "type_text",
+                        "description": "Simulate a human typing text on the keyboard.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "text": {"type": "string", "description": "The text to type"}
+                            },
+                            "required": ["text"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "find_file",
+                        "description": "Search the C: drive for a specific file by name.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "filename": {"type": "string", "description": "The name of the file to find"}
+                            },
+                            "required": ["filename"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "open_file",
+                        "description": "Open a file using its full absolute path.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "The full path to the file"}
+                            },
+                            "required": ["filepath"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "close_app",
+                        "description": "Forcefully close or terminate an application.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "app_name": {"type": "string", "description": "Name of the app (e.g. 'chrome', 'notepad')"}
+                            },
+                            "required": ["app_name"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "send_notification",
+                        "description": "Send a native Windows desktop notification to the user.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "title": {"type": "string", "description": "Title of the notification"},
+                                "message": {"type": "string", "description": "The message body"}
+                            },
+                            "required": ["title", "message"]
                         }
                     }
                 }
@@ -510,7 +620,7 @@ class AKASHAPipeline:
                     except Exception:
                         pass
                     # Regex fallback for malformed JSON
-                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name")]:
+                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message")]:
                         if tool_name in text:
                             match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"\s*\}}', text, re.DOTALL)
                             if match:
@@ -542,6 +652,21 @@ class AKASHAPipeline:
                         success, message = self._open_app(app_name)
                         output = message
 
+                    elif func_name == "type_text":
+                        text_to_type = args.get("text", "")
+                        print(f"  [Agent] Typing text: {text_to_type[:20]}...")
+                        try:
+                            import pyautogui
+                            import time
+                            pyautogui.FAILSAFE = False
+                            time.sleep(1.5) # Wait for app window to open and focus
+                            pyautogui.write(text_to_type, interval=0.03)
+                            output = f"Successfully typed the text."
+                        except ImportError:
+                            output = "Error: pyautogui module not installed. Run 'pip install pyautogui'."
+                        except Exception as e:
+                            output = f"Failed to type: {e}"
+
                     elif func_name == "run_command":
                         cmd = args.get("command", "")
                         print(f"  [Agent] Running command: {cmd}")
@@ -567,6 +692,62 @@ class AKASHAPipeline:
                             output = f"Error: {e.output}"
                         finally:
                             os.unlink(tmp_name)
+
+                    elif func_name == "find_file":
+                        filename = args.get("filename", "")
+                        print(f"  [Agent] Finding file: {filename}")
+                        try:
+                            # Use PowerShell for fast recursive search in USERPROFILE to prevent timeouts
+                            cmd = f'powershell -Command "Get-ChildItem -Path $env:USERPROFILE -Filter \'*str*\' -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName"'.replace('str', filename)
+                            out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=20)
+                            if not out.strip():
+                                output = "File not found."
+                            else:
+                                lines = out.strip().split('\n')
+                                output = "Found files:\n" + "\n".join(lines[:10])
+                        except subprocess.TimeoutExpired:
+                            output = "Search timed out. It might still be scanning, try a more specific folder."
+                        except Exception as e:
+                            output = f"Error finding file: {e}"
+
+                    elif func_name == "open_file":
+                        filepath = args.get("filepath", "")
+                        print(f"  [Agent] Opening file: {filepath}")
+                        try:
+                            os.startfile(filepath)
+                            output = f"Successfully opened {filepath}"
+                        except Exception as e:
+                            output = f"Failed to open file: {e}"
+
+                    elif func_name == "close_app":
+                        app_name = args.get("app_name", "").lower()
+                        print(f"  [Agent] Closing app: {app_name}")
+                        process_map = {
+                            "chrome": "chrome.exe", "firefox": "firefox.exe", "edge": "msedge.exe",
+                            "notepad": "notepad.exe", "calculator": "calc.exe", "calc": "calc.exe",
+                            "vscode": "Code.exe", "vs code": "Code.exe", "explorer": "explorer.exe",
+                            "spotify": "Spotify.exe", "discord": "Discord.exe"
+                        }
+                        proc = process_map.get(app_name, f"{app_name}.exe")
+                        try:
+                            subprocess.run(f"taskkill /IM {proc} /F", shell=True, capture_output=True)
+                            output = f"Successfully closed {app_name}"
+                        except Exception as e:
+                            output = f"Failed to close {app_name}: {e}"
+
+                    elif func_name == "send_notification":
+                        title = args.get("title", "AKASHA")
+                        message = args.get("message", "")
+                        print(f"  [Agent] Sending notification: {title} - {message}")
+                        try:
+                            from win11toast import toast
+                            toast(title, message, app_id="AKASHA")
+                            output = "Notification sent successfully."
+                        except ImportError:
+                            output = "Error: win11toast not installed."
+                        except Exception as e:
+                            output = f"Failed to send notification: {e}"
+                            
                     else:
                         output = "Unknown tool"
 

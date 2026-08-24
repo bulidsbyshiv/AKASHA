@@ -73,6 +73,7 @@ class ChatRequest(BaseModel):
     message:         str
     user_id:         Optional[str]  = "default_user"
     use_real_models: Optional[bool] = False
+    model_family:    Optional[str]  = "gemma"
 
 class ChatResponse(BaseModel):
     response: str; emotion: str; confidence: float
@@ -143,7 +144,7 @@ def chat(req: ChatRequest):
         raise HTTPException(400, "Message too long. Max 2000 characters.")
     try:
         session = get_session(req.user_id, req.use_real_models)
-        result  = session.chat(req.message)
+        result  = session.chat(req.message, source="text", model_family=req.model_family)
         
         # Clean leaked internal data from LLM response
         clean = clean_response(result["response"])
@@ -224,6 +225,7 @@ def voice_chat(
     user_id:         str        = "default_user",
     use_real_models: bool       = True,
     language:        str        = "hi",
+    model_family:    str        = "gemma",
 ):
     """
     Full voice pipeline: Upload audio → transcribe → AKASHA responds.
@@ -248,7 +250,7 @@ def voice_chat(
         if is_bad(text):
             raise HTTPException(400, "Could not transcribe. Speak louder and clearly.")
 
-        result = get_session(user_id, use_real_models).chat(text)
+        result = get_session(user_id, use_real_models).chat(text, source="voice", model_family=model_family)
         clean = clean_response(result["response"])
         audio_b64 = generate_tts_base64(clean)
         
