@@ -25,7 +25,7 @@ class SmartRouter:
         ]
 
     def decide_tier(self, query: str, user_level: str = "standard") -> ModelTier:
-        query_lower = query.lower()
+        query_lower = query.lower().strip()
         word_count  = len(query.split())
 
         if user_level == "pro":
@@ -34,19 +34,14 @@ class SmartRouter:
             return ModelTier.PRO
         if word_count > 80:
             return ModelTier.PRO
-        
-        # Route file paths and action confirmations to STANDARD (7b) so it can use tools reliably
-        if "\\" in query or "/" in query or ":" in query:
-            return ModelTier.STANDARD
-        if query_lower.strip() in ["yes", "no", "do it", "sure", "ok", "yep", "yeah", "open it", "go ahead"]:
-            return ModelTier.STANDARD
-            
-        if any(kw in query_lower for kw in self.standard_keywords):
-            return ModelTier.STANDARD
-        if word_count > 20:
-            return ModelTier.STANDARD
 
-        return ModelTier.LITE
+        # Only use LITE for ultra-short, zero-intelligence greetings
+        lite_greetings = ["hi", "hello", "hey", "namaste", "hii", "hiii", "hlo", "yo"]
+        if query_lower in lite_greetings and word_count <= 2:
+            return ModelTier.LITE
+
+        # Everything else goes to STANDARD (7b) for reliable, smart answers
+        return ModelTier.STANDARD
 
     def route(self, query: str, user_level: str = "standard", model_family: str = "gemma") -> dict:
         tier = self.decide_tier(query, user_level)

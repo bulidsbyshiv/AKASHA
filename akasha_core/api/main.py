@@ -72,7 +72,7 @@ def get_session(user_id: str, use_real: bool = False) -> AKASHAPipeline:
 class ChatRequest(BaseModel):
     message:         str
     user_id:         Optional[str]  = "default_user"
-    use_real_models: Optional[bool] = False
+    use_real_models: Optional[bool] = True
     model_family:    Optional[str]  = "gemma"
 
 class ChatResponse(BaseModel):

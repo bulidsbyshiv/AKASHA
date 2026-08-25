@@ -466,8 +466,13 @@
       border-bottom-left-radius: 3px;
       padding: .7rem .9rem;
       display: flex;
-      gap: 4px;
+      gap: 6px;
       align-items: center;
+    }
+    .ty-text {
+      font-size: .72rem;
+      color: var(--muted);
+      margin-left: 4px;
     }
 
     .tyd {
@@ -493,6 +498,50 @@
       border-top: 1px solid var(--border);
       padding: .6rem .8rem;
     }
+
+    /* Suggestion Chips */
+    #suggestions {
+      display: flex;
+      gap: .4rem;
+      padding: .4rem .8rem;
+      overflow-x: auto;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    #suggestions::-webkit-scrollbar { height: 0; }
+    .chip {
+      padding: 5px 14px;
+      border-radius: 99px;
+      border: 1px solid rgba(224, 90, 0, .25);
+      background: rgba(224, 90, 0, .06);
+      color: var(--orange-l);
+      font-size: .7rem;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all .15s;
+      font-family: var(--sans);
+    }
+    .chip:hover {
+      background: rgba(224, 90, 0, .15);
+      border-color: var(--orange);
+    }
+    .chip:active { transform: scale(.95); }
+
+    /* Tier badge */
+    .tier-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: .5rem;
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      margin-left: 4px;
+    }
+    .tier-badge.standard { background: rgba(59,130,246,.15); color: #5B9BD5; }
+    .tier-badge.lite { background: rgba(106,86,96,.15); color: #7A7068; }
+    .tier-badge.pro { background: rgba(168,85,247,.15); color: #A855F7; }
 
     .irow {
       display: flex;
@@ -889,6 +938,15 @@
 
     <div id="chat"></div>
 
+    <div id="suggestions">
+      <div class="chip" onclick="useChip(this)">What can you do?</div>
+      <div class="chip" onclick="useChip(this)">Open Chrome</div>
+      <div class="chip" onclick="useChip(this)">Find a file</div>
+      <div class="chip" onclick="useChip(this)">Close Notepad</div>
+      <div class="chip" onclick="useChip(this)">Who are you?</div>
+      <div class="chip" onclick="useChip(this)">Tell me a story</div>
+    </div>
+
     <div id="iarea">
       <div class="irow">
         <textarea id="minput" rows="1" placeholder="Talk to AKASHA in Hindi or English…" oninput="ar(this)"
@@ -934,6 +992,11 @@
       }, 500);
     }, 4200);
 
+    function useChip(el) {
+      document.getElementById('minput').value = el.textContent;
+      send();
+    }
+
 
 
 
@@ -958,7 +1021,7 @@
         'neutral', 'system');
     }
 
-    function addMsg(role, text, emotion, model) {
+    function addMsg(role, text, emotion, model, isHtml) {
       const chat = document.getElementById('chat');
       const div = document.createElement('div');
       div.className = 'msg ' + role;
@@ -968,7 +1031,11 @@
       bub.textContent = text;
       const meta = document.createElement('div');
       meta.className = 'mmeta';
-      meta.textContent = role === 'u' ? 'You' : 'AKASHA · ' + (model || '—');
+      if (isHtml) {
+        meta.innerHTML = role === 'u' ? 'You' : 'AKASHA · ' + (model || '—');
+      } else {
+        meta.textContent = role === 'u' ? 'You' : 'AKASHA · ' + (model || '—');
+      }
       div.appendChild(bub);
       div.appendChild(meta);
       chat.appendChild(div);
@@ -981,7 +1048,7 @@
       const chat = document.getElementById('chat');
       const div = document.createElement('div');
       div.className = 'msg ak'; div.id = 'ty';
-      div.innerHTML = '<div class="tybub"><div class="tyd"></div><div class="tyd"></div><div class="tyd"></div></div>';
+      div.innerHTML = '<div class="tybub"><div class="tyd"></div><div class="tyd"></div><div class="tyd"></div><span class="ty-text">AKASHA is thinking...</span></div>';
       chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
     }
@@ -1017,7 +1084,9 @@
         });
         const d = await r.json();
         rmTyping();
-        addMsg('ak', d.response, d.emotion, d.model);
+        const tierLabel = d.tier || '';
+        const modelLabel = d.model + (tierLabel ? ' <span class="tier-badge ' + tierLabel + '">' + tierLabel + '</span>' : '');
+        addMsg('ak', d.response, d.emotion, modelLabel, true);
         upMood(d.mood);
         if (d.audio_base64) {
           const audio = new Audio("data:audio/mp3;base64," + d.audio_base64);
