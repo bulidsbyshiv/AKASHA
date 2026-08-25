@@ -241,7 +241,7 @@
       <tr><td><span class="pk">chunk_id</span></td><td>VARCHAR(12)</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>MD5(text+ts)[:12]</td><td>Hash-based unique ID</td></tr>
       <tr><td>document</td><td>TEXT</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Raw text of the stored memory</td></tr>
       <tr><td>embedding</td><td>FLOAT VECTOR(768)</td><td>-</td><td>NO</td><td>Auto-generated</td><td>768-dim sentence embedding vector</td></tr>
-      <tr><td><span class="fk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-fk">FOREIGN KEY</span></td><td>NO</td><td>-</td><td>Owner of this memory</td></tr>
+      <tr><td><span class="fk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-fk">FOREIGN KEY</span></td><td>NO</td><td>-</td><td>References user_sessions.user_id</td></tr>
       <tr><td>category</td><td>VARCHAR(30)</td><td>-</td><td>NO</td><td>'conversation'</td><td>Memory type: profile, interest, conversation</td></tr>
       <tr><td>timestamp</td><td>DATETIME (ISO 8601)</td><td>-</td><td>NO</td><td>CURRENT_TIMESTAMP</td><td>When this memory was stored</td></tr>
     </tbody>
@@ -253,7 +253,7 @@
   <table>
     <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
     <tbody>
-      <tr><td><span class="pk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>-</td><td>Unique user identifier</td></tr>
+      <tr><td><span class="pk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-pk">PK</span> / <span class="badge badge-fk">FK</span></td><td>NO</td><td>-</td><td>References user_sessions.user_id</td></tr>
       <tr><td>energy</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>0.90</td><td>How active/engaged AKASHA is</td></tr>
       <tr><td>warmth</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>0.09</td><td>How friendly/open AKASHA is</td></tr>
       <tr><td>patience</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>0.15</td><td>How tolerant AKASHA is</td></tr>
@@ -269,6 +269,7 @@
     <thead><tr><th>Column</th><th>Data Type</th><th>Constraint</th><th>Nullable</th><th>Default</th><th>Description</th></tr></thead>
     <tbody>
       <tr><td><span class="pk">detection_id</span></td><td>INTEGER</td><td><span class="badge badge-pk">PRIMARY KEY</span></td><td>NO</td><td>AUTO_INCREMENT</td><td>Unique detection event ID</td></tr>
+      <tr><td><span class="fk">user_id</span></td><td>VARCHAR(50)</td><td><span class="badge badge-fk">FOREIGN KEY</span></td><td>YES</td><td>-</td><td>References user_sessions.user_id</td></tr>
       <tr><td>text</td><td>TEXT</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Raw input text analyzed</td></tr>
       <tr><td>emotion</td><td>ENUM</td><td><span class="badge badge-nn">NOT NULL</span></td><td>NO</td><td>-</td><td>Detected emotion label</td></tr>
       <tr><td>confidence</td><td>FLOAT</td><td>CHECK(0.0-1.0)</td><td>NO</td><td>-</td><td>Confidence score</td></tr>
@@ -359,11 +360,13 @@
 <span class="cm">-- Table 4: Emotion Log</span>
 <span class="kw">CREATE TABLE</span> <span class="fn">emotion_log</span> (
     <span class="type">detection_id</span>   <span class="kw">INT PRIMARY KEY AUTO_INCREMENT</span>,
+    <span class="type">user_id</span>        <span class="kw">VARCHAR</span>(<span class="num">50</span>),
     <span class="type">text</span>           <span class="kw">TEXT NOT NULL</span>,
     <span class="type">emotion</span>        <span class="kw">ENUM</span>(<span class="str">'sad'</span>,<span class="str">'happy'</span>,<span class="str">'angry'</span>,<span class="str">'anxious'</span>,<span class="str">'sarcasm'</span>,<span class="str">'neutral'</span>) <span class="kw">NOT NULL</span>,
     <span class="type">confidence</span>     <span class="kw">FLOAT NOT NULL CHECK</span>(<span class="type">confidence</span> <span class="kw">BETWEEN</span> <span class="num">0.0</span> <span class="kw">AND</span> <span class="num">1.0</span>),
     <span class="type">response_tone</span>  <span class="kw">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>,
-    <span class="type">model_used</span>     <span class="kw">VARCHAR</span>(<span class="num">80</span>) <span class="kw">NOT NULL</span>
+    <span class="type">model_used</span>     <span class="kw">VARCHAR</span>(<span class="num">80</span>) <span class="kw">NOT NULL</span>,
+    <span class="kw">FOREIGN KEY</span> (<span class="type">user_id</span>) <span class="kw">REFERENCES</span> <span class="fn">user_sessions</span>(<span class="type">user_id</span>)
 );
 
 <span class="cm">-- Table 5: Router Config</span>
@@ -550,8 +553,8 @@
     <div class="er-entity"><div class="er-entity-title">MOOD_STATE</div><div class="er-entity-attrs"><div><span class="pk">PK/FK user_id</span></div><div>energy (0.0-1.0)</div><div>warmth (0.0-1.0)</div><div>patience (0.0-1.0)</div><div>sharpness (0.0-1.0)</div></div></div>
     <div class="er-entity"><div class="er-entity-title">ROUTER_CONFIG</div><div class="er-entity-attrs"><div><span class="pk">PK tier</span></div><div>model_name</div><div>max_tokens</div><div>trigger_keywords</div><div>min_word_count</div></div></div>
     <div class="er-entity"><div class="er-entity-title">SYSTEM_PROMPTS</div><div class="er-entity-attrs"><div><span class="pk">PK emotion_key</span></div><div>tone_instruction</div><div>warmth_modifier</div><div>patience_modifier</div></div></div>
-    <div class="er-entity"><div class="er-entity-title">EMOTION_LOG</div><div class="er-entity-attrs"><div><span class="pk">PK detection_id</span></div><div>text</div><div>emotion</div><div>confidence</div><div>response_tone</div><div>model_used</div></div></div>
-    <div class="er-rel"><strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>CHAT_MESSAGES</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>MEMORY_VECTORS</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:1</span> <strong>MOOD_STATE</strong></div>
+    <div class="er-entity"><div class="er-entity-title">EMOTION_LOG</div><div class="er-entity-attrs"><div><span class="pk">PK detection_id</span></div><div><span class="fk">FK user_id</span></div><div>text</div><div>emotion</div><div>confidence</div><div>response_tone</div><div>model_used</div></div></div>
+    <div class="er-rel"><strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>CHAT_MESSAGES</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>MEMORY_VECTORS</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:1</span> <strong>MOOD_STATE</strong> | <strong>USER_SESSIONS</strong> <span class="er-rel-arrow">1:N</span> <strong>EMOTION_LOG</strong></div>
     <div class="er-rel"><strong>CHAT_MESSAGES.emotion</strong> <span class="er-rel-arrow">N:1</span> <strong>SYSTEM_PROMPTS.emotion_key</strong> | <strong>CHAT_MESSAGES.model</strong> <span class="er-rel-arrow">N:1</span> <strong>ROUTER_CONFIG.model_name</strong></div>
   </div>
 
@@ -562,6 +565,7 @@
       <tr><td>user_sessions</td><td>chat_messages</td><td>A user has many messages</td><td>1 : N</td><td>user_id</td></tr>
       <tr><td>user_sessions</td><td>memory_vectors</td><td>A user has many memories</td><td>1 : N</td><td>user_id</td></tr>
       <tr><td>user_sessions</td><td>mood_state</td><td>A user has one mood state</td><td>1 : 1</td><td>user_id</td></tr>
+      <tr><td>user_sessions</td><td>emotion_log</td><td>A user has many emotion logs</td><td>1 : N</td><td>user_id</td></tr>
       <tr><td>system_prompts</td><td>chat_messages</td><td>An emotion maps to many messages</td><td>1 : N</td><td>emotion</td></tr>
       <tr><td>router_config</td><td>chat_messages</td><td>A model serves many messages</td><td>1 : N</td><td>model</td></tr>
     </tbody>
