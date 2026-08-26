@@ -108,7 +108,7 @@ class AKASHAPipeline:
         self.conversation_history = []
         self.is_first_message     = True
         self.is_admin             = False
-        self.last_proactive_time  = time.time()
+        self.last_proactive_time  = time.time() - 600  # Start fully cooled down
 
         self.memory.store(f"User ID: {user_id}", category="profile")
 
@@ -539,7 +539,8 @@ class AKASHAPipeline:
         lock_verbs = ["lock pc", "lock my pc", "lock my computer", "lock screen", "lock window", "lock laptop"]
         if any(v in msg for v in lock_verbs):
             try:
-                os.system('rundll32.exe user32.dll,LockWorkStation')
+                import ctypes
+                ctypes.windll.user32.LockWorkStation()
                 return ("system_lock", "Locked your PC.")
             except Exception as e:
                 return ("system_error", f"Couldn't lock PC: {e}")
@@ -555,7 +556,7 @@ class AKASHAPipeline:
             return ("time", f"It's {time_str} on {date_str}.")
 
         # ── Quick math ─────────────────────────────────────────────────
-        calc_match = re.match(r'^(?:calculate|calc|what is|what\'s|kitna hai)\s+(.+)$', msg)
+        calc_match = re.match(r'^(?:calculate|calc|what is|what\'s|kitna hai)\s+([^?]+)\??$', msg)
         if calc_match:
             expr = calc_match.group(1).strip()
             # Only allow safe math characters
@@ -707,6 +708,20 @@ class AKASHAPipeline:
                             "required": ["fact"]
                         }
                     }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "search_web",
+                        "description": "Search the live internet for factual information or tutorials.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {"type": "string", "description": "The search query (e.g. 'machine learning tutorials')"}
+                            },
+                            "required": ["query"]
+                        }
+                    }
                 }
             ]
 
@@ -738,7 +753,7 @@ class AKASHAPipeline:
                     except Exception:
                         pass
                     # Regex fallback for malformed JSON
-                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact")]:
+                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query")]:
                         if tool_name in text:
                             match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"\s*\}}', text, re.DOTALL)
                             if match:
@@ -848,6 +863,25 @@ class AKASHAPipeline:
                             output = f"Successfully opened {filepath}"
                         except Exception as e:
                             output = f"Failed to open file: {e}"
+
+                    elif func_name == "search_web":
+                        query = args.get("query", "")
+                        print(f"  [Agent] Searching web: {query}")
+                        try:
+                            import urllib.request, urllib.parse, re
+                            q = urllib.parse.quote(query)
+                            url = f"https://html.duckduckgo.com/html/?q={q}"
+                            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
+                            with urllib.request.urlopen(req, timeout=5) as response:
+                                html = response.read().decode('utf-8', errors='ignore')
+                                snippets = re.findall(r'<a class="result__snippet[^>]*>(.*?)</a>', html, re.IGNORECASE | re.DOTALL)
+                                clean_snippets = [re.sub(r'<[^>]+>', '', s).strip() for s in snippets]
+                                if clean_snippets:
+                                    output = "Web Search Results:\n" + "\n---\n".join(clean_snippets[:5])
+                                else:
+                                    output = "No specific snippets found. Try another query."
+                        except Exception as e:
+                            output = f"Web search failed: {e}"
 
                     elif func_name == "close_app":
                         app_name = args.get("app_name", "").lower()
