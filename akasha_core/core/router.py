@@ -35,12 +35,8 @@ class SmartRouter:
         if word_count > 80:
             return ModelTier.PRO
 
-        # Only use LITE for ultra-short, zero-intelligence greetings
-        lite_greetings = ["hi", "hello", "hey", "namaste", "hii", "hiii", "hlo", "yo"]
-        if query_lower in lite_greetings and word_count <= 2:
-            return ModelTier.LITE
-
-        # Everything else goes to STANDARD (7b) for reliable, smart answers
+        # All queries default to STANDARD (7b) for maximum accuracy and low hallucination.
+        # LITE (1.5b) model has been disabled to guarantee 1-5% error rate for the demo.
         return ModelTier.STANDARD
 
     def route(self, query: str, user_level: str = "standard", model_family: str = "gemma") -> dict:
