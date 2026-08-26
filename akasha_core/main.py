@@ -450,12 +450,13 @@ class AKASHAPipeline:
         # ── Open/Launch/Start app ──────────────────────────────────────
         open_verbs = ["open", "launch", "start", "run", "chala", "khol"]
         if any(v in msg for v in open_verbs):
-            opened = False
-            # 1. Check known apps (handles Hinglish SOV like 'chrome open kr')
-            for app in self.APP_REGISTRY.keys():
-                if re.search(rf'\b{re.escape(app)}\b', msg):
-                    success, response = self._open_app(app)
-                    return ("app_opened" if success else "app_error", response)
+            # Skip fast intent if it's a multi-step command (e.g., 'open notepad and write')
+            if " and " not in msg and " then " not in msg:
+                # 1. Check known apps (handles Hinglish SOV like 'chrome open kr')
+                for app in self.APP_REGISTRY.keys():
+                    if re.search(rf'\b{re.escape(app)}\b', msg):
+                        success, response = self._open_app(app)
+                        return ("app_opened" if success else "app_error", response)
             
             # 2. Regex fallback for SVO (e.g. 'open [unknown app]')
             open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
@@ -471,7 +472,7 @@ class AKASHAPipeline:
 
         # ── Web Search / YouTube ───────────────────────────────────────
         web_match = re.match(
-            r'^(?:open\s+(?:chrome|edge|browser|firefox)\s+and\s+)?(?:search\s+(?:for\s+)?|google\s+|youtube\s+)(.+)$',
+            r'^(?:open\s+(?:chrome|edge|browser|firefox)\s+and\s+)?(?:google\s+|youtube\s+)(.+)$',
             msg, re.IGNORECASE
         )
         if web_match:
@@ -533,6 +534,16 @@ class AKASHAPipeline:
                     return ("app_closed", f"Done. Closed {app_name.title()}.")
                 except Exception as e:
                     return ("app_error", f"Couldn't close {app_name.title()}: {e}")
+
+        # ── Sleep PC ───────────────────────────────────────────────────
+        sleep_verbs = ["sleep pc", "sleep my pc", "sleep my computer", "sleep laptop", "put my pc to sleep"]
+        if any(v in msg for v in sleep_verbs):
+            try:
+                import os
+                os.system('rundll32.exe powrprof.dll,SetSuspendState 0,1,0')
+                return ("system_sleep", "Putting your PC to sleep.")
+            except Exception as e:
+                return ("system_error", f"Couldn't sleep PC: {e}")
 
         # ── Lock PC ────────────────────────────────────────────────────
         lock_verbs = ["lock pc", "lock my pc", "lock my computer", "lock screen", "lock window", "lock laptop"]
