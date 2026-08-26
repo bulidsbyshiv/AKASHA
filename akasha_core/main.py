@@ -384,19 +384,23 @@ class AKASHAPipeline:
                 return ("chaos", f"I tried to unleash chaos, but hit an error: {e}")
 
         # ── Open/Launch/Start app ──────────────────────────────────────
-        open_match = re.match(
-            r'^(?:open|launch|start|run|chal[ao]?|khol(?:o|do)?)\s+(.+?)(?:\s+(?:please|plz|pls|karo|kar|do))?[.!]?$',
-            msg, re.IGNORECASE
-        )
-        if open_match:
-            app_name = open_match.group(1).strip().lower()
-            # Remove articles
-            for prefix in ["the ", "a ", "an ", "my "]:
-                if app_name.startswith(prefix):
-                    app_name = app_name[len(prefix):]
-
-            if app_name in self.APP_REGISTRY or len(app_name) < 30:
-                # If it's a multi-step command (e.g., "open chrome and search youtube"), let the LLM handle it
+        open_verbs = ["open", "launch", "start", "run", "chala", "khol"]
+        if any(v in msg for v in open_verbs):
+            opened = False
+            # 1. Check known apps (handles Hinglish SOV like 'chrome open kr')
+            for app in self.APP_REGISTRY.keys():
+                if re.search(rf'\b{re.escape(app)}\b', msg):
+                    success, response = self._open_app(app)
+                    return ("app_opened" if success else "app_error", response)
+            
+            # 2. Regex fallback for SVO (e.g. 'open [unknown app]')
+            open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
+            if open_match:
+                app_name = open_match.group(1).strip()
+                for prefix in ["the ", "a ", "an ", "my "]:
+                    if app_name.startswith(prefix):
+                        app_name = app_name[len(prefix):]
+                
                 if " and " not in app_name and " then " not in app_name and " to " not in app_name:
                     success, response = self._open_app(app_name)
                     return ("app_opened" if success else "app_error", response)
@@ -437,13 +441,8 @@ class AKASHAPipeline:
                 return ("web_search", f"Searching Google for '{query}'...")
 
         # ── Close app ──────────────────────────────────────────────────
-        close_match = re.match(
-            r'^(?:close|kill|quit|exit|band\s*kar(?:o|do)?)\s+(.+?)(?:\s+(?:please|plz|pls|karo|kar|do))?[.!]?$',
-            msg, re.IGNORECASE
-        )
-        if close_match:
-            app_name = close_match.group(1).strip().lower()
-            # Map common names to process names
+        close_verbs = ["close", "kill", "quit", "exit", "band"]
+        if any(v in msg for v in close_verbs):
             process_map = {
                 "chrome": "chrome", "firefox": "firefox", "edge": "msedge",
                 "notepad": "notepad", "calculator": "calc", "calc": "calc",
@@ -451,13 +450,25 @@ class AKASHAPipeline:
                 "spotify": "Spotify", "discord": "Discord", "teams": "Teams",
                 "word": "WINWORD", "excel": "EXCEL", "powerpoint": "POWERPNT",
             }
-            proc = process_map.get(app_name, app_name)
-            try:
-                subprocess.run(f"taskkill /IM {proc}.exe /F", shell=True,
-                             capture_output=True, text=True)
-                return ("app_closed", f"Done. Closed {app_name.title()}.")
-            except Exception as e:
-                return ("app_error", f"Couldn't close {app_name.title()}: {e}")
+            for app in process_map.keys():
+                if re.search(rf'\b{re.escape(app)}\b', msg):
+                    proc = process_map[app]
+                    try:
+                        subprocess.run(f"taskkill /IM {proc}.exe /F", shell=True, capture_output=True, text=True)
+                        return ("app_closed", f"Done. Closed {app.title()}.")
+                    except Exception as e:
+                        return ("app_error", f"Couldn't close {app.title()}: {e}")
+            
+            # Fallback regex for unknown apps
+            close_match = re.search(r'\b(?:close|kill|quit|exit|band\s*kar(?:o|do)?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr))?[.!]?$', msg)
+            if close_match:
+                app_name = close_match.group(1).strip()
+                proc = process_map.get(app_name, app_name)
+                try:
+                    subprocess.run(f"taskkill /IM {proc}.exe /F", shell=True, capture_output=True, text=True)
+                    return ("app_closed", f"Done. Closed {app_name.title()}.")
+                except Exception as e:
+                    return ("app_error", f"Couldn't close {app_name.title()}: {e}")
 
         # ── Time / Date ────────────────────────────────────────────────
         time_msg = msg.replace("?", "").replace(".", "").strip()
