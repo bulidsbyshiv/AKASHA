@@ -634,6 +634,7 @@ class AKASHAPipeline:
             # Tool execution loop
             max_iters = 5
             iters = 0
+            executed_tool_signatures = set()
 
             def extract_fallback_tool(content):
                 import json, re
@@ -671,10 +672,22 @@ class AKASHAPipeline:
 
                 iters += 1
                 messages.append(msg)
+                
+                # Prevent infinite loops by checking if we just ran this exact tool
+                should_break = False
                 for tool in tool_calls:
                     func_name = tool["function"]["name"]
                     args = tool["function"]["arguments"]
-
+                    
+                    # Create a unique signature for this tool call
+                    import json
+                    sig = f"{func_name}_{json.dumps(args, sort_keys=True)}"
+                    if sig in executed_tool_signatures:
+                        print(f"  [Agent] Warning: LLM tried to run the exact same tool again ({func_name}). Breaking loop.")
+                        should_break = True
+                        break
+                    executed_tool_signatures.add(sig)
+                    
                     if func_name == "open_app":
                         app_name = args.get("app_name", "").lower()
                         print(f"  [Agent] Opening app via tool: {app_name}")
@@ -781,6 +794,9 @@ class AKASHAPipeline:
                         output = "Unknown tool"
 
                     messages.append({"role": "tool", "content": output})
+
+                if should_break:
+                    break
 
                 # Ask LLM to generate final response with tool outputs
                 resp = ollama.chat(model=model, messages=messages, tools=tools)
