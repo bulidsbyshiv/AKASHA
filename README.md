@@ -67,9 +67,20 @@ AKASHA/
 
 ---
 
-## ⚡ Setup in 5 Minutes
+## ⚡ Idiot-Proof Installation Guide (For the Team)
 
-### Step 1 — Clone and Install
+Not a Git wizard? Don't even know what the 'G' in GitHub stands for? No problem. 
+
+### Method 1: The Antigravity Way (Zero Effort)
+If you are using the Antigravity IDE, just open a chat and say:
+> *"Hey Antigravity, please clone the AKASHA repository, set up the python environment, install the requirements, and run the backend for me."*
+
+Antigravity will literally do everything for you automatically. Grab a coffee. ☕
+
+### Method 2: The Manual Way (Copy & Paste)
+If you want to do it yourself, just open your terminal (Command Prompt or PowerShell) and paste these commands exactly as written:
+
+**Step 1 — Download the Code & Install Dependencies**
 ```bash
 git clone https://github.com/bulidsbyshiv/AKASHA.git
 cd AKASHA
@@ -78,20 +89,21 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### Step 2 — Install Ollama (For Local AI)
-Download Ollama from [ollama.com](https://ollama.com) and pull the required models:
+**Step 2 — Install Ollama (The Brains)**
+1. Go to [ollama.com](https://ollama.com) and download it for Windows.
+2. Open a new Command Prompt and run these two commands to download AKASHA's brain:
 ```bash
 ollama pull qwen2.5:1.5b
 ollama pull qwen2.5:7b
-ollama serve
 ```
+3. Keep Ollama running in the background (`ollama serve`).
 
-### Step 3 — Run AKASHA!
-Launch the entire AKASHA ecosystem (Backend API + Electron UI) with a single command:
+**Step 3 — Run AKASHA!**
+You don't need to memorize long commands to start the app. Just run our magical batch file from the terminal:
 ```bash
 .\scripts\launch_akasha.bat
 ```
-*Alternatively, just double-click the **AKASHA** shortcut on your Desktop!*
+*Pro Tip: You can right-click `launch_akasha.bat`, click "Send to > Desktop (create shortcut)", and now you can launch AKASHA just by double-clicking the icon on your desktop!*
 
 ---
 
