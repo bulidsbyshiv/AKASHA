@@ -107,6 +107,20 @@ You don't need to memorize long commands to start the app. Just run our magical 
 
 ---
 
+## 💻 System Requirements
+
+Since AKASHA runs 100% locally and powers her own AI models on your hardware, she needs a capable machine to run smoothly:
+
+| Spec | Minimum (Runs `1.5b` model) | Recommended (Runs `7b` model flawlessly) |
+|------|-----------------------------|------------------------------------------|
+| **OS** | Windows 10 / 11 | Windows 11 |
+| **RAM** | 8 GB | 16 GB+ |
+| **CPU** | Quad-core (Intel i5 / Ryzen 5) | 6-core+ modern processor |
+| **GPU** | Integrated Graphics | Dedicated NVIDIA GPU (4GB+ VRAM) |
+| **Disk** | 10 GB Free Space | SSD with 15 GB+ Free Space |
+
+---
+
 ## 🏆 What makes AKASHA different?
 
 | Feature | ChatGPT | Claude | AKASHA 🌌 |
