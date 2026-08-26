@@ -1098,6 +1098,12 @@
       const inp = document.getElementById('minput');
       const text = inp.value.trim();
       if (!text) return;
+
+      // Request notification permission if needed
+      if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+        Notification.requestPermission();
+      }
+
       inp.value = ''; inp.style.height = 'auto';
       document.getElementById('bsend').disabled = true;
       addMsg('u', text);
@@ -1118,6 +1124,14 @@
           const audio = new Audio("data:audio/mp3;base64," + d.audio_base64);
           audio.play().catch(e => console.error("TTS play failed:", e));
         }
+
+        // Dynamic background completion notification
+        if (!document.hasFocus() && Notification.permission === 'granted') {
+          new Notification("AKASHA", { 
+            body: "Answer ready: " + d.response.substring(0, 60) + "..." 
+          });
+        }
+
         setStatus(true);
       } catch {
         rmTyping();

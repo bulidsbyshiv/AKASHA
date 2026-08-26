@@ -23,6 +23,21 @@ if sys.platform == "win32":
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import ctypes
+import threading
+import time
+
+def get_active_window_title():
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetForegroundWindow()
+        length = user32.GetWindowTextLengthW(hwnd)
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        return buf.value
+    except:
+        return ""
+
 from core.emotion_detector     import EmotionDetector
 from core.memory_system        import MemorySystem
 from core.router               import SmartRouter
@@ -93,8 +108,58 @@ class AKASHAPipeline:
         self.conversation_history = []
         self.is_first_message     = True
         self.is_admin             = False
+        self.last_proactive_time  = time.time()
 
         self.memory.store(f"User ID: {user_id}", category="profile")
+
+        # Start background proactive activity monitor
+        monitor_thread = threading.Thread(target=self._activity_monitor, daemon=True)
+        monitor_thread.start()
+
+    def _activity_monitor(self):
+        while True:
+            time.sleep(60) # Check every 60 seconds
+            if not self.is_admin or not self.use_real:
+                continue
+                
+            # Avoid spamming (max once every 10 mins)
+            if time.time() - self.last_proactive_time < 600:
+                continue
+                
+            title = get_active_window_title().lower()
+            if not title: continue
+            
+            activity = None
+            if "visual studio code" in title or "cursor" in title or "pycharm" in title:
+                activity = "coding"
+            elif "valorant" in title or "minecraft" in title or "gta" in title or "cs2" in title:
+                # Try to extract just the game name nicely
+                game = "a game"
+                for g in ["valorant", "minecraft", "gta", "cs2"]:
+                    if g in title: game = g.upper(); break
+                activity = f"playing {game}"
+                
+            if activity:
+                self.last_proactive_time = time.time()
+                prompt = (
+                    f"The user (Shivansh) is currently {activity} on his PC. "
+                    "You are AKASHA. Generate a very short, sassy, Tapori-style desktop notification to get his attention. "
+                    "Max 1 sentence. Do not say 'AKASHA:' or use any XML tags. Just the sentence."
+                )
+                try:
+                    import ollama
+                    resp = ollama.chat(model="qwen2.5:7b", messages=[{"role": "user", "content": prompt}])
+                    notif_text = resp["message"]["content"].strip()
+                    
+                    # clean up quotes
+                    if notif_text.startswith('"') and notif_text.endswith('"'):
+                        notif_text = notif_text[1:-1]
+                        
+                    print(f"\n  [Background] Activity detected ({activity}). Sending notification: {notif_text}")
+                    from win11toast import toast
+                    toast("AKASHA", notif_text, app_id="AKASHA")
+                except Exception as e:
+                    print(f"\n  [Background] Failed to send proactive notification: {e}")
 
     def get_greeting(self) -> dict:
         """Returns startup greeting."""
