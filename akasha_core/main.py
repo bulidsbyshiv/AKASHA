@@ -619,6 +619,20 @@ class AKASHAPipeline:
                             "required": ["title", "message"]
                         }
                     }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "remember_fact",
+                        "description": "Store an important fact, preference, or pattern about the user in long-term memory so you remember it in future conversations.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "fact": {"type": "string", "description": "The fact to remember (e.g. 'User loves python', 'User wants me to be sarcastic')."}
+                            },
+                            "required": ["fact"]
+                        }
+                    }
                 }
             ]
 
@@ -650,7 +664,7 @@ class AKASHAPipeline:
                     except Exception:
                         pass
                     # Regex fallback for malformed JSON
-                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message")]:
+                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact")]:
                         if tool_name in text:
                             match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"\s*\}}', text, re.DOTALL)
                             if match:
@@ -789,6 +803,15 @@ class AKASHAPipeline:
                             output = "Error: win11toast not installed."
                         except Exception as e:
                             output = f"Failed to send notification: {e}"
+                            
+                    elif func_name == "remember_fact":
+                        fact = args.get("fact", "")
+                        print(f"  [Agent] Remembering fact: {fact}")
+                        try:
+                            self.memory.store(fact, "user_fact")
+                            output = f"Successfully remembered fact: {fact}"
+                        except Exception as e:
+                            output = f"Failed to remember fact: {e}"
                             
                     else:
                         output = "Unknown tool"
