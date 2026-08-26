@@ -29,6 +29,17 @@ AKASHA isn't just a chatbot; she's a full-fledged **Agentic OS Assistant** with 
 
 ---
 
+## 👑 The Admin Mode (Creator's Privilege)
+
+AKASHA has a built-in authentication system. If you prove you are her creator (Shivansh) by providing the secret password, her entire persona shifts:
+
+- 🔐 **Identity Verification**: She will challenge anyone claiming to be her creator. 
+- 🎭 **Tapori / Bhailang Persona**: Once authenticated, she drops the formal tone and switches into full Tapori Hindi slang. Expect to be called *Boss* or *Bhidu*.
+- 🚫 **No Filler Protocol**: She completely stops asking "How can I help you?" or "Kya kuch aur chahiye?". She executes commands silently and efficiently like a true root-level agent.
+- 🛠️ **God-Mode Commands**: Full, unrestricted access to wipe memory, rewrite core settings, or modify the system on the fly.
+
+---
+
 ## 🧠 The Architecture (Core vs. Modules)
 
 AKASHA is built on a highly secure, microservice-inspired architecture. The **Core Brain** remains completely isolated, while external **Modules** (like Vision or Voice) are developed independently.
