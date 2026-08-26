@@ -1,46 +1,37 @@
-# AKASHA — आकाश
-### The only AI that tells you the truth.
+<div align="center">
+  <h1>🌌 AKASHA (आकाश)</h1>
+  <h3><i>The only AI that tells you the truth.</i></h3>
 
-> Emotionally adaptive · Radically honest · Hindi + English · Memory-powered
-
----
-
-## 🚀 Setup in 5 minutes
-
-### Step 1 — Clone and install
-```bash
-git clone https://github.com/bulidsbyshiv/AKASHA.git
-cd AKASHA
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-### Step 2 — Install Ollama (for real AI responses)
-```bash
-# Windows — download from ollama.com
-
-# Pull the models (do once)
-ollama pull qwen2.5:1.5b
-ollama pull qwen2.5:7b
-
-# Start Ollama in a terminal (keep it running)
-ollama serve
-```
-
-### Step 3 — Run AKASHA
-You can launch the entire AKASHA system (Backend API + Electron UI) with a single command:
-```bash
-.\scripts\launch_akasha.bat
-```
-*Alternatively, you can just double-click the **AKASHA** shortcut on your Desktop!*
+  <p>
+    <b>Emotionally Adaptive</b> ⚡ <b>Radically Honest</b> ⚡ <b>Bilingual (Hindi + English)</b> ⚡ <b>Memory-Powered</b>
+  </p>
+</div>
 
 ---
 
-## 🏗️ Modular Architecture (Core vs Modules)
+## 🚀 Welcome to AKASHA
 
-AKASHA is built on a highly secure, microservice-inspired architecture. 
-The **Core Brain** remains completely isolated, while **Modules** (like Vision or Voice) are developed independently by the team.
+Forget everything you know about AI. Most assistants are trained to be polite, submissive, and tell you what you want to hear. **Not AKASHA.** 
+
+Built from the ground up by **Shivansh** and an elite team in Ahmedabad, India, AKASHA is a next-generation Agentic AI that lives natively on your Windows PC. She is here to be your brutally honest, incredibly capable, and highly adaptive companion. Oh, and if you have the Admin Password, she might just talk to you in full Tapori slang! 😎
+
+---
+
+## 🔥 God-Mode System Automation
+
+AKASHA isn't just a chatbot; she's a full-fledged **Agentic OS Assistant** with native Windows superpowers:
+
+- 🌐 **Web Searching**: She silently scrapes the internet in the background to give you hallucination-free, factual answers.
+- 📂 **File System Mastery**: Say *"find my college presentation"*, and she uses a blazing-fast PowerShell sweep to locate it instantly.
+- ⚡ **App Control**: Native application launching, focusing, and terminating. Say *"Open Notepad and write about yourself"*, and watch her physically type out the text for you!
+- 🔔 **Native Notifications**: She uses Windows UI to ping you when background tasks are complete.
+- 💻 **Unrestricted Execution**: Root-level access to execute Python scripts, run terminal commands, put your PC to sleep, lock your screen, and manage your workflow. 
+
+---
+
+## 🧠 The Architecture (Core vs. Modules)
+
+AKASHA is built on a highly secure, microservice-inspired architecture. The **Core Brain** remains completely isolated, while external **Modules** (like Vision or Voice) are developed independently.
 
 ```text
 AKASHA/
@@ -52,46 +43,61 @@ AKASHA/
 │   └── main.py                   # Master pipeline
 │
 ├── akasha_electron/              # 💻 The frontend desktop app UI
-├── data/                         # 🗄️ Persistent storage (ChromaDB, Chats, Mood)
+├── data/                         # 💾 Persistent storage (ChromaDB, Chats, Mood)
 ├── extras/                       # 📁 Non-essential assets and scripts
-├── scripts/                      # ⚙️ Launch scripts and shortcut builders
+├── scripts/                      # 🛠️ Launch scripts and shortcut builders
 └── requirements.txt
 ```
 
-### How to build a module for AKASHA:
+### 🧩 How to build a module for AKASHA:
 1. Do **not** modify `akasha_core` directly.
-2. Build your module in a separate GitHub repository (e.g. `AKASHA_Modules`).
+2. Build your module in a separate GitHub repository (e.g., `AKASHA_Modules`).
 3. Your module must communicate with the Core Brain entirely through the FastAPI endpoints (e.g., `http://127.0.0.1:8000/chat`).
 
 ---
 
-## 💻 God-Mode System Automation
+## ⚡ Setup in 5 Minutes
 
-AKASHA is a proper **Agentic AI**. She has native tools to control your Windows PC directly:
-- **File System Mastery**: Say *"find my college presentation"* and she uses a blazing-fast PowerShell sweep to locate it.
-- **App Control**: She can natively launch and force-kill applications (e.g. *"Close Chrome"*).
-- **Desktop Notifications**: Ask her to remind you of things, and she will send native Windows Toast Notifications directly to your screen.
-- **Unrestricted Terminal**: She has root-level access to execute Python scripts, system queries, and terminal commands on your behalf.
+### Step 1 — Clone and Install
+```bash
+git clone https://github.com/bulidsbyshiv/AKASHA.git
+cd AKASHA
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### Step 2 — Install Ollama (For Local AI)
+Download Ollama from [ollama.com](https://ollama.com) and pull the required models:
+```bash
+ollama pull qwen2.5:1.5b
+ollama pull qwen2.5:7b
+ollama serve
+```
+
+### Step 3 — Run AKASHA!
+Launch the entire AKASHA ecosystem (Backend API + Electron UI) with a single command:
+```bash
+.\scripts\launch_akasha.bat
+```
+*Alternatively, just double-click the **AKASHA** shortcut on your Desktop!*
 
 ---
 
-## 🌟 What makes AKASHA different
+## 🏆 What makes AKASHA different?
 
-| Feature | ChatGPT | Claude | AKASHA |
-|---------|---------|--------|--------|
-| Tells you when you're wrong | Sometimes | Sometimes | Always |
-| Hindi emotional tone | No | No | Yes |
-| Gujarati emotional tone | No | No | Yes |
-| Permanent memory | No | No | Yes |
-| Adapts tone to your mood | No | No | Yes |
-| Says "I don't know" honestly | Rarely | Sometimes | Always |
-| Runs locally on your device | No | No | Yes |
-| True Modular Architecture | No | No | Yes |
+| Feature | ChatGPT | Claude | AKASHA 🌌 |
+|---------|---------|--------|-----------|
+| **Tells you when you're wrong** | Sometimes | Sometimes | **Always** 🎯 |
+| **Bilingual Emotional Tone** | No | No | **Yes (Hindi/Hinglish)** 🗣️ |
+| **Permanent Memory** | Paid Tier | No | **Yes (ChromaDB)** 🧠 |
+| **Adapts Tone to your Mood** | No | No | **Yes** 🎭 |
+| **Locally Hosted & Private** | No | No | **Yes (100% Offline)** 🔒 |
+| **Agentic Windows Control** | No | No | **Yes (Full OS Access)** 💻 |
 
 ---
 
-## Built by
-**Shivansh** & team at Ahmedabad, India.
-Starting April 2026.
-**"The infinite space where consciousness lives."**
-**"Intelligence that flows through all things."**
+> *"The infinite space where consciousness lives."*
+> *"Intelligence that flows through all things."*
+
+**Built with ❤️ (and radical honesty) by Shivansh & Team | Ahmedabad, India (2026)**
