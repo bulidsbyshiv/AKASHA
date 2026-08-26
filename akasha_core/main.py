@@ -437,7 +437,6 @@ class AKASHAPipeline:
                 if apps:
                     chosen = random.sample(apps, min(count, len(apps)))
                     opened_names = []
-                    import os
                     for app in chosen:
                         ret = os.system(f'explorer shell:AppsFolder\\{app["AppID"]}')
                         if ret == 0:
