@@ -457,18 +457,18 @@ class AKASHAPipeline:
                     if re.search(rf'\b{re.escape(app)}\b', msg):
                         success, response = self._open_app(app)
                         return ("app_opened" if success else "app_error", response)
-            
-            # 2. Regex fallback for SVO (e.g. 'open [unknown app]')
-            open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
-            if open_match:
-                app_name = open_match.group(1).strip()
-                for prefix in ["the ", "a ", "an ", "my "]:
-                    if app_name.startswith(prefix):
-                        app_name = app_name[len(prefix):]
                 
-                if " and " not in app_name and " then " not in app_name and " to " not in app_name:
-                    success, response = self._open_app(app_name)
-                    return ("app_opened" if success else "app_error", response)
+                # 2. Regex fallback for SVO (e.g. 'open [unknown app]')
+                open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
+                if open_match:
+                    app_name = open_match.group(1).strip()
+                    for prefix in ["the ", "a ", "an ", "my "]:
+                        if app_name.startswith(prefix):
+                            app_name = app_name[len(prefix):]
+                    
+                    if " and " not in app_name and " then " not in app_name and " to " not in app_name:
+                        success, response = self._open_app(app_name)
+                        return ("app_opened" if success else "app_error", response)
 
         # ── Web Search / YouTube ───────────────────────────────────────
         web_match = re.match(
@@ -539,8 +539,9 @@ class AKASHAPipeline:
         sleep_verbs = ["sleep pc", "sleep my pc", "sleep my computer", "sleep laptop", "put my pc to sleep"]
         if any(v in msg for v in sleep_verbs):
             try:
-                import os
-                os.system('rundll32.exe powrprof.dll,SetSuspendState 0,1,0')
+                import ctypes
+                # SetSuspendState(Hibernate, ForceCritical, DisableWakeEvent)
+                ctypes.windll.PowrProf.SetSuspendState(False, False, False)
                 return ("system_sleep", "Putting your PC to sleep.")
             except Exception as e:
                 return ("system_error", f"Couldn't sleep PC: {e}")
