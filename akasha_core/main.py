@@ -130,6 +130,25 @@ class AKASHAPipeline:
         print(f"  User: {message}")
         print(f"{'─'*55}")
 
+        # ── Admin Authentication (Local Intercept) ──────────────────────────
+        msg_lower = message.lower().strip()
+        claims = ["i am your creator", "i am shivansh", "im your creator", "im shivansh", "i'm your creator", "i'm shivansh", "i am the creator"]
+        
+        if any(c == msg_lower or msg_lower.startswith(c) for c in claims) and not self.is_admin:
+            response = "If you really are Shivansh, tell me the admin password."
+            self.conversation_history.append({"user": message, "akasha": response})
+            self._save(message, response, "neutral", "akasha-admin", source)
+            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
+            return self._result(response, "neutral", 1.0, "akasha-admin", "system")
+
+        if "orion" in msg_lower and not self.is_admin:
+            self.is_admin = True
+            response = "Welcome back, boss (Shivansh). Admin mode activated. Ek number 😜👌 Bolo kya chal raa hai?"
+            self.conversation_history.append({"user": message, "akasha": response})
+            self._save(message, response, "happy", "akasha-admin", source)
+            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
+            return self._result(response, "happy", 1.0, "akasha-admin", "system")
+
         # ── Identity shortcuts ──────────────────────────────────────────────
         if is_identity_question(message):
             response = (
@@ -155,17 +174,6 @@ class AKASHAPipeline:
             self._save(message, response, "neutral", "akasha-identity", source)
             print(f"\n  AKASHA: {response}\n{'─'*55}\n")
             return self._result(response, "neutral", 1.0, "akasha-identity", "system")
-
-        # ── Admin Authentication (Local Intercept) ──────────────────────────
-        if "orion" in message.lower() and not self.is_admin:
-            self.is_admin = True
-            response = "Welcome back, boss (Shivansh). Admin mode activated. Ek number 😜👌 Bolo kya chal raa hai?"
-            self.conversation_history.append({"user": message, "akasha": response})
-            self._save(message, response, "happy", "akasha-admin", source)
-            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
-            return self._result(response, "happy", 1.0, "akasha-admin", "system")
-
-        # ── FAST PATH: Intent detection (skips emotion/memory/LLM) ─────────
         intent = self._detect_intent(message)
         if intent:
             intent_type, response = intent
