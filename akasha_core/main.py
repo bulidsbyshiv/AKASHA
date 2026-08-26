@@ -470,6 +470,15 @@ class AKASHAPipeline:
                 except Exception as e:
                     return ("app_error", f"Couldn't close {app_name.title()}: {e}")
 
+        # ── Lock PC ────────────────────────────────────────────────────
+        lock_verbs = ["lock pc", "lock my pc", "lock my computer", "lock screen", "lock window", "lock laptop"]
+        if any(v in msg for v in lock_verbs):
+            try:
+                os.system('rundll32.exe user32.dll,LockWorkStation')
+                return ("system_lock", "Locked your PC.")
+            except Exception as e:
+                return ("system_error", f"Couldn't lock PC: {e}")
+
         # ── Time / Date ────────────────────────────────────────────────
         time_msg = msg.replace("?", "").replace(".", "").strip()
         if re.match(r'^(what|tell me).*\b(time|date|day)\b.*', time_msg) or \
