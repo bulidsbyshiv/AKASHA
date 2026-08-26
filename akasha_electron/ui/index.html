@@ -315,8 +315,8 @@
       color: var(--muted);
     }
 
-    /* API warning banner */
-    #api-warn {
+    /* API/Ollama warning banners */
+    #api-warn, #ollama-warn {
       display: none;
       padding: .5rem 1rem;
       background: rgba(196, 58, 26, .15);
@@ -327,7 +327,7 @@
       flex-shrink: 0;
     }
 
-    #api-warn.show {
+    #api-warn.show, #ollama-warn.show {
       display: block;
     }
 
@@ -901,14 +901,23 @@
         <select id="model-select" style="background: var(--surface2); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; font-size: 0.7rem; outline: none; margin-right: 10px;">
           <option value="qwen">Qwen</option>
         </select>
-        <div class="sdot" id="sdot"></div>
-        <span class="stxt" id="stxt">connecting</span>
+        <div style="display: flex; align-items: center; gap: .3rem; margin-right: 10px;">
+          <div class="sdot" id="odot"></div>
+          <span class="stxt" id="otxt">ollama</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: .3rem;">
+          <div class="sdot" id="sdot"></div>
+          <span class="stxt" id="stxt">api</span>
+        </div>
       </div>
     </div>
 
     <div id="api-warn">
-      AKASHA backend not running.
+      ⚠️ AKASHA backend is not running.
       <a onclick="showStartup()">How to start it</a>
+    </div>
+    <div id="ollama-warn">
+      ⚠️ Ollama is offline. Open Ollama app or run: <code>ollama serve</code>
     </div>
 
     <div id="ebar">
@@ -1004,15 +1013,32 @@
       try {
         const r = await fetch(API + '/health', { signal: AbortSignal.timeout(8000) });
         setStatus(r.ok);
-      } catch { setStatus(false); }
+        
+        const or = await fetch(API + '/ollama/status', { signal: AbortSignal.timeout(4000) });
+        const od = await or.json();
+        setOllamaStatus(od.status === 'running');
+      } catch { 
+        setStatus(false);
+        setOllamaStatus(false);
+      }
     }
 
     function setStatus(ok) {
       document.getElementById('sdot').className = 'sdot' + (ok ? '' : ' off');
-      document.getElementById('stxt').textContent = ok ? 'connected' : 'offline';
-      document.getElementById('api-warn').className = ok ? 'show' === 'show' ? '' : '' : 'show';
+      document.getElementById('stxt').textContent = ok ? 'api ok' : 'api down';
       if (!ok) document.getElementById('api-warn').classList.add('show');
       else document.getElementById('api-warn').classList.remove('show');
+    }
+
+    function setOllamaStatus(ok) {
+      document.getElementById('odot').className = 'sdot' + (ok ? '' : ' off');
+      document.getElementById('otxt').textContent = ok ? 'ollama ok' : 'ollama down';
+      if (!ok && document.getElementById('sdot').className.includes('off') === false) {
+        // Only show ollama warning if API is running but ollama isn't
+        document.getElementById('ollama-warn').classList.add('show');
+      } else {
+        document.getElementById('ollama-warn').classList.remove('show');
+      }
     }
 
     function showStartup() {

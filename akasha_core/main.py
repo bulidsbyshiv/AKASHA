@@ -92,6 +92,7 @@ class AKASHAPipeline:
         self.mood                 = MoodVector(user_id=user_id)
         self.conversation_history = []
         self.is_first_message     = True
+        self.is_admin             = False
 
         self.memory.store(f"User ID: {user_id}", category="profile")
 
@@ -155,6 +156,15 @@ class AKASHAPipeline:
             print(f"\n  AKASHA: {response}\n{'─'*55}\n")
             return self._result(response, "neutral", 1.0, "akasha-identity", "system")
 
+        # ── Admin Authentication (Local Intercept) ──────────────────────────
+        if "orion" in message.lower() and not self.is_admin:
+            self.is_admin = True
+            response = "Welcome back, boss (Shivansh). Admin mode activated. Ek number 😜👌 Bolo kya chal raa hai?"
+            self.conversation_history.append({"user": message, "akasha": response})
+            self._save(message, response, "happy", "akasha-admin", source)
+            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
+            return self._result(response, "happy", 1.0, "akasha-admin", "system")
+
         # ── FAST PATH: Intent detection (skips emotion/memory/LLM) ─────────
         intent = self._detect_intent(message)
         if intent:
@@ -181,7 +191,7 @@ class AKASHAPipeline:
               f"patience={self.mood.get()['patience']:.2f}")
 
         # ── Step 4: System prompt ───────────────────────────────────────────
-        system_prompt  = self.honesty_layer.build(emotion, memory_context)
+        system_prompt  = self.honesty_layer.build(emotion, memory_context, self.is_admin)
         system_prompt += f"\n\n{mood_desc}"
 
         # ── Step 5: Route ───────────────────────────────────────────────────

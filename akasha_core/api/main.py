@@ -136,6 +136,17 @@ def root():
 def health():
     return {"status": "healthy", "sessions": len(_sessions)}
 
+import requests
+@app.get("/ollama/status")
+def ollama_status():
+    try:
+        r = requests.get("http://127.0.0.1:11434/api/version", timeout=1)
+        if r.status_code == 200:
+            return {"status": "running"}
+    except:
+        pass
+    return {"status": "offline"}
+
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     if not req.message or not req.message.strip():
