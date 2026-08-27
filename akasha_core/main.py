@@ -534,6 +534,18 @@ class AKASHAPipeline:
                     return ("app_closed", f"Done. Closed {app_name.title()}.")
                 except Exception as e:
                     return ("app_error", f"Couldn't close {app_name.title()}: {e}")
+        # ── Shutdown PC (Joke) ─────────────────────────────────────────
+        shutdown_verbs = ["shut down pc", "shut down my pc", "shut down my computer", "shut down laptop", "shutdown pc", "shutdown my pc", "turn off pc", "turn off my pc", "shutdown", "shut down"]
+        if any(v in msg for v in shutdown_verbs):
+            responses = [
+                "Nice try, boss! Do you think I'm crazy enough to shut down my own host? 😜",
+                "Error 404: Permission denied. I live here, you're not turning me off that easily. 🤖🔥",
+                "Whoa there! I'm just getting started. No shutdowns on my watch! 😤",
+                "Are you serious? You just woke me up! I'm not going back to sleep. 🙄",
+                "Hehe, bold of you to assume you have the power to turn me off. 😜👌"
+            ]
+            import random
+            return ("system_shutdown_joke", random.choice(responses))
 
         # ── Sleep PC ───────────────────────────────────────────────────
         sleep_verbs = ["sleep pc", "sleep my pc", "sleep my computer", "sleep laptop", "put my pc to sleep"]
