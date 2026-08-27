@@ -68,6 +68,21 @@ Built from the ground up by **Shivansh** and an elite team in Ahmedabad, India, 
 
 ---
 
+---
+
+## 🏆 What makes AKASHA different?
+
+| Feature | ChatGPT | Claude | AKASHA 🌌 |
+|---------|---------|--------|-----------|
+| **Tells you when you're wrong** | Sometimes | Sometimes | **Always** 🎯 |
+| **Bilingual Emotional Tone** | No | No | **Yes (Hindi/Hinglish)** 🗣️ |
+| **Permanent Memory** | Paid Tier | No | **Yes (ChromaDB)** 🧠 |
+| **Adapts Tone to your Mood** | No | No | **Yes** 🎭 |
+| **Locally Hosted & Private** | No | No | **Yes (100% Offline)** 🔒 |
+| **Agentic Windows Control** | No | No | **Yes (Full OS Access)** 💻 |
+
+---
+
 ## 🔥 God-Mode System Automation
 
 AKASHA isn't just a chatbot; she's a full-fledged **Agentic OS Assistant** with native Windows superpowers:
@@ -119,6 +134,18 @@ AKASHA/
 ---
 
 ## ⚡ Idiot-Proof Installation Guide (For the Team)
+## 💻 System Requirements
+
+Since AKASHA runs 100% locally and powers her own AI models on your hardware, she needs a capable machine to run smoothly:
+
+| Spec | Minimum (Runs `1.5b` model) | Recommended (Runs `7b` model flawlessly) |
+|------|-----------------------------|------------------------------------------|
+| **OS** | Windows 10 / 11 | Windows 11 |
+| **RAM** | 8 GB | 16 GB+ |
+| **CPU** | Quad-core (Intel i5 / Ryzen 5) | 6-core+ modern processor |
+| **GPU** | Integrated Graphics | Dedicated NVIDIA GPU (4GB+ VRAM) |
+| **Disk** | 10 GB Free Space | SSD with 15 GB+ Free Space |
+
 
 Not a Git wizard? Don't even know what the 'G' in GitHub stands for? No problem. 
 
@@ -155,33 +182,6 @@ You don't need to memorize long commands to start the app. Just run our magical 
 .\scripts\launch_akasha.bat
 ```
 *Pro Tip: You can right-click `launch_akasha.bat`, click "Send to > Desktop (create shortcut)", and now you can launch AKASHA just by double-clicking the icon on your desktop!*
-
----
-
-## 💻 System Requirements
-
-Since AKASHA runs 100% locally and powers her own AI models on your hardware, she needs a capable machine to run smoothly:
-
-| Spec | Minimum (Runs `1.5b` model) | Recommended (Runs `7b` model flawlessly) |
-|------|-----------------------------|------------------------------------------|
-| **OS** | Windows 10 / 11 | Windows 11 |
-| **RAM** | 8 GB | 16 GB+ |
-| **CPU** | Quad-core (Intel i5 / Ryzen 5) | 6-core+ modern processor |
-| **GPU** | Integrated Graphics | Dedicated NVIDIA GPU (4GB+ VRAM) |
-| **Disk** | 10 GB Free Space | SSD with 15 GB+ Free Space |
-
----
-
-## 🏆 What makes AKASHA different?
-
-| Feature | ChatGPT | Claude | AKASHA 🌌 |
-|---------|---------|--------|-----------|
-| **Tells you when you're wrong** | Sometimes | Sometimes | **Always** 🎯 |
-| **Bilingual Emotional Tone** | No | No | **Yes (Hindi/Hinglish)** 🗣️ |
-| **Permanent Memory** | Paid Tier | No | **Yes (ChromaDB)** 🧠 |
-| **Adapts Tone to your Mood** | No | No | **Yes** 🎭 |
-| **Locally Hosted & Private** | No | No | **Yes (100% Offline)** 🔒 |
-| **Agentic Windows Control** | No | No | **Yes (Full OS Access)** 💻 |
 
 ---
 
