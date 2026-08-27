@@ -11,7 +11,52 @@
 
 ## 🕒 Live Project Updates
 <!-- START_LATEST_COMMITS -->
-*(Commits will appear here automatically)*
+
+<div align="center">
+  <table>
+    <thead>
+      <tr>
+        <th>🕒 Date</th>
+        <th>👤 Author</th>
+        <th>📝 Commit Message</th>
+        <th>🔗 Hash</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>2026-08-27</td>
+        <td><b>Shivansh</b></td>
+        <td>feat: add beautiful HTML table widget for live commit updates</td>
+        <td><code>f059f90</code></td>
+      </tr>
+      <tr>
+        <td>2026-08-27</td>
+        <td><b>Shivansh</b></td>
+        <td>ci: add auto-updating changelog workflow</td>
+        <td><code>d73f28e</code></td>
+      </tr>
+      <tr>
+        <td>2026-08-27</td>
+        <td><b>Shivansh</b></td>
+        <td>Intercept PC shutdown with joke response in main.py</td>
+        <td><code>c9183f4</code></td>
+      </tr>
+      <tr>
+        <td>2026-08-27</td>
+        <td><b>Shivansh</b></td>
+        <td>docs: Added native .drawio file for DFD Level 0</td>
+        <td><code>e1f5d6a</code></td>
+      </tr>
+      <tr>
+        <td>2026-08-27</td>
+        <td><b>Shivansh</b></td>
+        <td>docs: Added exact DFD Level 0 Context Diagram with Acknowledgements (PNG, SVG, HTML)</td>
+        <td><code>f6ecc55</code></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
 <!-- END_LATEST_COMMITS -->
 
 ---
