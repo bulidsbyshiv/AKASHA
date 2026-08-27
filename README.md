@@ -9,6 +9,12 @@
 
 ---
 
+## 🕒 Live Project Updates
+<!-- START_LATEST_COMMITS -->
+*(Commits will appear here automatically)*
+<!-- END_LATEST_COMMITS -->
+
+---
 ## 🚀 Welcome to AKASHA
 
 Forget everything you know about AI. Most assistants are trained to be polite, submissive, and tell you what you want to hear. **Not AKASHA.** 

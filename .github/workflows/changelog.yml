@@ -1,43 +1,62 @@
-name: Auto-Update Changelog
+name: Live README Widget Updates
 
 on:
   push:
     branches:
       - main
     paths-ignore:
-      - 'CHANGELOG.md' # Prevent infinite loops when the action pushes the changelog
+      - 'README.md' # Prevent infinite loops
 
 permissions:
   contents: write
 
 jobs:
-  update-changelog:
+  update-readme:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Fetch all history so we can see all commits
+          fetch-depth: 10
           
-      - name: Generate Changelog
+      - name: Update README.md
         run: |
-          echo "# 📜 AKASHA Changelog" > CHANGELOG.md
-          echo "This file is automatically updated by GitHub Actions every time code is pushed." >> CHANGELOG.md
-          echo "" >> CHANGELOG.md
+          sed '/<!-- START_LATEST_COMMITS -->/q' README.md > temp_readme.md
           
-          # Get all commits formatted nicely
-          git log --pretty=format:"- **%cd**: %s *(%h)*" --date=short >> CHANGELOG.md
+          # Generate a beautiful HTML table "widget" for the commits
+          echo "" >> temp_readme.md
+          echo "<div align=\"center\">" >> temp_readme.md
+          echo "  <table>" >> temp_readme.md
+          echo "    <thead>" >> temp_readme.md
+          echo "      <tr>" >> temp_readme.md
+          echo "        <th>🕒 Date</th>" >> temp_readme.md
+          echo "        <th>👤 Author</th>" >> temp_readme.md
+          echo "        <th>📝 Commit Message</th>" >> temp_readme.md
+          echo "        <th>🔗 Hash</th>" >> temp_readme.md
+          echo "      </tr>" >> temp_readme.md
+          echo "    </thead>" >> temp_readme.md
+          echo "    <tbody>" >> temp_readme.md
+          
+          git log -5 --pretty=format:"      <tr>%n        <td>%cd</td>%n        <td><b>%an</b></td>%n        <td>%s</td>%n        <td><code>%h</code></td>%n      </tr>" --date=short --invert-grep --grep="skip ci" >> temp_readme.md
+          
+          echo "" >> temp_readme.md
+          echo "    </tbody>" >> temp_readme.md
+          echo "  </table>" >> temp_readme.md
+          echo "</div>" >> temp_readme.md
+          echo "" >> temp_readme.md
+          
+          sed -n '/<!-- END_LATEST_COMMITS -->/,$p' README.md >> temp_readme.md
+          mv temp_readme.md README.md
           
       - name: Commit and Push Changes
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add CHANGELOG.md
+          git add README.md
           
-          # Only commit if there are changes
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "📝 docs: auto-update CHANGELOG.md [skip ci]"
+            git commit -m "📝 docs: auto-update commit widget in README [skip ci]"
             git push
           fi
