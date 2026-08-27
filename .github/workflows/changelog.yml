@@ -1,0 +1,43 @@
+name: Auto-Update Changelog
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'CHANGELOG.md' # Prevent infinite loops when the action pushes the changelog
+
+permissions:
+  contents: write
+
+jobs:
+  update-changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Fetch all history so we can see all commits
+          
+      - name: Generate Changelog
+        run: |
+          echo "# 📜 AKASHA Changelog" > CHANGELOG.md
+          echo "This file is automatically updated by GitHub Actions every time code is pushed." >> CHANGELOG.md
+          echo "" >> CHANGELOG.md
+          
+          # Get all commits formatted nicely
+          git log --pretty=format:"- **%cd**: %s *(%h)*" --date=short >> CHANGELOG.md
+          
+      - name: Commit and Push Changes
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add CHANGELOG.md
+          
+          # Only commit if there are changes
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "📝 docs: auto-update CHANGELOG.md [skip ci]"
+            git push
+          fi
