@@ -1,0 +1,32 @@
+# 📜 AKASHA Changelog
+This file is automatically updated by GitHub Actions every time code is pushed.
+
+- **2026-08-27**: ci: add auto-updating changelog workflow *(d73f28e)*
+- **2026-08-27**: Intercept PC shutdown with joke response in main.py *(c9183f4)*
+- **2026-08-27**: docs: Added native .drawio file for DFD Level 0 *(e1f5d6a)*
+- **2026-08-27**: docs: Added exact DFD Level 0 Context Diagram with Acknowledgements (PNG, SVG, HTML) *(f6ecc55)*
+- **2026-08-26**: docs: Added System Requirements to README *(0df8011)*
+- **2026-08-26**: docs: Added idiot-proof installation guide for the team *(c5cc644)*
+- **2026-08-26**: docs: Added Admin Features section to README *(07c30e3)*
+- **2026-08-26**: docs: Completely revamped README to be professional, playful, and cool *(5f496fb)*
+- **2026-08-26**: fix: Indented run regex and fixed sleep PC hibernation bug *(afdc255)*
+- **2026-08-26**: fix: Strengthened tool execution prompt to prevent hallucination *(93ff710)*
+- **2026-08-26**: fix: Intent conflicts and sleep PC *(8b383ca)*
+- **2026-08-26**: fix: Removed unbound local variable error and updated system prompt with missing tools *(992a1cb)*
+- **2026-08-26**: fix: Fixed intents, removed spam, and added web search tool *(c6f80e6)*
+- **2026-08-26**: feat: Added proactive OS activity monitor and dynamic completion notifications for admin *(c5e90c7)*
+- **2026-08-26**: feat: Add fast intent to lock Windows PC instantly *(4876969)*
+- **2026-08-26**: feat: Added remember_fact tool to allow AKASHA to actively store user preferences and patterns into RAG long-term memory *(04654d5)*
+- **2026-08-26**: fix: Prevent LLM from getting stuck in an infinite tool loop causing apps to open multiple times *(bafba30)*
+- **2026-08-26**: feat: Disable LITE 1.5b model to force highly accurate 7b model usage, lowering hallucination rate to 1-5% *(73e4b6e)*
+- **2026-08-26**: feat: Add slang dictionary to Tapori persona to prevent literal translations of words like baap *(639894f)*
+- **2026-08-26**: fix: Force Tapori persona to override formal identity instructions when in Admin Mode *(954bcf1)*
+- **2026-08-26**: fix: Improve fast intent detector to support Hinglish grammar for opening/closing apps *(b82c4ab)*
+- **2026-08-26**: fix: Restore identity shortcuts and correctly intercept creator claims *(be9da2f)*
+- **2026-08-26**: feat: Secure admin auth, Tapori persona injection, UI Ollama status indicator *(40db562)*
+- **2026-08-25**: polish: Demo-ready AKASHA - professional honesty, smart routing, suggestion chips, tier badges *(96eeff6)*
+- **2026-08-25**: docs: Fix missing Foreign Key definitions in Database Documentation ER diagram and SQL queries *(2420180)*
+- **2026-08-24**: feat: Replace Gemma with Qwen, add Database Documentation, implement God-Mode System Automation *(7b39a58)*
+- **2026-07-04**: Update README.md *(ed2fad8)*
+- **2026-07-04**: Update README with modular architecture docs *(a2435b9)*
+- **2026-07-04**: Initial commit of modular AKASHA architecture *(07b2172)*
