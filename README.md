@@ -24,6 +24,18 @@
     </thead>
     <tbody>
       <tr>
+        <td>2026-08-28</td>
+        <td><b>Shivansh</b></td>
+        <td>Refine Honesty Layer, PG-13 Ruthi Hui Persona, Anti-Hallucination & Extras</td>
+        <td><code>26db240</code></td>
+      </tr>
+      <tr>
+        <td>2026-08-27</td>
+        <td><b>builds-by-shiv</b></td>
+        <td>Update README.md</td>
+        <td><code>b012907</code></td>
+      </tr>
+      <tr>
         <td>2026-08-27</td>
         <td><b>Shivansh</b></td>
         <td>feat: add beautiful HTML table widget for live commit updates</td>
@@ -40,18 +52,6 @@
         <td><b>Shivansh</b></td>
         <td>Intercept PC shutdown with joke response in main.py</td>
         <td><code>c9183f4</code></td>
-      </tr>
-      <tr>
-        <td>2026-08-27</td>
-        <td><b>Shivansh</b></td>
-        <td>docs: Added native .drawio file for DFD Level 0</td>
-        <td><code>e1f5d6a</code></td>
-      </tr>
-      <tr>
-        <td>2026-08-27</td>
-        <td><b>Shivansh</b></td>
-        <td>docs: Added exact DFD Level 0 Context Diagram with Acknowledgements (PNG, SVG, HTML)</td>
-        <td><code>f6ecc55</code></td>
       </tr>
     </tbody>
   </table>
