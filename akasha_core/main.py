@@ -227,11 +227,8 @@ class AKASHAPipeline:
 
         if "orion" in msg_lower and not self.is_admin:
             self.is_admin = True
-            response = "Welcome back, boss (Shivansh). Admin mode activated. Ek number 😜👌 Bolo kya chal raa hai?"
-            self.conversation_history.append({"user": message, "akasha": response})
-            self._save(message, response, "happy", "akasha-admin", source)
-            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
-            return self._result(response, "happy", 1.0, "akasha-admin", "system")
+            print("  [System] Admin mode activated.")
+            # Fall through to let the LLM generate a dynamic response
 
         # ── Identity shortcuts ──────────────────────────────────────────────
         if is_identity_question(message):
@@ -259,28 +256,7 @@ class AKASHAPipeline:
             print(f"\n  AKASHA: {response}\n{'─'*55}\n")
             return self._result(response, "neutral", 1.0, "akasha-identity", "system")
 
-        # ── Greetings Shortcut ──────────────────────────────────────────────
-        raw_words = re.sub(r'[^a-zA-Z\s]', '', msg_lower).strip()
-        is_greeting = False
-        if len(raw_words.split()) <= 2:
-            normalized_word = re.sub(r'(.)\1+', r'\1', raw_words) # "hyyyy" -> "hy", "heyy" -> "hey"
-            if normalized_word in ["h", "hy", "hi", "hey", "hello", "yo", "sup", "hola", "namaste", "halo"]:
-                is_greeting = True
-            elif raw_words in ["hi akasha", "hey akasha", "hello akasha", "hy akasha", "what's up", "whats up"]:
-                is_greeting = True
-
-        if is_greeting:
-            greet_replies = [
-                f"Hey {'boss (Shivansh)' if self.is_admin else 'there'}! What's on your mind?",
-                f"Yo! Ready when you are.",
-                f"Hey! How can I help you right now?",
-                f"Hey! What are we doing today?"
-            ]
-            response = random.choice(greet_replies)
-            self.conversation_history.append({"user": message, "akasha": response})
-            self._save(message, response, "happy", "akasha-system", source)
-            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
-            return self._result(response, "happy", 1.0, "akasha-system", "system")
+        # ── Identity shortcuts (Removed Greetings shortcut so LLM handles it dynamically) ──
 
         intent = self._detect_intent(message)
         if intent:
@@ -737,6 +713,23 @@ class AKASHAPipeline:
                 except Exception as e:
                     return ("slang_error", f"Error updating forbidden list: {e}")
 
+        # ── Fast File Saving ───────────────────────────────────────────
+        save_match = re.search(r'(?:save|create|write|make)\s+(?:a\s+)?file\s+(?:on\s+(?:my\s+)?desktop\s+)?(?:called|named)?\s*[\'"]?([^\'" ]+\.[a-z0-9]+)[\'"]?\s*(?:with|containing|and|having|with\s+the)?\s*(?:content|text)?\s*[\'"](.*)[\'"]', raw_msg, re.IGNORECASE | re.DOTALL)
+        if save_match:
+            filename = save_match.group(1).strip()
+            content = save_match.group(2).strip()
+            desk_path = os.path.join(os.path.expanduser("~"), "Desktop")
+            if not os.path.exists(desk_path):
+                desk_path = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop")
+                os.makedirs(desk_path, exist_ok=True)
+            filepath = os.path.join(desk_path, filename)
+            try:
+                with open(filepath, "w", encoding="utf-8") as f:
+                    f.write(content)
+                return ("file_saved", f"Done! '{filename}' has been saved on your desktop with the content: \"{content[:30]}...\".")
+            except Exception as e:
+                return ("file_error", f"Failed to save file: {e}")
+
         # ── System Stats & Temperatures ────────────────────────────────
         stat_keywords = ["temp", "temperature", "temperatures", "gpu temp", "cpu temp", "pc temp", "laptop temp", "specs", "system stats", "system status", "ram usage", "battery", "storage", "disk space", "hardware stats", "hardware status", "garam"]
         if any(kw in msg for kw in stat_keywords) and not any(w in msg for w in ["weather", "mausam", "city", "forecast"]):
@@ -845,6 +838,7 @@ class AKASHAPipeline:
         try:
             import ollama
             import subprocess
+            import os
 
             tools = [
                 {
@@ -978,7 +972,7 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "search_web",
-                        "description": "Search the live internet for factual information or tutorials.",
+                        "description": "CRITICAL: YOU MUST CALL THIS TOOL if you need factual info. DO NOT HALLUCINATE ANSWERS. Search the live internet for factual information or tutorials.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -992,10 +986,25 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "get_system_stats",
-                        "description": "Get real-time CPU, GPU temperature, RAM usage, Battery, and Disk storage status.",
+                        "description": "CRITICAL: YOU MUST CALL THIS TOOL to get real stats. DO NOT MAKE UP CPU OR RAM NUMBERS. Get real-time CPU, GPU temperature, RAM usage, Battery, and Disk storage status.",
                         "parameters": {
                             "type": "object",
                             "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "save_file",
+                        "description": "CRITICAL: YOU MUST CALL THIS TOOL when asked to write or save a file. Do not output code to chat. This writes text/code directly to a file on the user's PC.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "The absolute path or filename (will be saved to Desktop if just a name)"},
+                                "content": {"type": "string", "description": "The actual text or code content to write inside the file"}
+                            },
+                            "required": ["filepath", "content"]
                         }
                     }
                 }
@@ -1032,7 +1041,7 @@ class AKASHAPipeline:
                         pass
                 
                 # 2. Aggressive regex fallback if JSON is completely malformed
-                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query")]:
+                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query"), ("save_file", "filepath")]:
                     if tool_name in text:
                         match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"', text, re.DOTALL)
                         if match:
@@ -1254,6 +1263,23 @@ class AKASHAPipeline:
                     elif func_name == "get_system_stats":
                         print(f"  [Agent] Reading system stats...")
                         output = self._get_system_stats()
+
+                    elif func_name == "save_file":
+                        filepath = args.get("filepath", "")
+                        content = args.get("content", "")
+                        print(f"  [Agent] Saving file: {filepath}")
+                        if not os.path.isabs(filepath):
+                            desk_path = os.path.join(os.path.expanduser("~"), "Desktop")
+                            if not os.path.exists(desk_path):
+                                desk_path = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop")
+                                os.makedirs(desk_path, exist_ok=True)
+                            filepath = os.path.join(desk_path, filepath)
+                        try:
+                            with open(filepath, "w", encoding="utf-8") as f:
+                                f.write(content)
+                            output = f"Successfully saved file to {filepath}"
+                        except Exception as e:
+                            output = f"Failed to save file: {e}"
 
                     else:
                         output = "Unknown tool"

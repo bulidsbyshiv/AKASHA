@@ -83,6 +83,18 @@ Built from the ground up by **Shivansh** and an elite team in Ahmedabad, India, 
 
 ---
 
+## 🎭 Advanced Persona Engineering
+
+Unlike standard LLMs that sound like polite customer service bots, AKASHA has been rigorously engineered to speak and react like a natural, authentic human colleague. This was achieved by integrating bleeding-edge AI personality research directly into her core prompt matrix:
+
+- **The Persona Selection Model (PSM)**: Instead of rigid rules, AKASHA is locked into a deep "Character Archetype", forcing her to generate responses from the perspective of an intelligent, slightly sarcastic tech colleague rather than an AI. 
+- **Few-Shot Personalization with Mis-aligned Responses**: By feeding her explicit examples of "robotic LLM-speak" (what *not* to do) versus "AKASHA-speak" (what *to* do), her hallucination rate and robotic tendencies drop to near zero.
+- **Dynamic Role-Playing**: She utilizes markdown structuring (tables, bullets) and emojis naturally, adapting her wit and tone dynamically based on your current emotional state.
+
+*(References: "The Persona Selection Model: Why AI Assistants might Behave like Humans", "Few-shot Personalization of LLMs with Mis-aligned Responses", and "Two Tales of Persona in LLMs")*
+
+---
+
 ## 🔥 God-Mode System Automation
 
 AKASHA isn't just a chatbot; she's a full-fledged **Agentic OS Assistant** with native Windows superpowers:
