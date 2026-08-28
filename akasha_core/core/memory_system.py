@@ -37,31 +37,110 @@ class MemorySystem:
             print("[MemorySystem] Running in stub mode — no real DB needed.")
             self.collection = _StubCollection()
 
+    def _get_profile_path(self) -> str:
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        return os.path.join(base_dir, "data", "user_profile.json")
+
+    def _load_profile(self) -> dict:
+        import os, json
+        path = self._get_profile_path()
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+        return {
+            "name": "Shivansh",
+            "role": "Creator of AKASHA (Admin)",
+            "device": "ASUS ROG Strix G16 Laptop (Intel Core i7-14650HX, NVIDIA RTX 5050 Laptop GPU, 16GB RAM)",
+            "about": "Shivansh is the creator and developer of AKASHA — an honest, agentic on-device AI assistant.",
+            "facts": [
+                "Creator and Admin of AKASHA",
+                "Uses an ASUS ROG Strix G16 Gaming Laptop"
+            ]
+        }
+
+    def _save_profile(self, profile: dict):
+        import os, json
+        path = self._get_profile_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(profile, f, indent=2, ensure_ascii=False)
+        except Exception as e:
+            print(f"  [Memory] Error saving user profile: {e}")
+
+    def remember_user_fact(self, fact: str):
+        profile = self._load_profile()
+        facts = profile.setdefault("facts", [])
+        if fact not in facts:
+            facts.append(fact)
+            self._save_profile(profile)
+            print(f"  [Memory] Added permanent fact to profile: {fact}")
+        return self.store(fact, category="user_fact")
+
+    def get_profile_summary(self) -> str:
+        p = self._load_profile()
+        name = p.get("name", "Shivansh")
+        role = p.get("role", "Creator of AKASHA (Admin)")
+        device = p.get("device", "ASUS ROG Strix G16")
+        facts = p.get("facts", [])
+        
+        lines = [
+            "USER PROFILE (ALWAYS ACTIVE):",
+            f"- Name: {name}",
+            f"- Role: {role}",
+            f"- Device/Hardware: {device}"
+        ]
+        if facts:
+            lines.append("- Facts about the User:")
+            for f in facts[-8:]:
+                lines.append(f"  * {f}")
+        return "\n".join(lines)
+
     def _make_id(self, text: str) -> str:
         return hashlib.md5((text + self.timestamp).encode()).hexdigest()[:12]
 
     def store(self, text: str, category: str = "conversation"):
+        if category in ["user_fact", "profile", "fact"]:
+            profile = self._load_profile()
+            facts = profile.setdefault("facts", [])
+            if text not in facts:
+                facts.append(text)
+                self._save_profile(profile)
+
         chunk_id = self._make_id(text)
-        self.collection.add(
-            documents=[text],
-            metadatas=[{"user_id": self.user_id, "category": category,
-                        "timestamp": datetime.now().isoformat()}],
-            ids=[chunk_id],
-        )
+        try:
+            self.collection.add(
+                documents=[text],
+                metadatas=[{"user_id": self.user_id, "category": category,
+                            "timestamp": datetime.now().isoformat()}],
+                ids=[chunk_id],
+            )
+        except Exception:
+            pass
         return chunk_id
 
     def recall(self, query: str, top_k: int = 3) -> list:
-        results  = self.collection.query(query_texts=[query], n_results=top_k)
-        memories = results["documents"][0] if results["documents"] else []
-        print(f"  [Memory] Recalled {len(memories)} memory/memories.")
-        return memories
+        try:
+            results  = self.collection.query(query_texts=[query], n_results=top_k)
+            memories = results["documents"][0] if results["documents"] else []
+            print(f"  [Memory] Recalled {len(memories)} memory/memories.")
+            return memories
+        except Exception:
+            return []
 
     def build_context(self, query: str) -> str:
+        profile_block = self.get_profile_summary()
         memories = self.recall(query)
-        if not memories:
-            return query
-        block = "\n".join(f"- {m}" for m in memories)
-        return f"[Relevant memories]\n{block}\n\n[Query]\n{query}"
+        
+        relevant_mems = [m for m in memories if not m.startswith("User ID:")]
+        if relevant_mems:
+            mem_block = "\n".join(f"- {m}" for m in relevant_mems)
+            return f"{profile_block}\n\n[Recent Relevant History]\n{mem_block}\n\n[Query]\n{query}"
+        return f"{profile_block}\n\n[Query]\n{query}"
 
 
 if __name__ == "__main__":

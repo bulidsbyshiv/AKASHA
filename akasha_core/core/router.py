@@ -23,6 +23,12 @@ class SmartRouter:
             "find", "open", "close", "search", "notify", "run", "check",
             "look", "where", "show", "want", "need"
         ]
+        
+        self.hindi_keywords = [
+            "hai", "kya", "tum", "kaise", "ho", "karo", "do", 
+            "matlab", "kaun", "batao", "mujhe", "mera", "yeh", "woh",
+            "khol", "chala", "bana", "kar"
+        ]
 
     def decide_tier(self, query: str, user_level: str = "standard") -> ModelTier:
         query_lower = query.lower().strip()
@@ -39,8 +45,17 @@ class SmartRouter:
         # LITE (1.5b) model has been disabled to guarantee 1-5% error rate for the demo.
         return ModelTier.STANDARD
 
+    def decide_lang(self, query: str) -> str:
+        query_lower = query.lower().strip()
+        words = query_lower.split()
+        overlaps = sum(1 for w in words if w in self.hindi_keywords)
+        if overlaps >= 1 or any(kw in query_lower for kw in ["kya hai", "kaise ho", "kya kar", "kaun ho"]):
+            return "hindi"
+        return "english"
+
     def route(self, query: str, user_level: str = "standard", model_family: str = "gemma") -> dict:
         tier = self.decide_tier(query, user_level)
+        lang = self.decide_lang(query)
 
         model_map = {
             ModelTier.LITE:     {"model": "qwen2.5:1.5b", "max_tokens": 1024},
@@ -50,6 +65,7 @@ class SmartRouter:
 
         result = model_map[tier]
         result["tier"]  = tier.value
+        result["lang"]  = lang
         result["query"] = query
         print(f"[Router] '{query[:40]}...'  ->  {tier.value.upper()} ({result['model']})")
         return result

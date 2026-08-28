@@ -17,6 +17,13 @@ Flow:
 
 import sys
 import os
+import re
+import json
+import random
+import difflib
+import subprocess
+import urllib.parse
+from datetime import datetime
 
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding='utf-8')
@@ -57,6 +64,18 @@ AKASHA_NAME    = "AKASHA"
 AKASHA_MEANING = "आकाश — the infinite space where consciousness lives"
 TEAM_NAMES     = "Shivansh and team"
 VERSION        = "v0.1"
+
+# ── Background Ollama Model Pre-Warming (Zero-Lag Startup) ───────────────────
+def _prewarm_ollama_vram():
+    try:
+        import ollama
+        # Warm up Qwen2.5:7b in background so it stays permanently pinned in VRAM
+        ollama.generate(model="qwen2.5:7b", prompt="", keep_alive="24h")
+        print("[AKASHA] Qwen2.5:7b pre-warmed and locked in GPU VRAM (keep_alive=24h).")
+    except Exception:
+        pass
+
+threading.Thread(target=_prewarm_ollama_vram, daemon=True).start()
 
 GREETING = (
     f"Hi, I'm AKASHA — आकाश. "
@@ -239,6 +258,30 @@ class AKASHAPipeline:
             self._save(message, response, "neutral", "akasha-identity", source)
             print(f"\n  AKASHA: {response}\n{'─'*55}\n")
             return self._result(response, "neutral", 1.0, "akasha-identity", "system")
+
+        # ── Greetings Shortcut ──────────────────────────────────────────────
+        raw_words = re.sub(r'[^a-zA-Z\s]', '', msg_lower).strip()
+        is_greeting = False
+        if len(raw_words.split()) <= 2:
+            normalized_word = re.sub(r'(.)\1+', r'\1', raw_words) # "hyyyy" -> "hy", "heyy" -> "hey"
+            if normalized_word in ["h", "hy", "hi", "hey", "hello", "yo", "sup", "hola", "namaste", "halo"]:
+                is_greeting = True
+            elif raw_words in ["hi akasha", "hey akasha", "hello akasha", "hy akasha", "what's up", "whats up"]:
+                is_greeting = True
+
+        if is_greeting:
+            greet_replies = [
+                f"Hey {'boss (Shivansh)' if self.is_admin else 'there'}! What's on your mind?",
+                f"Yo! Ready when you are.",
+                f"Hey! How can I help you right now?",
+                f"Hey! What are we doing today?"
+            ]
+            response = random.choice(greet_replies)
+            self.conversation_history.append({"user": message, "akasha": response})
+            self._save(message, response, "happy", "akasha-system", source)
+            print(f"\n  AKASHA: {response}\n{'─'*55}\n")
+            return self._result(response, "happy", 1.0, "akasha-system", "system")
+
         intent = self._detect_intent(message)
         if intent:
             intent_type, response = intent
@@ -274,6 +317,11 @@ class AKASHAPipeline:
 
         # ── Step 6: Generate ────────────────────────────────────────────────
         response_text = self._generate(system_prompt, message, model)
+        try:
+            from personality.hinglish_polisher import HinglishPolisher
+            response_text = HinglishPolisher.polish(response_text)
+        except Exception:
+            pass
 
         # ── Step 7: Store memory ────────────────────────────────────────────
         self.memory.store(f"User said: {message[:120]}", "conversation")
@@ -390,49 +438,101 @@ class AKASHAPipeline:
                 self._start_apps_cache = json.loads(apps_json)
                 
             target_words = set(app_name.lower().split())
-            best_match_id = None
             
+            # Find all partial matches
+            matches = []
             for app in self._start_apps_cache:
                 name_lower = app["Name"].lower()
-                # Exact match is best
                 if app_name.lower() == name_lower:
-                    best_match_id = app["AppID"]
-                    break
-                # Partial match: all words present
-                if all(word in name_lower for word in target_words):
-                    best_match_id = app["AppID"]
+                    matches.insert(0, app) # Exact match goes to front
+                elif all(word in name_lower for word in target_words):
+                    matches.append(app)
             
-            if best_match_id:
-                ret = os.system(f'explorer shell:AppsFolder\\{best_match_id}')
+            if matches:
+                # Prioritize the shortest name (e.g. "Microsoft Edge" over "Microsoft Edge Update")
+                best_match = sorted(matches, key=lambda x: len(x["Name"]))[0] if matches[0]["Name"].lower() != app_name.lower() else matches[0]
+                ret = os.system(f'explorer shell:AppsFolder\\{best_match["AppID"]}')
                 if ret == 0:
-                    return (True, f"Done. Opening {app_name.title()} from Start Menu.")
+                    return (True, f"Done. Opening {best_match['Name']} from Start Menu.")
         except Exception:
             pass
 
-        # 3. Final Fallback (Raw name)
-        ret = os.system(f'start "" "{app_name}"')
-        if ret == 0:
-            return (True, f"Attempted to open {app_name.title()}.")
+        # 3. Final Fallback (Raw name or URL)
+        if "http" in app_name or "www." in app_name or ".com" in app_name:
+            ret = os.system(f'start "" "{app_name}"')
+            if ret == 0:
+                return (True, f"Attempted to open {app_name}.")
             
         return (False, f"Couldn't find {app_name.title()} on your system. Is it installed?")
 
     def _detect_intent(self, message: str):
         """
-        Fast intent detector — catches common system commands BEFORE calling the LLM.
+        Fast & Fuzzy intent detector — catches common system commands BEFORE calling the LLM.
+        Handles typos, unstructured queries, web search, multi-turn file opening, etc.
         Returns (intent_type, response_text) or None if no intent matched.
         """
-        import subprocess, re, random
-        from datetime import datetime
-        msg = message.lower().strip()
+        raw_msg = message.strip()
+        msg = raw_msg.lower()
 
-        # ── Chaos Mode (Random Apps) ───────────────────────────────────
+        # ── 0. Direct Path Opening (Files / Folders) ───────────────────
+        # e.g., 'C:\Users\Admin\Documents\my games' or 'D:\movies'
+        path_match = re.search(r'([a-zA-Z]:\\[^\s"\'<>|]+)', raw_msg)
+        if path_match:
+            potential_path = path_match.group(1).rstrip('.').rstrip(',')
+            if os.path.exists(potential_path):
+                try:
+                    os.startfile(potential_path)
+                    return ("file_opened", f"Done. Opened {potential_path}.")
+                except Exception:
+                    pass
+
+        # ── 0.2 Contextual "Open it" / "Yes open it" Resolver ───────────
+        open_it_patterns = [
+            "open it", "open that", "open this", "yes open", "yes open it", "open please",
+            "khol do", "kholo", "khol de", "open kr do", "open kar do", "yes", "ha khol do", "haa khol do", "yep open it", "yup open it"
+        ]
+        if any(msg == p or msg.startswith(p + " ") or msg.endswith(" " + p) for p in open_it_patterns):
+            for turn in reversed(self.conversation_history):
+                ak_text = turn.get("akasha", "")
+                quoted_files = re.findall(r'["\']([^"\']+\.[a-zA-Z0-9]{2,5})["\']', ak_text)
+                full_paths = re.findall(r'([a-zA-Z]:\\[^\n\r"\'<>]+)', ak_text)
+                
+                all_candidates = full_paths + quoted_files
+                for candidate in all_candidates:
+                    cand = candidate.strip().rstrip('.').rstrip(',')
+                    if os.path.exists(cand):
+                        try:
+                            os.startfile(cand)
+                            return ("file_opened", f"Done. Opened '{os.path.basename(cand)}'.")
+                        except Exception:
+                            pass
+                    
+                    user_home = os.path.expanduser("~")
+                    check_dirs = [
+                        os.path.join(user_home, "Downloads"),
+                        os.path.join(user_home, "Desktop"),
+                        os.path.join(user_home, "Documents"),
+                        os.path.join(user_home, "OneDrive", "Desktop"),
+                        os.path.join(user_home, "OneDrive", "Documents"),
+                        os.path.join(user_home, "Pictures"),
+                    ]
+                    base_name = os.path.basename(cand)
+                    for d in check_dirs:
+                        cand_path = os.path.join(d, base_name)
+                        if os.path.exists(cand_path):
+                            try:
+                                os.startfile(cand_path)
+                                return ("file_opened", f"Done. Opened '{base_name}' from {os.path.basename(d)}.")
+                            except Exception:
+                                pass
+
+        # ── 1. Chaos Mode (Random Apps) ────────────────────────────────
         chaos_match = re.search(r'(\d+)\s+random\s+apps?', msg, re.IGNORECASE)
         if chaos_match:
-            count = min(int(chaos_match.group(1)), 30) # Cap at 30 to prevent total crashing
+            count = min(int(chaos_match.group(1)), 30)
             try:
                 ps_cmd = "Get-StartApps | ConvertTo-Json -Compress"
                 apps_json = subprocess.check_output(["powershell", "-Command", ps_cmd], text=True, creationflags=subprocess.CREATE_NO_WINDOW).strip()
-                import json
                 apps = json.loads(apps_json)
                 if apps:
                     chosen = random.sample(apps, min(count, len(apps)))
@@ -447,93 +547,99 @@ class AKASHAPipeline:
             except Exception as e:
                 return ("chaos", f"I tried to unleash chaos, but hit an error: {e}")
 
-        # ── Open/Launch/Start app ──────────────────────────────────────
-        open_verbs = ["open", "launch", "start", "run", "chala", "khol"]
-        if any(v in msg for v in open_verbs):
-            # Skip fast intent if it's a multi-step command (e.g., 'open notepad and write')
-            if " and " not in msg and " then " not in msg:
-                # 1. Check known apps (handles Hinglish SOV like 'chrome open kr')
-                for app in self.APP_REGISTRY.keys():
-                    if re.search(rf'\b{re.escape(app)}\b', msg):
-                        success, response = self._open_app(app)
-                        return ("app_opened" if success else "app_error", response)
-                
-                # 2. Regex fallback for SVO (e.g. 'open [unknown app]')
-                open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
-                if open_match:
-                    app_name = open_match.group(1).strip()
-                    for prefix in ["the ", "a ", "an ", "my "]:
-                        if app_name.startswith(prefix):
-                            app_name = app_name[len(prefix):]
-                    
-                    if " and " not in app_name and " then " not in app_name and " to " not in app_name:
-                        success, response = self._open_app(app_name)
-                        return ("app_opened" if success else "app_error", response)
+        # ── 2. Universal Web / YouTube Search ──────────────────────────
+        # Handles: 'opn edge and search bbs on youtube in it', 'search cars on edge', 'open youtube and search cats', 'google python tutorials'
+        is_yt = any(w in msg for w in ["youtube", "utube", "yt"])
+        is_google = any(w in msg for w in ["google", "gogle"])
+        is_search = any(w in msg for w in ["search", "dhundo", "search kr", "search karo", "khojo"])
 
-        # ── Web Search / YouTube ───────────────────────────────────────
-        web_match = re.match(
-            r'^(?:open\s+(?:chrome|edge|browser|firefox)\s+and\s+)?(?:google\s+|youtube\s+)(.+)$',
-            msg, re.IGNORECASE
-        )
-        if web_match:
-            query = web_match.group(1).strip()
-            import urllib.parse
-            
-            # Clean up query if they said "search youtube for X"
-            if query.lower().startswith("youtube for "):
-                query = query[12:].strip()
-            elif query.lower().startswith("youtube"):
-                query = query[7:].strip()
-                
-            if not query or query.lower() == "on youtube":
-                # They just asked to open youtube or search youtube without a query
-                if "youtube" in msg.lower():
-                    os.system('start "" "https://www.youtube.com"')
-                    return ("web_search", "Opening YouTube...")
+        if is_yt or is_google or (is_search and not any(w in msg for w in ["file", "folder", "drive", "pc", "laptop", "disk"])):
+            # Detect specific target browser if requested
+            target_browser = ""
+            if re.search(r'\b(?:edge|msedge)\b', msg):
+                target_browser = "msedge"
+            elif re.search(r'\b(?:chrome)\b', msg):
+                target_browser = "chrome"
+            elif re.search(r'\b(?:firefox)\b', msg):
+                target_browser = "firefox"
+            elif re.search(r'\b(?:brave)\b', msg):
+                target_browser = "brave"
+            elif re.search(r'\b(?:zen)\b', msg):
+                target_browser = "zen"
+
+            clean_q = msg
+            clean_q = re.sub(r'^(?:and|also|pls|please|oky|ok|hey|can you|plzz+)\s+', '', clean_q)
+            clean_q = re.sub(r'^(?:(?:open|opn|launch|start|run|khol|chala)\s+(?:chrome|edge|browser|firefox|msedge|brave|zen)\s+(?:and\s+|pe\s+|me\s+|in\s+)?)', '', clean_q)
+            clean_q = re.sub(r'^(?:search\s+(?:for\s+)?|google\s+|youtube\s+|look up\s+|find\s+)', '', clean_q)
+            clean_q = re.sub(r'\s+(?:on|in|pe|par|using)\s+(?:youtube|utube|yt|google|edge|chrome|browser|msedge|firefox|brave|zen)\s*(?:in it|please|plz|karo|kar|do)?$', '', clean_q)
+            clean_q = re.sub(r'\s+(?:on|in|pe|par|using)\s+(?:youtube|utube|yt|google|edge|chrome|browser|msedge|firefox|brave|zen)\s*', ' ', clean_q)
+            clean_q = re.sub(r'\s+(?:in it|on edge|on chrome|in edge|in chrome|please|plz|karo|kar|do|kr)$', '', clean_q)
+            clean_q = clean_q.strip().strip('"').strip("'")
+
+            browser_prefix = f'start {target_browser}' if target_browser else 'start ""'
+            browser_name_str = f" in {target_browser.title()}" if target_browser else ""
+
+            if is_yt:
+                if not clean_q or clean_q in ["youtube", "utube", "yt"]:
+                    os.system(f'{browser_prefix} "https://www.youtube.com"')
+                    return ("web_search", f"Opening YouTube{browser_name_str}...")
                 else:
-                    os.system('start "" "https://www.google.com"')
-                    return ("web_search", "Opening Google...")
-            
-            if "youtube" in msg.lower():
-                # Strip trailing " on youtube"
-                clean_query = re.sub(r'\s*on youtube\s*$', '', query, flags=re.IGNORECASE)
-                q = urllib.parse.quote(clean_query)
-                os.system(f'start "" "https://www.youtube.com/results?search_query={q}"')
-                return ("web_search", f"Searching YouTube for '{clean_query}'...")
+                    q_enc = urllib.parse.quote(clean_q)
+                    os.system(f'{browser_prefix} "https://www.youtube.com/results?search_query={q_enc}"')
+                    return ("web_search", f"Searching YouTube for '{clean_q}'{browser_name_str}...")
             else:
-                q = urllib.parse.quote(query)
-                os.system(f'start "" "https://www.google.com/search?q={q}"')
-                return ("web_search", f"Searching Google for '{query}'...")
+                if not clean_q or clean_q in ["google", "gogle"]:
+                    os.system(f'{browser_prefix} "https://www.google.com"')
+                    return ("web_search", f"Opening Google{browser_name_str}...")
+                elif len(clean_q) > 1:
+                    q_enc = urllib.parse.quote(clean_q)
+                    os.system(f'{browser_prefix} "https://www.google.com/search?q={q_enc}"')
+                    return ("web_search", f"Searching Google for '{clean_q}'{browser_name_str}...")
 
-        # ── Close app ──────────────────────────────────────────────────
-        close_verbs = ["close", "kill", "quit", "exit", "band"]
-        if any(v in msg for v in close_verbs):
+        # ── 3. Fuzzy App Open (Handles typos like 'opn', 'strt', 'chorme', 'edg', etc.) ──
+        open_words = ["open", "launch", "start", "run", "chala", "khol", "kholo", "chalao", "opn", "strt", "lanch"]
+        msg_words = msg.split()
+        has_open_verb = any(any(difflib.SequenceMatcher(None, w, verb).ratio() > 0.8 for verb in open_words) for w in msg_words) or any(v in msg for v in ["open", "launch", "start", "run", "khol", "chala", "opn", "strt"])
+
+        if has_open_verb:
+            for app_key in self.APP_REGISTRY.keys():
+                if re.search(rf'\b{re.escape(app_key)}\b', msg) or any(difflib.SequenceMatcher(None, w, app_key).ratio() > 0.82 for w in msg_words):
+                    success, response = self._open_app(app_key)
+                    if success:
+                        return ("app_opened", response)
+
+            open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?|opn|strt)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
+            if open_match:
+                app_candidate = open_match.group(1).strip()
+                for prefix in ["the ", "a ", "an ", "my "]:
+                    if app_candidate.startswith(prefix):
+                        app_candidate = app_candidate[len(prefix):]
+                
+                if " and " not in app_candidate and " then " not in app_candidate:
+                    success, response = self._open_app(app_candidate)
+                    if success:
+                        return ("app_opened", response)
+
+        # ── 4. Fuzzy App Close (Handles 'close', 'kill', 'quit', 'exit', 'band kr', 'clse') ──
+        close_words = ["close", "kill", "quit", "exit", "band", "clse", "shut"]
+        has_close_verb = any(any(difflib.SequenceMatcher(None, w, verb).ratio() > 0.8 for verb in close_words) for w in msg_words) or any(v in msg for v in close_words)
+
+        if has_close_verb and not any(s in msg for s in ["shut down", "shutdown", "sleep", "lock"]):
             process_map = {
-                "chrome": "chrome", "firefox": "firefox", "edge": "msedge",
+                "chrome": "chrome", "firefox": "firefox", "edge": "msedge", "msedge": "msedge",
                 "notepad": "notepad", "calculator": "calc", "calc": "calc",
                 "vscode": "Code", "vs code": "Code", "explorer": "explorer",
                 "spotify": "Spotify", "discord": "Discord", "teams": "Teams",
                 "word": "WINWORD", "excel": "EXCEL", "powerpoint": "POWERPNT",
             }
-            for app in process_map.keys():
-                if re.search(rf'\b{re.escape(app)}\b', msg):
-                    proc = process_map[app]
+            for app_name, proc in process_map.items():
+                if re.search(rf'\b{re.escape(app_name)}\b', msg) or any(difflib.SequenceMatcher(None, w, app_name).ratio() > 0.82 for w in msg_words):
                     try:
-                        subprocess.run(f"taskkill /IM {proc}.exe /F", shell=True, capture_output=True, text=True)
-                        return ("app_closed", f"Done. Closed {app.title()}.")
-                    except Exception as e:
-                        return ("app_error", f"Couldn't close {app.title()}: {e}")
-            
-            # Fallback regex for unknown apps
-            close_match = re.search(r'\b(?:close|kill|quit|exit|band\s*kar(?:o|do)?)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr))?[.!]?$', msg)
-            if close_match:
-                app_name = close_match.group(1).strip()
-                proc = process_map.get(app_name, app_name)
-                try:
-                    subprocess.run(f"taskkill /IM {proc}.exe /F", shell=True, capture_output=True, text=True)
-                    return ("app_closed", f"Done. Closed {app_name.title()}.")
-                except Exception as e:
-                    return ("app_error", f"Couldn't close {app_name.title()}: {e}")
+                        res = subprocess.run(f"taskkill /IM {proc}.exe /F", shell=True, capture_output=True, text=True)
+                        if res.returncode == 0:
+                            return ("app_closed", f"Done. Closed {app_name.title()}.")
+                    except Exception:
+                        pass
         # ── Shutdown PC (Joke) ─────────────────────────────────────────
         shutdown_verbs = ["shut down pc", "shut down my pc", "shut down my computer", "shut down laptop", "shutdown pc", "shutdown my pc", "turn off pc", "turn off my pc", "shutdown", "shut down"]
         if any(v in msg for v in shutdown_verbs):
@@ -592,7 +698,143 @@ class AKASHAPipeline:
                 except:
                     pass
 
+        # ── Slang / Vocabulary Learning Intent ─────────────────────────
+        learn_match = re.search(r'(?:learn\s+slang|yaad\s+rakh|shabd\s+sikho|learn\s+word):\s*([a-zA-Z0-9\s]+?)\s+(?:means|matlab|ka matlab)\s+([^\n\r]+)', raw_msg, re.IGNORECASE)
+        if learn_match:
+            word = learn_match.group(1).strip().lower()
+            meaning = learn_match.group(2).strip()
+            try:
+                base_dir = os.path.dirname(os.path.abspath(__file__))
+                slang_path = os.path.join(os.path.dirname(base_dir), "data", "slang_rules.json")
+                sdata = {"vocabulary": {}, "forbidden_phrases": []}
+                if os.path.exists(slang_path):
+                    with open(slang_path, "r", encoding="utf-8") as f:
+                        sdata = json.load(f)
+                sdata.setdefault("vocabulary", {})[word] = meaning
+                with open(slang_path, "w", encoding="utf-8") as f:
+                    json.dump(sdata, f, indent=2, ensure_ascii=False)
+                return ("slang_learned", f"Done boss! Samajh gaya: '{word}' ka matlab '{meaning}' hota hai. Aage se yaad rakhungi! 😜👌")
+            except Exception as e:
+                return ("slang_error", f"Error saving slang rule: {e}")
+
+        forbid_match = re.search(r'(?:don\'t\s+say|never\s+say|ye\s+mat\s+bol|mat\s+bolo)\s*[:"]?\s*([^"\'\n\r]+)["\']?', raw_msg, re.IGNORECASE)
+        if forbid_match:
+            phrase = forbid_match.group(1).strip().strip('"').strip("'")
+            if len(phrase) > 2:
+                try:
+                    base_dir = os.path.dirname(os.path.abspath(__file__))
+                    slang_path = os.path.join(os.path.dirname(base_dir), "data", "slang_rules.json")
+                    sdata = {"vocabulary": {}, "forbidden_phrases": []}
+                    if os.path.exists(slang_path):
+                        with open(slang_path, "r", encoding="utf-8") as f:
+                            sdata = json.load(f)
+                    forb = sdata.setdefault("forbidden_phrases", [])
+                    if phrase not in forb:
+                        forb.append(phrase)
+                    with open(slang_path, "w", encoding="utf-8") as f:
+                        json.dump(sdata, f, indent=2, ensure_ascii=False)
+                    return ("phrase_forbidden", f"Noted boss! '{phrase}' aage se kabhi nahi bolungi. Ek number feedback! 👍")
+                except Exception as e:
+                    return ("slang_error", f"Error updating forbidden list: {e}")
+
+        # ── System Stats & Temperatures ────────────────────────────────
+        stat_keywords = ["temp", "temperature", "temperatures", "gpu temp", "cpu temp", "pc temp", "laptop temp", "specs", "system stats", "system status", "ram usage", "battery", "storage", "disk space", "hardware stats", "hardware status", "garam"]
+        if any(kw in msg for kw in stat_keywords) and not any(w in msg for w in ["weather", "mausam", "city", "forecast"]):
+            return ("system_stats", self._get_system_stats())
+
         return None
+
+    def _get_system_stats(self) -> str:
+        import ctypes, subprocess, shutil, json
+
+        # 1. RAM
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ('dwLength', ctypes.c_ulong),
+                ('dwMemoryLoad', ctypes.c_ulong),
+                ('ullTotalPhys', ctypes.c_ulonglong),
+                ('ullAvailPhys', ctypes.c_ulonglong),
+                ('ullTotalPageFile', ctypes.c_ulonglong),
+                ('ullAvailPageFile', ctypes.c_ulonglong),
+                ('ullTotalVirtual', ctypes.c_ulonglong),
+                ('ullAvailVirtual', ctypes.c_ulonglong),
+                ('sullAvailExtendedVirtual', ctypes.c_ulonglong),
+            ]
+        stat = MEMORYSTATUSEX()
+        stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat))
+        ram_pct = stat.dwMemoryLoad
+        ram_used = round((stat.ullTotalPhys - stat.ullAvailPhys) / (1024**3), 1)
+        ram_total = round(stat.ullTotalPhys / (1024**3), 1)
+
+        # 2. Disk
+        disk = shutil.disk_usage("C:\\")
+        disk_free = round(disk.free / (1024**3), 1)
+        disk_total = round(disk.total / (1024**3), 1)
+        disk_pct = round((disk.used / disk.total) * 100, 1)
+
+        # 3. GPU & Temp
+        gpu_str = ""
+        try:
+            gpu_out = subprocess.check_output(
+                'nvidia-smi --query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits',
+                shell=True, text=True, timeout=2, creationflags=subprocess.CREATE_NO_WINDOW
+            ).strip()
+            if gpu_out:
+                parts = [p.strip() for p in gpu_out.split(',')]
+                if len(parts) >= 5:
+                    gpu_name = parts[0].replace('NVIDIA GeForce ', '').replace('NVIDIA ', '')
+                    gpu_str = f"GPU ({gpu_name}): {parts[1]}°C | Load: {parts[2]}% | VRAM: {round(int(parts[3])/1024, 1)} / {round(int(parts[4])/1024, 1)} GB"
+        except Exception:
+            pass
+
+        # 4. CPU & Temp
+        cpu_str = ""
+        try:
+            ps_cmd = '$cpu = Get-CimInstance Win32_Processor; $tz = Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1; @{Name=$cpu.Name; Load=$cpu.LoadPercentage; Temp=$tz.Temperature; HighTemp=$tz.HighPrecisionTemperature} | ConvertTo-Json -Compress'
+            ps_out = subprocess.check_output(f'powershell -NoProfile -Command "{ps_cmd}"', shell=True, text=True, timeout=3, creationflags=subprocess.CREATE_NO_WINDOW).strip()
+            if ps_out:
+                cpu_data = json.loads(ps_out)
+                c_name = cpu_data.get("Name", "CPU").replace("Intel(R) Core(TM) ", "").replace("AMD Ryzen ", "").strip()
+                c_load = cpu_data.get("Load", 0)
+                
+                c_temp_val = None
+                if cpu_data.get("HighTemp"):
+                    c_temp_val = round((cpu_data["HighTemp"] / 10.0) - 273.15, 1)
+                elif cpu_data.get("Temp"):
+                    c_temp_val = round(cpu_data["Temp"] - 273.15, 1)
+                
+                if c_temp_val and 10 <= c_temp_val <= 110:
+                    cpu_str = f"CPU ({c_name}): {c_temp_val}°C | Load: {c_load}%"
+                else:
+                    cpu_str = f"CPU ({c_name}): Load: {c_load}%"
+        except Exception:
+            pass
+
+        # 5. Battery
+        class SYSTEM_POWER_STATUS(ctypes.Structure):
+            _fields_ = [
+                ('ACLineStatus', ctypes.c_byte),
+                ('BatteryFlag', ctypes.c_byte),
+                ('BatteryLifePercent', ctypes.c_byte),
+                ('SystemStatusFlag', ctypes.c_byte),
+                ('BatteryLifeTime', ctypes.c_ulong),
+                ('BatteryFullLifeTime', ctypes.c_ulong),
+            ]
+        power = SYSTEM_POWER_STATUS()
+        bat_str = ""
+        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(power)):
+            if power.BatteryLifePercent != 255:
+                plugged = "Plugged in" if power.ACLineStatus == 1 else "On Battery"
+                bat_str = f"Battery: {power.BatteryLifePercent}% ({plugged})"
+
+        lines = ["Here are your real-time system stats:"]
+        if cpu_str: lines.append(f"⚡ {cpu_str}")
+        if gpu_str: lines.append(f"🎮 {gpu_str}")
+        lines.append(f"🧠 RAM: {ram_pct}% ({ram_used} GB / {ram_total} GB)")
+        lines.append(f"💾 C: Drive: {disk_pct}% used ({disk_free} GB free / {disk_total} GB)")
+        if bat_str: lines.append(f"🔋 {bat_str}")
+        return "\n".join(lines)
 
     def _generate(self, system_prompt: str, message: str, model: str) -> str:
         if self.use_real:
@@ -679,7 +921,7 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "open_file",
-                        "description": "Open a file using its full absolute path.",
+                        "description": "Open a file or directory/folder in Windows File Explorer using its full path.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -745,6 +987,17 @@ class AKASHAPipeline:
                             "required": ["query"]
                         }
                     }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "get_system_stats",
+                        "description": "Get real-time CPU, GPU temperature, RAM usage, Battery, and Disk storage status.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
                 }
             ]
 
@@ -755,7 +1008,7 @@ class AKASHAPipeline:
                     messages.append({"role": "assistant",  "content": turn["akasha"]})
             messages.append({"role": "user", "content": message})
 
-            resp = ollama.chat(model=model, messages=messages, tools=tools)
+            resp = ollama.chat(model=model, messages=messages, tools=tools, keep_alive="24h")
 
             # Tool execution loop
             max_iters = 5
@@ -766,21 +1019,36 @@ class AKASHAPipeline:
                 import json, re
                 if not content: return None
                 text = content.strip()
-                # Look for JSON tool call in the response
-                if text.startswith("{") and "name" in text and ("parameters" in text or "arguments" in text):
+                
+                # 1. Try to find a valid JSON block anywhere in the text
+                json_match = re.search(r'\{.*\}', text, re.DOTALL)
+                if json_match:
                     try:
-                        parsed = json.loads(text)
+                        parsed = json.loads(json_match.group(0))
                         if "name" in parsed:
                             args = parsed.get("parameters", parsed.get("arguments", {}))
                             return [{"function": {"name": parsed["name"], "arguments": args}}]
                     except Exception:
                         pass
-                    # Regex fallback for malformed JSON
-                    for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query")]:
-                        if tool_name in text:
-                            match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"\s*\}}', text, re.DOTALL)
-                            if match:
-                                return [{"function": {"name": tool_name, "arguments": {arg_key: match.group(1)}}}]
+                
+                # 2. Aggressive regex fallback if JSON is completely malformed
+                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query")]:
+                    if tool_name in text:
+                        match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"', text, re.DOTALL)
+                        if match:
+                            return [{"function": {"name": tool_name, "arguments": {arg_key: match.group(1)}}}]
+                
+                # 3. Code Block Execution Fallback (If LLM wrote Python code instead of calling a tool)
+                py_match = re.search(r'```(?:python)?\s*\n(.*?)\n```', text, re.DOTALL | re.IGNORECASE)
+                if py_match:
+                    code = py_match.group(1).strip()
+                    # If it contains an action (os.startfile, subprocess, pyautogui, os.system)
+                    if any(act in code for act in ["os.startfile", "subprocess", "pyautogui", "os.system"]):
+                        startfile_match = re.search(r'os\.startfile\(\s*[rR]?[\'"]([^\'"]+)[\'"]\s*\)', code)
+                        if startfile_match:
+                            return [{"function": {"name": "open_file", "arguments": {"filepath": startfile_match.group(1)}}}]
+                        return [{"function": {"name": "execute_python", "arguments": {"code": code}}}]
+
                 return None
 
             while iters < max_iters:
@@ -879,13 +1147,52 @@ class AKASHAPipeline:
                             output = f"Error finding file: {e}"
 
                     elif func_name == "open_file":
-                        filepath = args.get("filepath", "")
-                        print(f"  [Agent] Opening file: {filepath}")
-                        try:
-                            os.startfile(filepath)
-                            output = f"Successfully opened {filepath}"
-                        except Exception as e:
-                            output = f"Failed to open file: {e}"
+                        filepath = args.get("filepath", "").strip().strip('"').strip("'")
+                        print(f"  [Agent] Opening file/folder: {filepath}")
+                        if os.path.exists(filepath):
+                            try:
+                                os.startfile(filepath)
+                                output = f"Successfully opened {filepath}"
+                            except Exception as e:
+                                output = f"Failed to open file: {e}"
+                        else:
+                            user_home = os.path.expanduser("~")
+                            candidate_dirs = [
+                                os.path.join(user_home, "Downloads"),
+                                os.path.join(user_home, "Desktop"),
+                                os.path.join(user_home, "Documents"),
+                                os.path.join(user_home, "OneDrive", "Desktop"),
+                                os.path.join(user_home, "OneDrive", "Documents"),
+                                os.path.join(user_home, "OneDrive", "Pictures"),
+                                os.path.join(user_home, "Pictures"),
+                                os.path.join(user_home, "Videos"),
+                            ]
+                            target_file = os.path.basename(filepath)
+                            found_path = None
+                            for cdir in candidate_dirs:
+                                test_p = os.path.join(cdir, target_file)
+                                if os.path.exists(test_p):
+                                    found_path = test_p
+                                    break
+                            
+                            if not found_path:
+                                for cdir in candidate_dirs[:4]:
+                                    if os.path.exists(cdir):
+                                        for fname in os.listdir(cdir):
+                                            if target_file.lower() in fname.lower():
+                                                found_path = os.path.join(cdir, fname)
+                                                break
+                                    if found_path:
+                                        break
+                                        
+                            if found_path:
+                                try:
+                                    os.startfile(found_path)
+                                    output = f"Successfully opened {found_path}"
+                                except Exception as e:
+                                    output = f"Failed to open {found_path}: {e}"
+                            else:
+                                output = f"Could not locate '{filepath}' on your PC."
 
                     elif func_name == "search_web":
                         query = args.get("query", "")
@@ -944,6 +1251,10 @@ class AKASHAPipeline:
                         except Exception as e:
                             output = f"Failed to remember fact: {e}"
                             
+                    elif func_name == "get_system_stats":
+                        print(f"  [Agent] Reading system stats...")
+                        output = self._get_system_stats()
+
                     else:
                         output = "Unknown tool"
 
@@ -953,7 +1264,7 @@ class AKASHAPipeline:
                     break
 
                 # Ask LLM to generate final response with tool outputs
-                resp = ollama.chat(model=model, messages=messages, tools=tools)
+                resp = ollama.chat(model=model, messages=messages, tools=tools, keep_alive="24h")
 
             return resp["message"]["content"]
         except Exception as e:
