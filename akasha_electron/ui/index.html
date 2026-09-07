@@ -1116,6 +1116,15 @@
         });
         const d = await r.json();
         rmTyping();
+        
+        if (!r.ok) {
+          addMsg('ak', 'API Error: ' + (d.detail || r.statusText), 'neutral', 'error', true);
+          setStatus(false);
+          document.getElementById('bsend').disabled = false;
+          inp.focus();
+          return;
+        }
+
         const tierLabel = d.tier || '';
         const modelLabel = d.model + (tierLabel ? ' <span class="tier-badge ' + tierLabel + '">' + tierLabel + '</span>' : '');
         addMsg('ak', d.response, d.emotion, modelLabel, true);
@@ -1128,12 +1137,12 @@
         // Dynamic background completion notification
         if (!document.hasFocus() && Notification.permission === 'granted') {
           new Notification("AKASHA", { 
-            body: "Answer ready: " + d.response.substring(0, 60) + "..." 
+            body: "Answer ready: " + (d.response ? d.response.substring(0, 60) : '') + "..." 
           });
         }
 
         setStatus(true);
-      } catch {
+      } catch (e) {
         rmTyping();
         addMsg('ak', 'Cannot reach backend. Open Command Prompt and run:\npython -m uvicorn api.main:app --port 8000', 'neutral', 'error');
         setStatus(false);

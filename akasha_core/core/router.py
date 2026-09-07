@@ -77,7 +77,7 @@ if __name__ == "__main__":
         ("Hi",                                                               "lite"),
         ("What is machine learning?",                                        "standard"),
         ("Analyse the causal relationship between poverty and crime in India","standard"),
-        ("Write a short story",                                              "lite"),
+        ("Write a short story",                                              "standard"),
     ]
     print("=" * 60)
     for query, level in queries:

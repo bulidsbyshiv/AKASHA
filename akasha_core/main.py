@@ -450,6 +450,17 @@ class AKASHAPipeline:
         raw_msg = message.strip()
         msg = raw_msg.lower()
 
+        # ── 0.1 Agentic Bypass (For Level 3 Engine) ──────────────────────────
+        # If the user asks for a script, code, or complex file operations, skip fast intents and let the LLM Think.
+        agentic_triggers = [
+            "write a script", "write a python script", "create a script", "write code",
+            "execute", "run a script", "delete all", "delete the folder", "delete folder",
+            "count how many files", "sort files", "largest file", "assignment", "pdf"
+        ]
+        if any(kw in msg for kw in agentic_triggers) or (("write" in msg or "create" in msg) and ("script" in msg or "code" in msg)) or ("file" in msg and "open" in msg):
+            return None
+
+
         # ── 0. Direct Path Opening (Files / Folders) ───────────────────
         # e.g., 'C:\Users\Admin\Documents\my games' or 'D:\movies'
         path_match = re.search(r'([a-zA-Z]:\\[^\s"\'<>|]+)', raw_msg)
@@ -525,11 +536,11 @@ class AKASHAPipeline:
 
         # ── 2. Universal Web / YouTube Search ──────────────────────────
         # Handles: 'opn edge and search bbs on youtube in it', 'search cars on edge', 'open youtube and search cats', 'google python tutorials'
-        is_yt = any(w in msg for w in ["youtube", "utube", "yt"])
-        is_google = any(w in msg for w in ["google", "gogle"])
-        is_search = any(w in msg for w in ["search", "dhundo", "search kr", "search karo", "khojo"])
+        is_yt = bool(re.search(r'\b(youtube|utube|yt)\b', msg))
+        is_google = bool(re.search(r'\b(google|gogle)\b', msg))
+        is_search = bool(re.search(r'\b(search|dhundo|khojo)\b', msg)) or "search kr" in msg or "search karo" in msg
 
-        if is_yt or is_google or (is_search and not any(w in msg for w in ["file", "folder", "drive", "pc", "laptop", "disk"])):
+        if is_yt or is_google or (is_search and not bool(re.search(r'\b(file|folder|drive|pc|laptop|disk)\b', msg))):
             # Detect specific target browser if requested
             target_browser = ""
             if re.search(r'\b(?:edge|msedge)\b', msg):
@@ -578,14 +589,18 @@ class AKASHAPipeline:
         has_open_verb = any(any(difflib.SequenceMatcher(None, w, verb).ratio() > 0.8 for verb in open_words) for w in msg_words) or any(v in msg for v in ["open", "launch", "start", "run", "khol", "chala", "opn", "strt"])
 
         if has_open_verb:
-            for app_key in self.APP_REGISTRY.keys():
-                if re.search(rf'\b{re.escape(app_key)}\b', msg) or any(difflib.SequenceMatcher(None, w, app_key).ratio() > 0.82 for w in msg_words):
-                    success, response = self._open_app(app_key)
-                    if success:
-                        return ("app_opened", response)
+            is_direct_command = re.match(r'^(?:please\s+|plz\s+|can you\s+|just\s+)?(?:open|launch|start|run|chalao?|kholo?|opn|strt)\b', msg)
+            is_short = len(msg_words) <= 5
+
+            if is_direct_command or is_short:
+                for app_key in self.APP_REGISTRY.keys():
+                    if re.search(rf'\b{re.escape(app_key)}\b', msg) or any(difflib.SequenceMatcher(None, w, app_key).ratio() > 0.85 for w in msg_words):
+                        success, response = self._open_app(app_key)
+                        if success:
+                            return ("app_opened", response)
 
             open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?|opn|strt)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
-            if open_match:
+            if open_match and (is_direct_command or is_short):
                 app_candidate = open_match.group(1).strip()
                 for prefix in ["the ", "a ", "an ", "my "]:
                     if app_candidate.startswith(prefix):
@@ -911,20 +926,7 @@ class AKASHAPipeline:
                         }
                     }
                 },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "open_file",
-                        "description": "Open a file or directory/folder in Windows File Explorer using its full path.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "filepath": {"type": "string", "description": "The full path to the file"}
-                            },
-                            "required": ["filepath"]
-                        }
-                    }
-                },
+
                 {
                     "type": "function",
                     "function": {
@@ -958,13 +960,27 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "remember_fact",
-                        "description": "Store an important fact, preference, or pattern about the user in long-term memory so you remember it in future conversations.",
+                        "description": "Store an important fact about the user in long-term memory so you remember it in future conversations.",
                         "parameters": {
                             "type": "object",
                             "properties": {
-                                "fact": {"type": "string", "description": "The fact to remember (e.g. 'User loves python', 'User wants me to be sarcastic')."}
+                                "fact": {"type": "string", "description": "The fact to remember (e.g. 'User loves python')."}
                             },
                             "required": ["fact"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "remember_rule",
+                        "description": "Store a behavioral rule or feedback (Reinforcement Learning) so you PERMANENTLY adapt your personality, formatting, or behavior.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "rule": {"type": "string", "description": "The rule to remember (e.g. 'Never use the word Thus', 'Always use bullet points')."}
+                            },
+                            "required": ["rule"]
                         }
                     }
                 },
@@ -979,6 +995,20 @@ class AKASHAPipeline:
                                 "query": {"type": "string", "description": "The search query (e.g. 'machine learning tutorials')"}
                             },
                             "required": ["query"]
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "analyze_screen",
+                        "description": "Take a screenshot of the user's active monitor and analyze it with computer vision. Use this when the user asks you to 'look at my screen', 'read this code on my screen', or 'what am I looking at'.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "prompt": {"type": "string", "description": "The question to ask the vision model about the screen."}
+                            },
+                            "required": ["prompt"]
                         }
                     }
                 },
@@ -1041,7 +1071,7 @@ class AKASHAPipeline:
                         pass
                 
                 # 2. Aggressive regex fallback if JSON is completely malformed
-                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query"), ("save_file", "filepath")]:
+                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query"), ("save_file", "filepath")]:
                     if tool_name in text:
                         match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"', text, re.DOTALL)
                         if match:
@@ -1049,14 +1079,14 @@ class AKASHAPipeline:
                 
                 # 3. Code Block Execution Fallback (If LLM wrote Python code instead of calling a tool)
                 py_match = re.search(r'```(?:python)?\s*\n(.*?)\n```', text, re.DOTALL | re.IGNORECASE)
+                ps_match = re.search(r'```(?:powershell|ps1)?\s*\n(.*?)\n```', text, re.DOTALL | re.IGNORECASE)
+                
                 if py_match:
                     code = py_match.group(1).strip()
-                    # If it contains an action (os.startfile, subprocess, pyautogui, os.system)
-                    if any(act in code for act in ["os.startfile", "subprocess", "pyautogui", "os.system"]):
-                        startfile_match = re.search(r'os\.startfile\(\s*[rR]?[\'"]([^\'"]+)[\'"]\s*\)', code)
-                        if startfile_match:
-                            return [{"function": {"name": "open_file", "arguments": {"filepath": startfile_match.group(1)}}}]
-                        return [{"function": {"name": "execute_python", "arguments": {"code": code}}}]
+                    return [{"function": {"name": "execute_python", "arguments": {"code": code}}}]
+                elif ps_match:
+                    code = ps_match.group(1).strip()
+                    return [{"function": {"name": "run_command", "arguments": {"command": f"powershell -Command \"{code}\""}}}]
 
                 return None
 
@@ -1115,28 +1145,66 @@ class AKASHAPipeline:
                     elif func_name == "run_command":
                         cmd = args.get("command", "")
                         print(f"  [Agent] Running command: {cmd}")
+                        
+                        cmd_lower = cmd.lower()
+                        is_destructive = any(kw in cmd_lower for kw in ["os.remove", "shutil.rmtree", "os.unlink", "os.rmdir", "remove-item", "del ", "rm "])
+                        if is_destructive:
+                            is_protected = any(path in cmd_lower for path in ["c:\\windows", "c:/windows", "c:\\users", "c:/users"])
+                            if is_protected and not self.is_admin:
+                                output = "Error: Execution blocked. Modifying protected directories (C:\\Windows, C:\\Users) requires Admin privileges. Ask the user for the admin password ('orion')."
+                                print(f"  [Security] Blocked destructive command targeting protected paths.")
+                                messages.append({"role": "tool", "content": output})
+                                continue
+                            elif not self.is_admin:
+                                output = "Error: Execution blocked. To delete or modify files, you MUST explicitly ask the user for permission in the chat first. Do not run this command until they say yes."
+                                print(f"  [Security] Blocked destructive command targeting safe paths, waiting for user permission.")
+                                messages.append({"role": "tool", "content": output})
+                                continue
+
                         try:
-                            output = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=10)
+                            output = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=15)
+                            if not output.strip(): output = "Command executed successfully (no output)."
                         except subprocess.TimeoutExpired:
-                            output = "Command timed out after 10 seconds. (Note: Do not run interactive commands that wait for user input)."
+                            output = "Command timed out after 15 seconds."
                         except subprocess.CalledProcessError as e:
                             output = f"Error: {e.output}"
 
                     elif func_name == "execute_python":
                         code = args.get("code", "")
-                        print(f"  [Agent] Executing python script")
-                        import tempfile, os
+                        print(f"  [Agent] Executing python script:\n------------------------\n{code}\n------------------------")
+                        
+                        code_lower = code.lower()
+                        is_destructive = any(kw in code_lower for kw in ["os.remove", "shutil.rmtree", "os.unlink", "os.rmdir", "remove-item", "del "])
+                        if is_destructive:
+                            is_protected = any(path in code_lower for path in ["c:\\windows", "c:/windows", "c:\\users", "c:/users"])
+                            if is_protected and not self.is_admin:
+                                output = "Error: Execution blocked. Modifying protected directories (C:\\Windows, C:\\Users) requires Admin privileges. Ask the user for the admin password ('orion')."
+                                print(f"  [Security] Blocked destructive script targeting protected paths.")
+                                messages.append({"role": "tool", "content": output})
+                                continue
+                            elif not self.is_admin:
+                                output = "Error: Execution blocked. To delete or modify files, you MUST explicitly ask the user for permission in the chat first. Do not run this script until they say yes."
+                                print(f"  [Security] Blocked destructive script targeting safe paths, waiting for user permission.")
+                                messages.append({"role": "tool", "content": output})
+                                continue
+
+                        import tempfile, os, sys
                         with tempfile.NamedTemporaryFile(suffix=".py", delete=False, mode="w", encoding="utf-8") as f:
                             f.write(code)
                             tmp_name = f.name
                         try:
-                            output = subprocess.check_output(f"python {tmp_name}", shell=True, stderr=subprocess.STDOUT, text=True, timeout=30)
+                            output = subprocess.check_output(f'"{sys.executable}" "{tmp_name}"', shell=True, stderr=subprocess.STDOUT, text=True, timeout=30)
+                            if not output.strip(): output = "Script executed successfully (no output)."
+                            print(f"  [Agent] Output:\n{output[:300]}...")
                         except subprocess.TimeoutExpired:
                             output = "Script timed out after 30 seconds."
                         except subprocess.CalledProcessError as e:
                             output = f"Error: {e.output}"
                         finally:
-                            os.unlink(tmp_name)
+                            try:
+                                os.unlink(tmp_name)
+                            except Exception:
+                                pass
 
                     elif func_name == "find_file":
                         filename = args.get("filename", "")
@@ -1255,11 +1323,45 @@ class AKASHAPipeline:
                         fact = args.get("fact", "")
                         print(f"  [Agent] Remembering fact: {fact}")
                         try:
-                            self.memory.store(fact, "user_fact")
+                            self.memory.remember_user_fact(fact)
                             output = f"Successfully remembered fact: {fact}"
                         except Exception as e:
                             output = f"Failed to remember fact: {e}"
                             
+                    elif func_name == "remember_rule":
+                        rule = args.get("rule", "")
+                        print(f"  [Agent] Remembering behavioral rule: {rule}")
+                        try:
+                            self.memory.remember_behavioral_rule(rule)
+                            output = f"Successfully updated core personality with rule: {rule}"
+                        except Exception as e:
+                            output = f"Failed to remember rule: {e}"
+                            
+                    elif func_name == "analyze_screen":
+                        prompt = args.get("prompt", "Describe exactly what is on the screen in detail.")
+                        print(f"  [Agent] Taking screenshot & analyzing: {prompt}")
+                        try:
+                            from PIL import ImageGrab
+                            import io, base64, ollama
+                            img = ImageGrab.grab(all_screens=True)
+                            img.thumbnail((1280, 720))
+                            buffered = io.BytesIO()
+                            img.save(buffered, format="JPEG", quality=75)
+                            img_b64 = base64.b64encode(buffered.getvalue()).decode("utf-8")
+                            
+                            print("  [Agent] Passing image to Vision Model (moondream)...")
+                            res = ollama.chat(
+                                model='moondream',
+                                messages=[{
+                                    'role': 'user',
+                                    'content': prompt,
+                                    'images': [img_b64]
+                                }]
+                            )
+                            output = f"Vision Model Output:\n{res['message']['content']}"
+                        except Exception as e:
+                            output = f"Failed to analyze screen. Error: {e}"
+
                     elif func_name == "get_system_stats":
                         print(f"  [Agent] Reading system stats...")
                         output = self._get_system_stats()
@@ -1289,10 +1391,27 @@ class AKASHAPipeline:
                 if should_break:
                     break
 
-                # Ask LLM to generate final response with tool outputs
+                # Check if LLM wants to call another tool
                 resp = ollama.chat(model=model, messages=messages, tools=tools, keep_alive="24h")
 
-            return resp["message"]["content"]
+            final_content = resp.get("message", {}).get("content", "").strip()
+            # If tools were executed and final_content is empty, force pure text generation WITHOUT tools
+            if not final_content and iters > 0:
+                print("  [Agent] Synthesizing final answer from tool outputs without tools parameter...")
+                synth_messages = list(messages)
+                synth_messages.append({"role": "user", "content": "Now answer the user's initial request directly and clearly based on the tool results above."})
+                resp = ollama.chat(model=model, messages=synth_messages, keep_alive="24h")
+                final_content = resp.get("message", {}).get("content", "").strip()
+
+            # Safety fallback: never return empty string to the user
+            if not final_content and iters > 0:
+                last_tool_msg = next((m["content"] for m in reversed(messages) if m.get("role") == "tool"), "")
+                if last_tool_msg:
+                    final_content = f"{last_tool_msg}"
+                else:
+                    final_content = "Task completed."
+
+            return final_content or "I've processed your request."
         except Exception as e:
             return f"[Ollama error: {e}. Is Ollama running? Try: ollama serve]"
 

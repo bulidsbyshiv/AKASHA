@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AKASHA (आकाश) — Technical Specification & Feature Catalog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+  }
+  
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #1e293b;
+    background-color: #ffffff;
+    line-height: 1.55;
+    font-size: 10.5pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Cover Header */
+  .header {
+    border-bottom: 3px solid #ff5500;
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .title-group h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 26pt;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+
+  .title-group h1 span {
+    color: #ff5500;
+  }
+
+  .title-group p {
+    font-size: 11pt;
+    color: #64748b;
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  .meta-badge {
+    text-align: right;
+    font-size: 9pt;
+    color: #475569;
+  }
+
+  .badge-tag {
+    display: inline-block;
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #ffedd5;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 8.5pt;
+    margin-bottom: 4px;
+  }
+
+  /* Section Styling */
+  .section {
+    margin-bottom: 22px;
+    page-break-inside: avoid;
+  }
+
+  .section-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 14pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-left: 4px solid #ff5500;
+    padding-left: 10px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-desc {
+    font-size: 9.5pt;
+    color: #475569;
+    margin-bottom: 12px;
+  }
+
+  /* Feature Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    page-break-inside: avoid;
+  }
+
+  .card-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 10.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .card-title .icon {
+    color: #ff5500;
+    font-size: 11pt;
+  }
+
+  .card-text {
+    font-size: 9pt;
+    color: #334155;
+    line-height: 1.45;
+  }
+
+  .card-meta {
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 7.5pt;
+    color: #64748b;
+    background: #edf2f7;
+    padding: 2px 6px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+
+  /* Table styling */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 9pt;
+  }
+
+  th, td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    font-size: 8.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+
+  td strong {
+    color: #0f172a;
+  }
+
+  .tag {
+    font-size: 7.5pt;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  .tag-green { background: #dcfce7; color: #166534; }
+  .tag-orange { background: #ffedd5; color: #9a3412; }
+  .tag-blue { background: #e0f2fe; color: #075985; }
+
+  /* Callout */
+  .callout {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+
+  .callout-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #ff8c40;
+    margin-bottom: 4px;
+  }
+
+  .callout-text {
+    font-size: 9pt;
+    color: #cbd5e1;
+    line-height: 1.5;
+  }
+
+  .page-break {
+    page-break-before: always;
+  }
+
+  .footer {
+    margin-top: 30px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8pt;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="title-group">
+      <h1>AKASHA <span>(आकाश)</span></h1>
+      <p>Autonomous AI System • Complete Technical Feature & Architecture Catalog</p>
+    </div>
+    <div class="meta-badge">
+      <div class="badge-tag">Version 0.1 Local Core</div>
+      <div>Creator: <strong>Shivansh & Team</strong></div>
+      <div>Engine: <strong>Qwen2.5 (7B) + Moondream</strong></div>
+    </div>
+  </div>
+
+  <!-- Hero Callout -->
+  <div class="callout">
+    <div class="callout-title">Core Mission: Radical Honesty & Real-World Agentic OS Action</div>
+    <div class="callout-text">
+      AKASHA is built on one foundational principle: <strong>Radical Honesty</strong>. Unlike traditional cloud chatbots that flatter, hallucinate, and sugarcoat, AKASHA is designed as an authentic, sharp human colleague running 100% locally on device. She controls the OS through real Python/PowerShell code execution, visual screen perception, dynamic mood tracking, and persistent long-term memory.
+    </div>
+  </div>
+
+  <!-- Section 1 -->
+  <div class="section">
+    <div class="section-title">1. Personality & Human-Like Behavioral Framework</div>
+    <div class="section-desc">Sophisticated socio-emotional layers designed to banish generic robotic responses and cultivate genuine human camaraderie.</div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title"><span class="icon">⚡</span> Radical Honesty & Anti-Sycophancy</div>
+        <div class="card-text">Strictly forbids flattery or pretending. If code or logic has flaws, she calls them out directly and provides constructive fixes without sugarcoating.</div>
+        <div class="card-meta">akasha_core/personality/honesty_layer.py</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🤝</span> Equal Partner (Anti-Servant) Persona</div>
+        <div class="card-text">Interacts as a sharp, highly skilled colleague and friend. Rejects subservient phrasing like <em>"How may I assist you master?"</em> in favor of direct peer collaboration.</div>
+        <div class="card-meta">Prompt Archetype</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🗣️</span> Native Trilingual & Bambaiya Slang</div>
+        <div class="card-text">Fluidly speaks pure English, formal Hindi (Devanagari script), and authentic casual Hinglish / Mumbai street slang (<em>"Bhiduu"</em>, <em>"apun"</em>, <em>"sab ek number"</em>).</div>
+        <div class="card-meta">Multilingual Engine</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🚫</span> Anti-Robotic Conversational Filters</div>
+        <div class="card-text">Hardcoded bans on robotic filler phrases (<em>"Great question!"</em>, <em>"As an AI..."</em>, <em>"Is there anything else?"</em>) to maintain authentic conversational flow.</div>
+        <div class="card-meta">Honesty Guardrails</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🎭</span> 4-D Dynamic Mood Vector Engine</div>
+        <div class="card-text">Maintains continuous mathematical state tracking across 4 axes: <strong>Energy</strong>, <strong>Warmth</strong>, <strong>Patience</strong>, and <strong>Sharpness</strong>, adjusting tone dynamically to the user.</div>
+        <div class="card-meta">akasha_core/personality/mood_vector.py</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">😏</span> Proactive Banter & Sulking Mode</div>
+        <div class="card-text">Proactively shares dark humor, tech roasts, and trivia. If the user dismisses her offer, she triggers an authentic, playful <em>"Ruthi Hui"</em> (sulking) persona.</div>
+        <div class="card-meta">Sass Engine</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2 -->
+  <div class="section">
+    <div class="section-title">2. Perception & Multimodal Vision</div>
+    <div class="section-desc">Sensory integration modules that provide visual awareness of the host computer and emotional intelligence.</div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title"><span class="icon">👁️</span> Live Screen Vision Engine</div>
+        <div class="card-text">Captures full-resolution desktop screenshots on demand (<code>PIL.ImageGrab</code>) and feeds them into the local <strong>Moondream</strong> vision LLM to inspect windows, code, and graphics.</div>
+        <div class="card-meta">Tool: analyze_screen • moondream</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">💓</span> Multilingual Sentiment & Emotion Classifier</div>
+        <div class="card-text">Evaluates incoming user text via an onboard transformer model to detect joy, frustration, anxiety, or neutrality, directly modifying the Mood Vector.</div>
+        <div class="card-meta">akasha_core/personality/emotion_detector.py</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-break"></div>
+
+  <!-- Section 3 -->
+  <div class="section">
+    <div class="section-title">3. Agentic OS & System Automation Suite</div>
+    <div class="section-desc">Native integration with Windows 11 enabling autonomous task completion, scripting, and system telemetry.</div>
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Module / Tool</th>
+          <th>Type</th>
+          <th>Technical Capability & Implementation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Autonomous Python Execution</strong></td>
+          <td><span class="tag tag-green">Code Execution</span></td>
+          <td>Executes dynamic Python scripts via virtual environment (<code>sys.executable</code>) with automated package loading (<code>fitz</code>, <code>docx</code>, <code>pandas</code>, <code>playwright</code>).</td>
+        </tr>
+        <tr>
+          <td><strong>Document & PDF Analysis</strong></td>
+          <td><span class="tag tag-green">Document AI</span></td>
+          <td>Directly parses, extracts, and summarizes local PDFs, Word files, and CSVs without hallucination via PyMuPDF.</td>
+        </tr>
+        <tr>
+          <td><strong>Terminal & PowerShell Engine</strong></td>
+          <td><span class="tag tag-green">CLI Control</span></td>
+          <td>Runs native PowerShell scripts and Command Prompt utilities directly on the host system.</td>
+        </tr>
+        <tr>
+          <td><strong>Instant Fast Intent Router</strong></td>
+          <td><span class="tag tag-orange">0ms Routing</span></td>
+          <td>Ultra-fast regex pipeline executing common commands (open Chrome, Notepad, Calculator) instantaneously.</td>
+        </tr>
+        <tr>
+          <td><strong>Agentic Bypass Layer</strong></td>
+          <td><span class="tag tag-orange">Smart Routing</span></td>
+          <td>Intelligently detects complex assignment/file requests to bypass simple regex and route to the full reasoning LLM.</td>
+        </tr>
+        <tr>
+          <td><strong>App & Process Lifecycle Manager</strong></td>
+          <td><span class="tag tag-blue">Process Control</span></td>
+          <td>Launches registered software and force-closes stuck background processes using native <code>taskkill</code> routines.</td>
+        </tr>
+        <tr>
+          <td><strong>Fast File System Search</strong></td>
+          <td><span class="tag tag-blue">Storage</span></td>
+          <td>Recursively scans the host drive using optimized PowerShell <code>Get-ChildItem</code> routines across user profiles.</td>
+        </tr>
+        <tr>
+          <td><strong>Hardware Telemetry Monitor</strong></td>
+          <td><span class="tag tag-blue">Telemetry</span></td>
+          <td>Reads real-time CPU usage, RAM utilization, GPU temperature, battery health, and disk storage metrics.</td>
+        </tr>
+        <tr>
+          <td><strong>Windows 11 Toast Notifications</strong></td>
+          <td><span class="tag tag-blue">OS Alerts</span></td>
+          <td>Dispatches system notifications directly to the Windows Notification Center via <code>win11toast</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Live DuckDuckGo Web Search</strong></td>
+          <td><span class="tag tag-blue">Internet</span></td>
+          <td>Queries live internet sources to retrieve up-to-date factual data and technical documentation.</td>
+        </tr>
+        <tr>
+          <td><strong>Security Sandbox & Admin Gate</strong></td>
+          <td><span class="tag tag-orange">Security</span></td>
+          <td>Blocks destructive file operations (<code>os.remove</code>, <code>del</code>, <code>rmdir</code>) unless authenticated with admin credentials (<code>orion</code>).</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Section 4 -->
+  <div class="section">
+    <div class="section-title">4. Long-Term Memory & Continuous Learning</div>
+    <div class="section-desc">Persistent knowledge graph and dynamic reinforcement learning engine.</div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title"><span class="icon">🧠</span> Persistent User Fact Profiler</div>
+        <div class="card-text">Permanently saves user details, preferences, projects, and favorite programming languages to disk in <code>data/user_profile.json</code> and recalls them in future conversations.</div>
+        <div class="card-meta">Tool: remember_fact</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🔄</span> Dynamic Behavioral RL (Rule Learning)</div>
+        <div class="card-text">Enables users to provide live behavioral corrections (e.g. <em>"always use bullet points"</em>), which AKASHA permanently burns into her runtime prompt rules.</div>
+        <div class="card-meta">Tool: remember_rule</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">📜</span> Rolling Multi-Turn Context Buffer</div>
+        <div class="card-text">Maintains sliding multi-turn conversational history to ensure context continuity while avoiding LLM context saturation and memory bloat.</div>
+        <div class="card-meta">akasha_chats.json</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">⚙️</span> Zero-Hallucination Prompt Architecture</div>
+        <div class="card-text">Internal reward/penalty framework (+1000 pts / -10,000 pts) explicitly enforcing blindness to files until tools are executed to guarantee factual output.</div>
+        <div class="card-meta">Zero-Hallucination Directive</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 5 & 6 -->
+  <div class="section">
+    <div class="section-title">5. Core Architecture, Routing & Client UI</div>
+    <div class="section-desc">High-performance orchestration engine and dual-interface presentation layer.</div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-title"><span class="icon">🔀</span> 3-Tier Multi-Model Router</div>
+        <div class="card-text">Dynamically allocates queries between Instant (Regex/Fast), Standard (<code>qwen2.5:7b</code> on Ollama), and Heavy (Deep Reasoning) models based on query complexity.</div>
+        <div class="card-meta">akasha_core/core/router.py</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">⚡</span> 24h GPU VRAM Lock & Pre-Warming</div>
+        <div class="card-text">Pre-warms local LLM weights into Nvidia GPU VRAM on startup with <code>keep_alive="24h"</code> for sub-second generation initiation.</div>
+        <div class="card-meta">Ollama API Engine</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🖥️</span> Frameless Cyberpunk Electron Client</div>
+        <div class="card-text">Modern dark-mode glassmorphic desktop application featuring custom titlebar controls, live Ollama/API status chips, audio wave visualizers, and interactive mood meters.</div>
+        <div class="card-meta">akasha_electron/</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">📱</span> Progressive Web App (PWA) & Voice UI</div>
+        <div class="card-text">Fully responsive mobile/browser client with integrated microphone audio recording and speech-to-text transcription hooks.</div>
+        <div class="card-meta">pwa/index.html • sw.js</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div>AKASHA (आकाश) — Official Project Documentation</div>
+    <div>Built by Shivansh & Team • Powered by Open-Source AI</div>
+  </div>
+
+</body>
+</html>

@@ -59,7 +59,8 @@ class MemorySystem:
             "facts": [
                 "Creator and Admin of AKASHA",
                 "Uses an ASUS ROG Strix G16 Gaming Laptop"
-            ]
+            ],
+            "behavioral_rules": []
         }
 
     def _save_profile(self, profile: dict):
@@ -81,12 +82,22 @@ class MemorySystem:
             print(f"  [Memory] Added permanent fact to profile: {fact}")
         return self.store(fact, category="user_fact")
 
+    def remember_behavioral_rule(self, rule: str):
+        profile = self._load_profile()
+        rules = profile.setdefault("behavioral_rules", [])
+        if rule not in rules:
+            rules.append(rule)
+            self._save_profile(profile)
+            print(f"  [Memory] Added permanent behavioral rule: {rule}")
+        return self.store(rule, category="behavioral_rule")
+
     def get_profile_summary(self) -> str:
         p = self._load_profile()
         name = p.get("name", "Shivansh")
         role = p.get("role", "Creator of AKASHA (Admin)")
         device = p.get("device", "ASUS ROG Strix G16")
         facts = p.get("facts", [])
+        rules = p.get("behavioral_rules", [])
         
         lines = [
             "USER PROFILE (ALWAYS ACTIVE):",
@@ -98,6 +109,13 @@ class MemorySystem:
             lines.append("- Facts about the User:")
             for f in facts[-8:]:
                 lines.append(f"  * {f}")
+                
+        if rules:
+            lines.append("\nREINFORCEMENT LEARNING - BEHAVIORAL RULES (CRITICAL):")
+            lines.append("You MUST obey these rules learned from past user feedback:")
+            for r in rules[-10:]:
+                lines.append(f"  * {r}")
+                
         return "\n".join(lines)
 
     def _make_id(self, text: str) -> str:
