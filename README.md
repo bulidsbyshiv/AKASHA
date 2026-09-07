@@ -24,6 +24,12 @@
     </thead>
     <tbody>
       <tr>
+        <td>2026-09-07</td>
+        <td><b>Shivansh</b></td>
+        <td>feat: core fixes, feature catalog, and personality enhancements</td>
+        <td><code>fa65033</code></td>
+      </tr>
+      <tr>
         <td>2026-08-28</td>
         <td><b>Shivansh</b></td>
         <td>feat: complete overhaul of AKASHA's persona for natural human replies and zero hallucination</td>
@@ -46,12 +52,6 @@
         <td><b>Shivansh</b></td>
         <td>feat: add beautiful HTML table widget for live commit updates</td>
         <td><code>f059f90</code></td>
-      </tr>
-      <tr>
-        <td>2026-08-27</td>
-        <td><b>Shivansh</b></td>
-        <td>ci: add auto-updating changelog workflow</td>
-        <td><code>d73f28e</code></td>
       </tr>
     </tbody>
   </table>
