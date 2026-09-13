@@ -24,6 +24,12 @@
     </thead>
     <tbody>
       <tr>
+        <td>2026-09-13</td>
+        <td><b>Vedant Purohit</b></td>
+        <td>feat: add gesture control, face authentication, and electron panel integration</td>
+        <td><code>f372d04</code></td>
+      </tr>
+      <tr>
         <td>2026-09-07</td>
         <td><b>Shivansh</b></td>
         <td>feat: core fixes, feature catalog, and personality enhancements</td>
@@ -46,12 +52,6 @@
         <td><b>builds-by-shiv</b></td>
         <td>Update README.md</td>
         <td><code>b012907</code></td>
-      </tr>
-      <tr>
-        <td>2026-08-27</td>
-        <td><b>Shivansh</b></td>
-        <td>feat: add beautiful HTML table widget for live commit updates</td>
-        <td><code>f059f90</code></td>
       </tr>
     </tbody>
   </table>
