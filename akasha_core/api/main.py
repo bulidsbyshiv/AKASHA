@@ -40,7 +40,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins     = ["*"],
-    allow_credentials = False,
+    allow_credentials = True,
     allow_methods     = ["*"],
     allow_headers     = ["*"],
 )
@@ -194,6 +194,30 @@ def clear_session(user_id: str):
 @app.get("/sessions")
 def list_sessions():
     return {"active_sessions": len(_sessions), "user_ids": list(_sessions.keys())}
+
+@app.get("/profiles")
+def get_profiles():
+    try:
+        from personality.honesty_layer import USER_PROFILES
+    except ImportError:
+        from akasha_core.personality.honesty_layer import USER_PROFILES
+    return [
+        {
+            "id": p["id"],
+            "name": p["name"],
+            "display_name": p["display_name"],
+            "role": p["role"],
+            "tone_badge": p["tone_badge"],
+            "short_desc": p["short_desc"],
+            "greeting": p["greeting"],
+        }
+        for p in USER_PROFILES.values()
+    ]
+
+@app.get("/greeting/{user_id}")
+def get_user_greeting(user_id: str, use_real: bool = False):
+    session = get_session(user_id, use_real)
+    return session.get_greeting()
 
 @app.post("/voice/transcribe")
 def transcribe_voice(

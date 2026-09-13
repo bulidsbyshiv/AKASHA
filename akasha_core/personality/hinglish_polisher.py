@@ -31,17 +31,7 @@ class HinglishPolisher:
         r'Kya khushi ho\??',
         r'Kya kuch aur batao\??',
         r'Kya aapko aur sahayata chahiye\??',
-        r'Aapko kya lagta hai\??',
-        r'How can I assist you today\??',
-        r'How can I help you today\??',
-        r'How can I help you\??',
-        r'What else can I do\??',
-        r'Kya main kuch help kar sakta hai\??',
-        r'Kya main kuch help kar sakta hoon\??',
-        r'Kya main kuch help kar sakti hoon\??',
-        r'Is there anything else I can help you with\??',
-        r'Could you please clarify your request\??',
-        r'What can I do for you\??'
+        r'Aapko kya lagta hai\??'
     ]
 
     @classmethod

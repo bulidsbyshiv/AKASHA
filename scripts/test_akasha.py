@@ -53,6 +53,7 @@ for cls, mod in [("EmotionDetector","core.emotion_detector"),("MemorySystem","co
     except Exception as e: fail(f"Import {cls}", e)
 
 section("TEST 3 — EmotionDetector (Hindi + English)")
+# pyrefly: ignore [missing-import]
 from core.emotion_detector import EmotionDetector
 d = EmotionDetector(use_model=False)
 for msg, expected, label in [
@@ -73,6 +74,7 @@ if "response_tone" in r: ok("response_tone key present", r["response_tone"])
 else: fail("response_tone key","missing")
 
 section("TEST 4 — MemorySystem")
+# pyrefly: ignore [missing-import]
 from core.memory_system import MemorySystem
 m = MemorySystem(user_id="test_01", use_real_db=False)
 try:
@@ -93,6 +95,7 @@ try:
 except Exception as e: fail("build_context()", e)
 
 section("TEST 5 — SmartRouter")
+# pyrefly: ignore [missing-import]
 from core.router import SmartRouter
 r = SmartRouter()
 for query, ulevel, expected, label in [
@@ -106,6 +109,7 @@ for query, ulevel, expected, label in [
     else: fail(label, f"Expected '{expected}' got '{res['tier']}'")
 
 section("TEST 6 — HonestyLayer")
+# pyrefly: ignore [missing-import]
 from personality.honesty_layer import HonestyLayer
 h = HonestyLayer()
 for emotion in ["sad","happy","angry","anxious","sarcasm","neutral","rude"]:
@@ -126,6 +130,7 @@ try:
 except Exception as e: fail("Honesty check", e)
 
 section("TEST 7 — MoodVector")
+# pyrefly: ignore [missing-import]
 from personality.mood_vector import MoodVector
 mv = MoodVector(user_id="test_runner"); mv.reset()
 s = mv.get()
@@ -145,6 +150,7 @@ if all(0.0<=v<=1.0 for v in s.values()): ok("Values in 0–1 after stress", f"pa
 else: fail("Values in range", str(s))
 
 section("TEST 8 — Full pipeline (main.py)")
+# pyrefly: ignore [missing-import]
 from main import AKASHAPipeline
 pipeline = AKASHAPipeline(user_id="test", use_real_models=False); ok("Pipeline initialises")
 result = pipeline.chat("Hello AKASHA")

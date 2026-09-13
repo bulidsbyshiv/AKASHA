@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AKASHA — Gesture Reference</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg:        #080810;
+      --surface:   #0F0F1A;
+      --surface2:  #161622;
+      --surface3:  #1C1C2E;
+      --border:    rgba(255,255,255,0.07);
+      --orange:    #E05A00;
+      --orange-l:  #FF8C40;
+      --orange-d:  #B04500;
+      --gold:      #FFD060;
+      --gold-d:    #C8A040;
+      --text:      #E8E0D8;
+      --muted:     #7A7068;
+      --dim:       #3A3028;
+      --serif:     'Cormorant Garamond', serif;
+      --sans:      'DM Sans', sans-serif;
+      --r:         14px;
+      --glow-o:    rgba(224,90,0,0.25);
+      --glow-g:    rgba(255,208,96,0.15);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ══ BACKGROUND PARTICLES ═══════════════════════════════════════ */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* ══ MAIN LAYOUT ════════════════════════════════════════════════ */
+    #root {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 1.6rem 2rem;
+      gap: 1.2rem;
+    }
+
+    /* ══ HEADER ══════════════════════════════════════════════════════ */
+    #header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .h-brand {
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+    }
+
+    .h-logo {
+      width: 38px;
+      height: 38px;
+    }
+
+    .h-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .h-title {
+      font-family: var(--serif);
+      font-size: 1.6rem;
+      font-weight: 300;
+      color: var(--orange);
+      letter-spacing: .15em;
+      line-height: 1;
+      text-shadow: 0 0 30px var(--glow-o);
+    }
+
+    .h-sub {
+      font-size: .62rem;
+      color: var(--muted);
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* Live camera status */
+    .h-status {
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+    }
+
+    .cam-pill {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .35rem .9rem;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      font-size: .68rem;
+      color: var(--muted);
+      transition: all .3s;
+    }
+
+    .cam-pill.active {
+      background: rgba(76,175,80,0.08);
+      border-color: rgba(76,175,80,0.3);
+      color: #6FCF79;
+    }
+
+    .cam-pill.demo {
+      background: rgba(255,208,96,0.06);
+      border-color: rgba(255,208,96,0.2);
+      color: #9A8040;
+    }
+
+    .cam-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #555;
+      transition: background .3s;
+    }
+
+    .cam-pill.active .cam-dot {
+      background: #4CAF50;
+      animation: camPulse 1.5s ease-in-out infinite;
+    }
+
+    /* ── Admin identity badge ─────────────────────────── */
+    .admin-badge {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .32rem .85rem;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      font-size: .65rem;
+      color: var(--muted);
+      transition: all .4s;
+      white-space: nowrap;
+    }
+
+    .admin-badge .ab-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #555;
+      transition: background .3s;
+      flex-shrink: 0;
+    }
+
+    .admin-badge.admin {
+      background: rgba(40,200,80,0.08);
+      border-color: rgba(40,200,80,0.35);
+      color: #50DD80;
+    }
+    .admin-badge.admin .ab-dot {
+      background: #40DD70;
+      animation: camPulse 1.4s ease-in-out infinite;
+    }
+
+    .admin-badge.unknown {
+      background: rgba(220,50,50,0.07);
+      border-color: rgba(220,50,50,0.25);
+      color: #E07070;
+    }
+    .admin-badge.unknown .ab-dot { background: #DD5050; }
+
+    .admin-badge.not-enrolled {
+      background: rgba(255,208,96,0.06);
+      border-color: rgba(255,208,96,0.18);
+      color: var(--gold-d);
+    }
+    .admin-badge.not-enrolled .ab-dot { background: #C8A040; }
+
+    /* ── Enrollment banner ───────────────────────────────── */
+    #enroll-banner {
+      display: none;
+      align-items: center;
+      gap: 1rem;
+      padding: .6rem 1rem;
+      background: rgba(255,208,96,0.05);
+      border: 1px solid rgba(255,208,96,0.18);
+      border-radius: var(--r);
+      font-size: .72rem;
+      color: var(--gold-d);
+      flex-shrink: 0;
+    }
+    #enroll-banner.visible { display: flex; }
+    #enroll-banner .eb-icon { font-size: 1rem; }
+    #enroll-banner .eb-text { flex: 1; line-height: 1.4; }
+    #enroll-banner .eb-cmd {
+      font-family: monospace;
+      background: rgba(255,208,96,0.08);
+      border: 1px solid rgba(255,208,96,0.2);
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: .65rem;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: .9rem;
+      transition: all .2s;
+    }
+
+    .close-btn:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(224,90,0,0.08);
+    }
+
+    /* 📷 Camera toggle button */
+    .cam-toggle-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all .2s;
+    }
+
+    .cam-toggle-btn:hover {
+      border-color: var(--orange);
+      background: rgba(224,90,0,0.08);
+      transform: scale(1.05);
+    }
+
+    .cam-toggle-btn.running {
+      border-color: #4CAF50;
+      background: rgba(76,175,80,0.1);
+      animation: camPulse 1.5s ease-in-out infinite;
+    }
+
+    .cam-toggle-btn:active {
+      transform: scale(.92);
+    }
+
+    /* 🖥️ Preview toggle button */
+    .preview-toggle-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all .2s;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .preview-toggle-btn.enabled {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .preview-toggle-btn:hover {
+      border-color: var(--orange-l);
+      background: rgba(255,140,64,0.08);
+      transform: scale(1.05);
+    }
+
+    .preview-toggle-btn.preview-on {
+      border-color: #8B5CF6;
+      background: rgba(139,92,246,0.12);
+    }
+
+    .preview-toggle-btn:active {
+      transform: scale(.92);
+    }
+
+
+    /* ══ ACTIVE GESTURE INDICATOR ════════════════════════════════════ */
+    #active-strip {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: .7rem 1.2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+      transition: all .3s;
+    }
+
+    #active-strip.detected {
+      border-color: rgba(224,90,0,0.5);
+      background: rgba(224,90,0,0.05);
+    }
+
+    #active-strip::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--orange);
+      border-radius: 0 2px 2px 0;
+      opacity: 0;
+      transition: opacity .3s;
+    }
+
+    #active-strip.detected::before {
+      opacity: 1;
+    }
+
+    .as-label {
+      font-size: .6rem;
+      color: var(--muted);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .as-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+    }
+
+    .as-gesture {
+      font-family: var(--serif);
+      font-size: 1.1rem;
+      font-weight: 300;
+      color: var(--orange-l);
+      letter-spacing: .08em;
+      transition: all .3s;
+      flex: 1;
+    }
+
+    .as-gesture.idle {
+      color: var(--dim);
+      font-style: italic;
+      font-size: .85rem;
+      font-family: var(--sans);
+      letter-spacing: 0;
+    }
+
+    .as-action {
+      font-size: .7rem;
+      color: var(--muted);
+      margin-left: auto;
+      text-align: right;
+    }
+
+    .confidence-bar {
+      width: 80px;
+      height: 3px;
+      background: var(--dim);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--orange-d), var(--gold));
+      border-radius: 99px;
+      width: 0%;
+      transition: width .2s ease;
+    }
+
+    /* ══ GESTURE GRID ════════════════════════════════════════════════ */
+    #gesture-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: .8rem;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .g-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .6rem;
+      cursor: default;
+      position: relative;
+      overflow: hidden;
+      transition: all .25s ease;
+    }
+
+    .g-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, var(--glow-o), transparent 70%);
+      opacity: 0;
+      transition: opacity .3s;
+    }
+
+    .g-card:hover {
+      border-color: rgba(224,90,0,0.35);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(224,90,0,0.1);
+    }
+
+    .g-card:hover::before {
+      opacity: 1;
+    }
+
+    .g-card.active-card {
+      border-color: var(--orange);
+      background: rgba(224,90,0,0.08);
+      animation: cardGlow .5s ease-in-out infinite alternate;
+    }
+
+    .g-card.active-card::before {
+      opacity: 1;
+    }
+
+    /* SVG hand illustration area */
+    .g-hand {
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .g-hand svg {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 0 6px rgba(224,90,0,0.3));
+      transition: filter .3s;
+    }
+
+    .g-card:hover .g-hand svg,
+    .g-card.active-card .g-hand svg {
+      filter: drop-shadow(0 0 12px rgba(255,140,64,0.6));
+    }
+
+    .g-info {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .25rem;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .g-name {
+      font-family: var(--serif);
+      font-size: .98rem;
+      font-weight: 400;
+      color: var(--text);
+      letter-spacing: .05em;
+      line-height: 1.1;
+    }
+
+    .g-action {
+      font-size: .6rem;
+      color: var(--muted);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .g-shortkey {
+      display: inline-block;
+      margin-top: .2rem;
+      padding: 1px 8px;
+      border-radius: 4px;
+      background: rgba(255,208,96,0.08);
+      border: 1px solid rgba(255,208,96,0.15);
+      color: var(--gold-d);
+      font-size: .55rem;
+      letter-spacing: .1em;
+    }
+
+    /* ══ FOOTER ══════════════════════════════════════════════════════ */
+    #footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      padding-top: .4rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .f-hint {
+      font-size: .6rem;
+      color: var(--dim);
+      letter-spacing: .1em;
+    }
+
+    .f-hint span {
+      color: var(--muted);
+    }
+
+    .f-badges {
+      display: flex;
+      gap: .5rem;
+    }
+
+    .f-badge {
+      padding: 3px 10px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      font-size: .58rem;
+      color: var(--dim);
+      letter-spacing: .06em;
+    }
+
+    /* ══ ANIMATIONS ══════════════════════════════════════════════════ */
+    @keyframes camPulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+
+    @keyframes cardGlow {
+      from { box-shadow: 0 0 12px rgba(224,90,0,0.2); }
+      to   { box-shadow: 0 0 24px rgba(224,90,0,0.45), 0 0 0 1px rgba(224,90,0,0.3); }
+    }
+
+    @keyframes handFloat {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-4px); }
+    }
+
+    @keyframes handSwipeLeft {
+      0%        { transform: translateX(0) }
+      40%       { transform: translateX(-12px) }
+      70%       { transform: translateX(-14px) opacity(0.7) }
+      100%      { transform: translateX(0) }
+    }
+
+    @keyframes handSwipeRight {
+      0%   { transform: translateX(0) }
+      40%  { transform: translateX(12px) }
+      70%  { transform: translateX(14px) }
+      100% { transform: translateX(0) }
+    }
+
+    @keyframes handPinchIn {
+      0%, 100% { transform: scale(1) }
+      50%       { transform: scale(0.78) }
+    }
+
+    @keyframes handPinchOut {
+      0%, 100% { transform: scale(1) }
+      50%       { transform: scale(1.2) }
+    }
+
+    @keyframes handScroll {
+      0%   { transform: translateY(0) }
+      33%  { transform: translateY(-8px) }
+      66%  { transform: translateY(8px) }
+      100% { transform: translateY(0) }
+    }
+
+    @keyframes handFist {
+      0%, 100% { transform: scale(1) rotate(0deg) }
+      30%       { transform: scale(0.9) rotate(-5deg) }
+      60%       { transform: scale(0.85) rotate(5deg) }
+    }
+
+    @keyframes handPoint {
+      0%, 100% { transform: translateY(0) }
+      50%       { transform: translateY(-10px) }
+    }
+
+    @keyframes handTap {
+      0%, 100% { transform: scaleY(1) translateY(0) }
+      40%       { transform: scaleY(0.9) translateY(4px) }
+    }
+
+    @keyframes handRotate {
+      0%   { transform: rotate(0deg) }
+      50%  { transform: rotate(25deg) }
+      100% { transform: rotate(0deg) }
+    }
+
+    .anim-float    { animation: handFloat     2s ease-in-out infinite; }
+    .anim-swipe-l  { animation: handSwipeLeft 2s ease-in-out infinite; }
+    .anim-swipe-r  { animation: handSwipeRight 2s ease-in-out infinite; }
+    .anim-pinch-i  { animation: handPinchIn   2s ease-in-out infinite; }
+    .anim-pinch-o  { animation: handPinchOut  2s ease-in-out infinite; }
+    .anim-scroll   { animation: handScroll    2s ease-in-out infinite; }
+    .anim-fist     { animation: handFist      2s ease-in-out infinite; }
+    .anim-point    { animation: handPoint     1.5s ease-in-out infinite; }
+    .anim-tap      { animation: handTap       1.8s ease-in-out infinite; }
+    .anim-rotate   { animation: handRotate    3s ease-in-out infinite; }
+
+    /* ══ DEVICE PICKER MODAL ════════════════════════════════════════ */
+    #device-modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.72);
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(6px);
+      opacity: 0; pointer-events: none;
+      transition: opacity .25s;
+    }
+    #device-modal-backdrop.open {
+      opacity: 1; pointer-events: auto;
+    }
+    #device-modal {
+      background: #12121e;
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 18px;
+      width: min(560px, 92vw);
+      max-height: 90vh;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(224,90,0,0.12);
+      transform: scale(.94) translateY(12px);
+      transition: transform .25s, box-shadow .25s;
+    }
+    #device-modal-backdrop.open #device-modal {
+      transform: scale(1) translateY(0);
+    }
+    /* Permission screen */
+    #perm-screen {
+      padding: 2.4rem 2rem;
+      display: flex; flex-direction: column; align-items: center;
+      gap: 1.2rem; text-align: center;
+    }
+    #perm-screen .perm-icon { font-size: 3rem; line-height: 1; }
+    #perm-screen h2 {
+      font-family: var(--serif); font-size: 1.6rem; font-weight: 300;
+      color: var(--orange); letter-spacing: .08em;
+    }
+    #perm-screen p {
+      font-size: .82rem; color: var(--muted); line-height: 1.6;
+      max-width: 380px;
+    }
+    .perm-items {
+      display: flex; gap: 1rem; margin: .4rem 0;
+    }
+    .perm-item {
+      display: flex; flex-direction: column; align-items: center; gap: .5rem;
+      padding: 1rem 1.4rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px; font-size: .72rem; color: var(--muted);
+    }
+    .perm-item .pi-icon { font-size: 1.6rem; }
+    .perm-btns { display: flex; gap: .8rem; margin-top: .4rem; }
+    .btn-allow {
+      padding: .6rem 2rem; border-radius: 99px;
+      background: var(--orange); color: #fff;
+      border: none; cursor: pointer; font-size: .82rem; font-weight: 500;
+      transition: background .2s, transform .15s;
+    }
+    .btn-allow:hover { background: var(--orange-l); transform: scale(1.03); }
+    .btn-allow:active { transform: scale(.97); }
+    .btn-deny {
+      padding: .6rem 1.4rem; border-radius: 99px;
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border); cursor: pointer; font-size: .82rem;
+      transition: all .2s;
+    }
+    .btn-deny:hover { border-color: var(--muted); color: var(--text); }
+    /* Picker screen */
+    #picker-screen { display: none; flex-direction: column; overflow: hidden; }
+    .pk-header {
+      padding: 1.4rem 1.6rem .8rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .pk-header h3 {
+      font-family: var(--serif); font-size: 1.25rem; font-weight: 300;
+      color: var(--orange); letter-spacing: .08em;
+    }
+    .pk-close {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--surface3); border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer; font-size: .8rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .2s;
+    }
+    .pk-close:hover { background: rgba(224,90,0,0.12); color: var(--orange); border-color: var(--orange); }
+    .pk-body { padding: 1.2rem 1.6rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.4rem; }
+    /* Camera section */
+    .pk-section-title {
+      font-size: .6rem; color: var(--muted); letter-spacing: .18em;
+      text-transform: uppercase; margin-bottom: .6rem;
+    }
+    .cam-previews {
+      display: flex; gap: .75rem; overflow-x: auto;
+      padding-bottom: .4rem;
+      scrollbar-width: thin; scrollbar-color: var(--dim) transparent;
+    }
+    .cam-thumb {
+      flex-shrink: 0; width: 120px;
+      border: 2px solid var(--border); border-radius: 10px;
+      overflow: hidden; cursor: pointer; position: relative;
+      transition: border-color .2s, transform .15s;
+      background: #0a0a14;
+    }
+    .cam-thumb:hover { border-color: var(--orange-l); transform: translateY(-2px); }
+    .cam-thumb.selected { border-color: var(--orange); }
+    .cam-thumb video {
+      width: 100%; height: 72px; object-fit: cover; display: block;
+      background: #0a0a14;
+    }
+    .cam-thumb .ct-label {
+      padding: 4px 6px; font-size: .58rem; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: rgba(0,0,0,0.6);
+    }
+    .cam-thumb .ct-check {
+      position: absolute; top: 4px; right: 4px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--orange); display: none;
+      align-items: center; justify-content: center;
+      font-size: .6rem; color: #fff;
+    }
+    .cam-thumb.selected .ct-check { display: flex; }
+    /* Device dropdowns */
+    .pk-select {
+      width: 100%; padding: .55rem .9rem;
+      background: var(--surface3); border: 1px solid var(--border);
+      border-radius: 9px; color: var(--text); font-size: .78rem;
+      cursor: pointer; outline: none; margin-top: .5rem;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237A7068' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center;
+      padding-right: 32px;
+      transition: border-color .2s;
+    }
+    .pk-select:focus { border-color: var(--orange); }
+    .pk-select option { background: #1c1c2e; }
+    /* Mic meter */
+    .mic-meter-wrap {
+      display: flex; align-items: center; gap: .8rem; margin-top: .5rem;
+    }
+    .mic-icon { font-size: 1.1rem; }
+    .mic-bar-track {
+      flex: 1; height: 6px; border-radius: 99px;
+      background: var(--surface3); overflow: hidden;
+    }
+    .mic-bar-fill {
+      height: 100%; width: 0%; border-radius: 99px;
+      background: linear-gradient(90deg, #4CAF50, #8BC34A);
+      transition: width .08s linear;
+    }
+    /* Footer buttons */
+    .pk-footer {
+      padding: .9rem 1.6rem;
+      border-top: 1px solid var(--border);
+      display: flex; gap: .75rem; justify-content: flex-end;
+    }
+    .btn-save {
+      padding: .55rem 1.8rem; border-radius: 99px;
+      background: var(--orange); color: #fff;
+      border: none; cursor: pointer; font-size: .8rem; font-weight: 500;
+      transition: background .2s, transform .15s;
+    }
+    .btn-save:hover { background: var(--orange-l); transform: scale(1.03); }
+    .btn-save:active { transform: scale(.97); }
+    .btn-cancel {
+      padding: .55rem 1.2rem; border-radius: 99px;
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border); cursor: pointer; font-size: .8rem;
+      transition: all .2s;
+    }
+    .btn-cancel:hover { border-color: var(--muted); color: var(--text); }
+    /* Settings gear btn */
+    .settings-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface2);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: .9rem; transition: all .2s;
+    }
+    .settings-btn:hover {
+      border-color: var(--orange); background: rgba(224,90,0,0.08);
+      transform: rotate(30deg);
+    }
+
+    /* Page transition in */
+    #root {
+      animation: pageIn .5s ease forwards;
+    }
+    @keyframes pageIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- DEVICE PICKER MODAL -->
+  <div id="device-modal-backdrop">
+    <div id="device-modal">
+
+      <!-- SCREEN 1: Permission request -->
+      <div id="perm-screen">
+        <div class="perm-icon">🎥</div>
+        <h2>AKASHA wants access to your devices</h2>
+        <p>To detect gestures and use voice commands, AKASHA needs permission to access your camera and microphone.</p>
+        <div class="perm-items">
+          <div class="perm-item">
+            <span class="pi-icon">📷</span>
+            <span>Camera</span>
+            <span style="color:#4CAF50;font-size:.65rem">Required</span>
+          </div>
+          <div class="perm-item">
+            <span class="pi-icon">🎤</span>
+            <span>Microphone</span>
+            <span style="color:#9A8040;font-size:.65rem">Optional</span>
+          </div>
+        </div>
+        <div class="perm-btns">
+          <button class="btn-allow" id="btn-allow-perm">Allow Access</button>
+          <button class="btn-deny"  id="btn-deny-perm">Not Now</button>
+        </div>
+      </div>
+
+      <!-- SCREEN 2: Device picker -->
+      <div id="picker-screen">
+        <div class="pk-header">
+          <h3>Select Devices</h3>
+          <button class="pk-close" id="pk-close-btn">✕</button>
+        </div>
+
+        <div class="pk-body">
+
+          <!-- CAMERA -->
+          <div>
+            <div class="pk-section-title">📷 Camera</div>
+            <div class="cam-previews" id="cam-previews"></div>
+            <select class="pk-select" id="cam-select"></select>
+          </div>
+
+          <!-- MICROPHONE -->
+          <div>
+            <div class="pk-section-title">🎤 Microphone</div>
+            <select class="pk-select" id="mic-select"></select>
+            <div class="mic-meter-wrap">
+              <span class="mic-icon">🟢</span>
+              <div class="mic-bar-track">
+                <div class="mic-bar-fill" id="mic-bar"></div>
+              </div>
+              <span style="font-size:.65rem;color:var(--muted)" id="mic-level-text">0 dB</span>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="pk-footer">
+          <button class="btn-cancel" id="pk-cancel-btn">Cancel</button>
+          <button class="btn-save"   id="pk-save-btn">Save &amp; Apply</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <canvas id="bg-canvas"></canvas>
+
+  <div id="root">
+
+    <!-- HEADER -->
+    <div id="header">
+      <div class="h-brand">
+        <!-- Minimal AKASHA hexagon logo -->
+        <svg class="h-logo" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="lg" cx="50%" cy="50%" r="50%">
+              <stop offset="0%"   stop-color="#FFD060" stop-opacity="0.9"/>
+              <stop offset="60%"  stop-color="#E05A00" stop-opacity="0.7"/>
+              <stop offset="100%" stop-color="#E05A00" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g stroke="#C04000" stroke-width="0.5" opacity="0.3" fill="none">
+            <line x1="30" y1="4"  x2="54" y2="18"/>
+            <line x1="54" y1="18" x2="54" y2="42"/>
+            <line x1="54" y1="42" x2="30" y2="56"/>
+            <line x1="30" y1="56" x2="6"  y2="42"/>
+            <line x1="6"  y1="42" x2="6"  y2="18"/>
+            <line x1="6"  y1="18" x2="30" y2="4"/>
+            <line x1="30" y1="4"  x2="54" y2="42"/>
+            <line x1="30" y1="4"  x2="6"  y2="42"/>
+            <line x1="54" y1="18" x2="6"  y2="42"/>
+          </g>
+          <polygon points="30,4 54,18 54,42 30,56 6,42 6,18"
+            fill="none" stroke="#D05000" stroke-width="1" opacity="0.6"/>
+          <circle cx="30" cy="30" r="10" fill="url(#lg)" opacity="0.9"/>
+          <circle cx="30" cy="30" r="3.5" fill="#FFE080"/>
+        </svg>
+        <div class="h-text">
+          <div class="h-title">AKASHA</div>
+          <div class="h-sub">Air Gesture Control</div>
+        </div>
+      </div>
+      <div class="h-status">
+        <!-- Identity badge -->
+        <div class="admin-badge" id="admin-badge" title="Face recognition status">
+          <div class="ab-dot"></div>
+          <span id="admin-label">Identity</span>
+        </div>
+        <div class="cam-pill" id="cam-pill">
+          <div class="cam-dot"></div>
+          <span id="cam-label">Camera Off</span>
+        </div>
+        <!-- 📷 Camera toggle button -->
+        <button class="cam-toggle-btn" id="btn-cam" onclick="toggleCamera()" title="Start / Stop Camera">
+          📷
+        </button>
+        <!-- 🖥️ Preview window toggle -->
+        <button class="preview-toggle-btn" id="btn-preview" onclick="togglePreview()" title="Show / Hide camera preview window">
+          🖥️
+        </button>
+        <!-- ⚙️ Device settings -->
+        <button class="settings-btn" id="btn-settings" onclick="openDevicePicker(true)" title="Camera &amp; Mic settings">
+          ⚙️
+        </button>
+        <button class="close-btn" onclick="closePanel()" title="Close">✕</button>
+      </div>
+    </div>
+
+    <!-- ENROLLMENT BANNER (shown when no admin face is registered) -->
+    <div id="enroll-banner">
+      <span class="eb-icon">⚠️</span>
+      <span class="eb-text">
+        No admin face registered yet.
+        Run <span class="eb-cmd">python scripts/enroll_admin.py</span> to set up face recognition.
+      </span>
+    </div>
+
+    <!-- ACTIVE GESTURE STRIP -->
+    <div id="active-strip">
+      <div class="as-label">Detected</div>
+      <div class="as-divider"></div>
+      <div class="as-gesture idle" id="as-gesture">Waiting for gesture…</div>
+      <div class="as-action" id="as-action" style="display:none"></div>
+      <div>
+        <div class="confidence-bar">
+          <div class="confidence-fill" id="conf-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GESTURE GRID -->
+    <div id="gesture-grid">
+
+      <!-- 1. Open Palm -->
+      <div class="g-card" data-gesture="Open Palm">
+        <div class="g-hand">
+          <svg class="anim-float" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- palm base -->
+            <path d="M20 40 C18 38 17 32 17 28 L17 18 C17 15.8 18.8 14 21 14 C23.2 14 25 15.8 25 18 L25 28" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M25 28 L25 14 C25 11.8 26.8 10 29 10 C31.2 10 33 11.8 33 14 L33 28" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M33 28 L33 15 C33 12.8 34.8 11 37 11 C39.2 11 41 12.8 41 15 L41 28" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M41 28 L41 19 C41 16.8 42.8 15 45 15 C47.2 15 49 16.8 49 19 L49 30 C49 38 45 44 38 47 L30 47 C24 47 20 43 20 40 Z" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- thumb -->
+            <path d="M20 30 C18 28 15 27 14 25 C13 22 14 19 17 18" stroke="#FFD060" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- glow dot -->
+            <circle cx="32" cy="30" r="2" fill="#FFD060" opacity="0.4"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Open Palm</div>
+          <div class="g-action">Open / Show AKASHA</div>
+          <div class="g-shortkey">✋ 5 fingers</div>
+        </div>
+      </div>
+
+      <!-- 2. Fist -->
+      <div class="g-card" data-gesture="Fist">
+        <div class="g-hand">
+          <svg class="anim-fist" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="18" y="26" width="28" height="22" rx="7" stroke="#E05A00" stroke-width="1.6"/>
+            <path d="M18 32 L18 24 C18 21.8 19.8 20 22 20 L42 20 C44.2 20 46 21.8 46 24 L46 32" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M22 26 L22 20" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
+            <path d="M28 26 L28 18" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
+            <path d="M34 26 L34 18" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
+            <path d="M40 26 L40 20" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
+            <!-- thumb side -->
+            <path d="M18 32 C14 32 12 34 13 38" stroke="#E05A00" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Fist</div>
+          <div class="g-action">Close / Hide Window</div>
+          <div class="g-shortkey">✊ closed hand</div>
+        </div>
+      </div>
+
+      <!-- 3. Swipe Left -->
+      <div class="g-card" data-gesture="Swipe Left">
+        <div class="g-hand">
+          <svg class="anim-swipe-l" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- hand body -->
+            <path d="M24 44 C20 42 18 36 18 32 L18 20 C18 17.8 19.8 16 22 16 C24.2 16 26 17.8 26 20 L26 30" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M26 30 L26 16 C26 13.8 27.8 12 30 12 C32.2 12 34 13.8 34 16 L34 30" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M34 30 L34 18 C34 15.8 35.8 14 38 14 C40.2 14 42 15.8 42 18 L42 30" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M42 30 L42 44 C42 48 38 50 34 50 L28 50 C24 50 22 48 22 44 L24 44" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- swipe arrow -->
+            <path d="M48 32 L10 32" stroke="#FFD060" stroke-width="1.5" stroke-linecap="round" opacity="0.7" stroke-dasharray="3 2"/>
+            <path d="M14 27 L9 32 L14 37" stroke="#FFD060" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Swipe Left</div>
+          <div class="g-action">Previous Tab</div>
+          <div class="g-shortkey">← quick flick</div>
+        </div>
+      </div>
+
+      <!-- 4. Swipe Right -->
+      <div class="g-card" data-gesture="Swipe Right">
+        <div class="g-hand">
+          <svg class="anim-swipe-r" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24 44 C20 42 18 36 18 32 L18 20 C18 17.8 19.8 16 22 16 C24.2 16 26 17.8 26 20 L26 30" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M26 30 L26 16 C26 13.8 27.8 12 30 12 C32.2 12 34 13.8 34 16 L34 30" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M34 30 L34 18 C34 15.8 35.8 14 38 14 C40.2 14 42 15.8 42 18 L42 30" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M42 30 L42 44 C42 48 38 50 34 50 L28 50 C24 50 22 48 22 44 L24 44" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- swipe arrow right -->
+            <path d="M16 32 L54 32" stroke="#FFD060" stroke-width="1.5" stroke-linecap="round" opacity="0.7" stroke-dasharray="3 2"/>
+            <path d="M50 27 L55 32 L50 37" stroke="#FFD060" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Swipe Right</div>
+          <div class="g-action">Next Tab</div>
+          <div class="g-shortkey">→ quick flick</div>
+        </div>
+      </div>
+
+      <!-- 5. Index Point Up -->
+      <div class="g-card" data-gesture="Point Up">
+        <div class="g-hand">
+          <svg class="anim-point" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- curled fingers -->
+            <path d="M22 40 C20 38 19 33 19 30 L19 26 C19 24 20.5 23 22 24 L24 26" stroke="#7A7068" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M36 40 C38 38 39 33 39 30 L39 26 C39 24 37.5 23 36 24 L34 26" stroke="#7A7068" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M40 36 C42 34 44 32 44 30 C44 28 43 27 41 27" stroke="#7A7068" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- index finger -->
+            <path d="M29 42 L29 12" stroke="#FF8C40" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="29" cy="11" r="2" fill="#FFD060"/>
+            <!-- palm -->
+            <path d="M22 40 L22 44 C22 48 25 50 29 50 C33 50 36 48 36 44 L36 40" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- up arrow -->
+            <path d="M29 8 L25 13 M29 8 L33 13" stroke="#FFD060" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Point Up</div>
+          <div class="g-action">Scroll to Top</div>
+          <div class="g-shortkey">☝️ index finger</div>
+        </div>
+      </div>
+
+      <!-- 6. Two Fingers Scroll -->
+      <div class="g-card" data-gesture="Two Finger Scroll">
+        <div class="g-hand">
+          <svg class="anim-scroll" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- curled ring + pinky -->
+            <path d="M37 40 C39 38 40 34 40 31 C40 29 39 28 37 29" stroke="#7A7068" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M42 38 C44 36 45 33 44 31 C44 29 43 28 41 29" stroke="#7A7068" stroke-width="1.2" stroke-linecap="round"/>
+            <!-- index finger -->
+            <path d="M24 42 L24 14" stroke="#FF8C40" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="24" cy="13" r="2" fill="#FFD060"/>
+            <!-- middle finger -->
+            <path d="M31 42 L31 14" stroke="#FF8C40" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="31" cy="13" r="2" fill="#FFD060"/>
+            <!-- palm -->
+            <path d="M20 42 L20 48 C20 50 22 52 27 52 C32 52 37 50 37 44 L37 40" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- scroll arrows -->
+            <path d="M49 26 L46 22 M49 26 L52 22" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
+            <path d="M49 34 L46 38 M49 34 L52 38" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Two Fingers</div>
+          <div class="g-action">Scroll Up / Down</div>
+          <div class="g-shortkey">✌️ move vertical</div>
+        </div>
+      </div>
+
+      <!-- 7. Pinch In (Minimize) -->
+      <div class="g-card" data-gesture="Pinch In">
+        <div class="g-hand">
+          <svg class="anim-pinch-i" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- thumb -->
+            <path d="M18 22 C16 20 15 17 17 14 C19 12 22 12 24 14 L32 28" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- index -->
+            <path d="M46 18 C48 16 50 15 50 12 C50 10 48 8 46 10 L32 28" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- pinch point glow -->
+            <circle cx="32" cy="28" r="5" stroke="#FFD060" stroke-width="1" fill="none" opacity="0.6"/>
+            <circle cx="32" cy="28" r="2" fill="#FFD060" opacity="0.8"/>
+            <!-- converging arrows -->
+            <path d="M12 38 L20 32" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
+            <path d="M52 38 L44 32" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Pinch In</div>
+          <div class="g-action">Minimize Window</div>
+          <div class="g-shortkey">🤏 close together</div>
+        </div>
+      </div>
+
+      <!-- 8. Pinch Out (Maximize) -->
+      <div class="g-card" data-gesture="Pinch Out">
+        <div class="g-hand">
+          <svg class="anim-pinch-o" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- thumb going left-up -->
+            <path d="M32 32 L18 16 C16 14 14 12 15 10 C16 8 19 8 21 10" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- index going right-up -->
+            <path d="M32 32 L46 16 C48 14 50 12 50 10 C50 8 48 7 46 9" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- center -->
+            <circle cx="32" cy="32" r="3" stroke="#FFD060" stroke-width="1" fill="rgba(255,208,96,0.15)" opacity="0.8"/>
+            <!-- expanding arrows -->
+            <path d="M8 50 L18 40" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
+            <path d="M56 50 L46 40" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
+            <path d="M8 16 L18 26" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.4" stroke-dasharray="2 2"/>
+          </svg>
+        </div>
+        <div class="g-info">
+          <div class="g-name">Pinch Out</div>
+          <div class="g-action">Maximize Window</div>
+          <div class="g-shortkey">🤌 spread apart</div>
+        </div>
+      </div>
+
+    </div><!-- /gesture-grid -->
+
+    <!-- FOOTER -->
+    <div id="footer">
+      <div class="f-hint">Hold gesture for <span>0.8s</span> to trigger • Built with <span>MediaPipe Hands</span></div>
+      <div class="f-badges">
+        <div class="f-badge">MediaPipe v0.10</div>
+        <div class="f-badge">WebGL Accelerated</div>
+        <div class="f-badge">AKASHA Vision Module</div>
+      </div>
+    </div>
+
+  </div><!-- /root -->
+
+  <script>
+    // ══ BACKGROUND PARTICLE CANVAS ════════════════════════════════════
+    const canvas = document.getElementById('bg-canvas');
+    const ctx    = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const particles = [];
+    for (let i = 0; i < 60; i++) {
+      particles.push({
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        r: Math.random() * 1.5 + 0.3,
+        vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+        o: Math.random() * 0.6 + 0.1,
+        c: Math.random() > 0.6 ? '#E05A00' : '#FFD060',
+      });
+    }
+    (function drawParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > canvas.width)  p.vx *= -1;
+        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.c;
+        ctx.globalAlpha = p.o;
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(drawParticles);
+    })();
+
+    // ══ GESTURE MAP ════════════════════════════════════════════════════
+    const GESTURES = {
+      'Open Palm':         'Open / Show AKASHA',
+      'Fist':              'Close / Hide Window',
+      'Swipe Left':        'Previous Tab',
+      'Swipe Right':       'Next Tab',
+      'Point Up':          'Scroll to Top',
+      'Two Finger Scroll': 'Scroll Up / Down',
+      'Pinch In':          'Minimize Window',
+      'Pinch Out':         'Maximize Window',
+    };
+
+    // ══ FACE RECOGNITION STATE ══════════════════════════════════════════
+    const adminBadge  = document.getElementById('admin-badge');
+    const adminLabel  = document.getElementById('admin-label');
+    const enrollBanner = document.getElementById('enroll-banner');
+
+    function onFaceEnrollmentStatus(enrolled) {
+      if (!enrolled) {
+        enrollBanner.classList.add('visible');
+        adminBadge.className = 'admin-badge not-enrolled';
+        adminLabel.textContent = 'Not enrolled';
+      } else {
+        enrollBanner.classList.remove('visible');
+        adminBadge.className = 'admin-badge';
+        adminLabel.textContent = 'Scanning…';
+      }
+    }
+
+    function onFaceStatus(faceFound, isAdmin, confidence) {
+      if (!faceFound) {
+        adminBadge.className = 'admin-badge';
+        adminLabel.textContent = 'No face';
+        return;
+      }
+      if (isAdmin) {
+        adminBadge.className = 'admin-badge admin';
+        adminLabel.textContent = `ADMIN  ${Math.round(confidence * 100)}%`;
+      } else {
+        adminBadge.className = 'admin-badge unknown';
+        adminLabel.textContent = 'Unknown';
+      }
+    }
+
+    // Reset badge when camera stops
+    function resetAdminBadge() {
+      adminBadge.className = 'admin-badge';
+      adminLabel.textContent = 'Identity';
+      enrollBanner.classList.remove('visible');
+    }
+
+    // ══ DOM REFS ═══════════════════════════════════════════════════════
+    const strip     = document.getElementById('active-strip');
+    const stripGest = document.getElementById('as-gesture');
+    const stripAct  = document.getElementById('as-action');
+    const confFill  = document.getElementById('conf-fill');
+    const cards     = document.querySelectorAll('.g-card');
+    const camPill   = document.getElementById('cam-pill');
+    const camLabel  = document.getElementById('cam-label');
+    const camBtn    = document.getElementById('btn-cam');
+
+    // ══ UI STATE HELPERS ═══════════════════════════════════════════════
+    function setCameraStatus(active) {
+      if (active) {
+        camPill.className = 'cam-pill active';
+        camLabel.textContent = 'Camera Active';
+        camBtn.classList.add('running');
+        camBtn.title = 'Stop Camera';
+      } else {
+        camPill.className = 'cam-pill';
+        camLabel.textContent = 'Camera Off';
+        camBtn.classList.remove('running');
+        camBtn.title = 'Start Camera';
+        onIdle();
+        resetAdminBadge();   // clear face recognition state
+      }
+    }
+
+    function onGestureDetected(name, confidence) {
+      const action = GESTURES[name];
+      if (!action) return;
+      strip.classList.add('detected');
+      stripGest.textContent   = name;
+      stripGest.classList.remove('idle');
+      stripAct.textContent    = '\u2192 ' + action;
+      stripAct.style.display  = 'block';
+      confFill.style.width    = Math.round(confidence * 100) + '%';
+      cards.forEach(c => c.classList.toggle('active-card', c.dataset.gesture === name));
+    }
+
+    function onIdle() {
+      strip.classList.remove('detected');
+      stripGest.textContent  = 'Waiting for gesture\u2026';
+      stripGest.classList.add('idle');
+      stripAct.style.display = 'none';
+      confFill.style.width   = '0%';
+      cards.forEach(c => c.classList.remove('active-card'));
+    }
+
+    // ══ WEBSOCKET CONNECTION ════════════════════════════════════════════
+    // Connects to the Python gesture_server.py on ws://localhost:8765
+    let ws          = null;
+    let wsRetryTimer = null;
+    let cameraRunning = false;
+
+    function connectWebSocket() {
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+
+      ws = new WebSocket('ws://localhost:8765');
+
+      ws.onopen = () => {
+        console.log('[gesture-ui] WebSocket connected');
+        clearTimeout(wsRetryTimer);
+      };
+
+      ws.onmessage = (evt) => {
+        let msg;
+        try { msg = JSON.parse(evt.data); } catch { return; }
+
+        switch (msg.type) {
+          case 'camera_status':
+            cameraRunning = msg.active;
+            setCameraStatus(msg.active);
+            break;
+          case 'gesture':
+            onGestureDetected(msg.name, msg.confidence);
+            break;
+          case 'idle':
+            onIdle();
+            break;
+          case 'error':
+            console.error('[gesture-ui] server error:', msg.message);
+            setCameraStatus(false);
+            break;
+          case 'face_enrollment_status':
+            onFaceEnrollmentStatus(msg.enrolled);
+            break;
+          case 'face_status':
+            onFaceStatus(msg.face_found, msg.is_admin, msg.confidence);
+            break;
+        }
+      };
+
+      ws.onclose = () => {
+        console.log('[gesture-ui] WebSocket closed');
+        // If camera was supposed to be running, retry connection
+        if (cameraRunning) {
+          wsRetryTimer = setTimeout(connectWebSocket, 1000);
+        }
+      };
+
+      ws.onerror = () => {
+        // Error is followed by onclose — let onclose handle retry
+      };
+    }
+
+    function disconnectWebSocket() {
+      clearTimeout(wsRetryTimer);
+      if (ws) { ws.close(); ws = null; }
+    }
+
+    // ══ 📷 CAMERA TOGGLE ════════════════════════════════════════════════
+    let previewOn = true;   // default: preview window shown
+
+    const previewBtn = document.getElementById('btn-preview');
+
+    function updatePreviewBtn() {
+      if (cameraRunning) {
+        previewBtn.classList.add('enabled');
+        previewBtn.classList.toggle('preview-on', previewOn);
+        previewBtn.title = previewOn ? 'Hide camera preview window' : 'Show camera preview window';
+      } else {
+        previewBtn.classList.remove('enabled', 'preview-on');
+        previewBtn.title = 'Start camera first';
+      }
+    }
+
+    function togglePreview() {
+      if (!cameraRunning) return;
+      previewOn = !previewOn;
+      updatePreviewBtn();
+      // Tell Python server to show/hide the cv2 window
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'show_preview', value: previewOn }));
+      }
+    }
+
+    // ══ DEVICE PICKER ════════════════════════════════════════════════════
+    // Tracks currently selected devices
+    let selectedCamIndex  = parseInt(localStorage.getItem('akasha_cam_idx') ?? '-1', 10);
+    let selectedMicId     = localStorage.getItem('akasha_mic_id') ?? '';
+
+    // Track active preview streams so we can stop them when modal closes
+    const _previewStreams = [];
+    let   _micAnalyser   = null;
+    let   _micAnimFrame  = null;
+
+    const modalBackdrop = document.getElementById('device-modal-backdrop');
+    const permScreen    = document.getElementById('perm-screen');
+    const pickerScreen  = document.getElementById('picker-screen');
+    const camPreviews   = document.getElementById('cam-previews');
+    const camSelectEl   = document.getElementById('cam-select');
+    const micSelectEl   = document.getElementById('mic-select');
+    const micBar        = document.getElementById('mic-bar');
+    const micLevelText  = document.getElementById('mic-level-text');
+
+    // Open the modal (permission screen first if not yet granted)
+    async function openDevicePicker(skipPermCheck = false) {
+      modalBackdrop.classList.add('open');
+      permScreen.style.display  = 'flex';
+      pickerScreen.style.display = 'none';
+
+      if (skipPermCheck) {
+        // Jump straight to picker (called from settings gear)
+        await showPickerScreen();
+        return;
+      }
+
+      // Check if we already have permission
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const hasLabels = devices.some(d => d.label);
+        if (hasLabels) {
+          // Already have permission
+          await showPickerScreen();
+          return;
+        }
+      } catch (_) {}
+      // Show permission screen
+    }
+
+    function closeDevicePicker() {
+      modalBackdrop.classList.remove('open');
+      stopAllPreviewStreams();
+      stopMicMeter();
+    }
+
+    function stopAllPreviewStreams() {
+      _previewStreams.forEach(s => s.getTracks().forEach(t => t.stop()));
+      _previewStreams.length = 0;
+    }
+
+    function stopMicMeter() {
+      if (_micAnimFrame) { cancelAnimationFrame(_micAnimFrame); _micAnimFrame = null; }
+      if (_micAnalyser) { _micAnalyser.context.close().catch(() => {}); _micAnalyser = null; }
+      if (micBar) micBar.style.width = '0%';
+    }
+
+    // Request camera+mic permissions then show the picker
+    document.getElementById('btn-allow-perm').onclick = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        stream.getTracks().forEach(t => t.stop());  // we just wanted permission, stop immediately
+      } catch (e) {
+        console.warn('[device] getUserMedia failed:', e);
+        // On partial failure (e.g., mic denied), continue anyway
+      }
+      await showPickerScreen();
+    };
+
+    document.getElementById('btn-deny-perm').onclick  = () => closeDevicePicker();
+    document.getElementById('pk-close-btn').onclick   = () => closeDevicePicker();
+    document.getElementById('pk-cancel-btn').onclick  = () => closeDevicePicker();
+
+    document.getElementById('pk-save-btn').onclick = async () => {
+      const newCamIdx = parseInt(camSelectEl.value, 10);
+      const newMicId  = micSelectEl.value;
+
+      selectedCamIndex = isNaN(newCamIdx) ? -1 : newCamIdx;
+      selectedMicId    = newMicId;
+
+      localStorage.setItem('akasha_cam_idx', String(selectedCamIndex));
+      localStorage.setItem('akasha_mic_id',  selectedMicId);
+      localStorage.setItem('akasha_perm_granted', '1');
+
+      // Save to Electron main process
+      if (window.electron && window.electron.saveDeviceSelection) {
+        await window.electron.saveDeviceSelection({
+          cameraIndex: selectedCamIndex,
+          micDeviceId: selectedMicId,
+        });
+      }
+
+      // If camera is currently running, restart it with new index
+      if (cameraRunning && window.electron) {
+        await window.electron.toggleGestureCamera({});  // stop
+        await new Promise(r => setTimeout(r, 800));     // brief pause for cleanup
+        await window.electron.toggleGestureCamera({ cameraIndex: selectedCamIndex });
+      }
+
+      closeDevicePicker();
+    };
+
+    async function showPickerScreen() {
+      permScreen.style.display   = 'none';
+      pickerScreen.style.display = 'flex';
+
+      await populateCameraList();
+      await populateMicList();
+      startMicMeter(selectedMicId || micSelectEl.value);
+    }
+
+    async function populateCameraList() {
+      stopAllPreviewStreams();
+      camPreviews.innerHTML = '';
+      camSelectEl.innerHTML = '';
+
+      let devices;
+      try {
+        devices = await navigator.mediaDevices.enumerateDevices();
+      } catch (e) {
+        console.error('[device] enumerateDevices failed:', e);
+        return;
+      }
+
+      const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+      if (videoDevices.length === 0) {
+        const opt = document.createElement('option');
+        opt.textContent = 'No cameras found';
+        camSelectEl.appendChild(opt);
+        return;
+      }
+
+      videoDevices.forEach((dev, idx) => {
+        const label = dev.label || `Camera ${idx + 1}`;
+
+        // Thumbnail card
+        const thumb = document.createElement('div');
+        thumb.className = 'cam-thumb' + (idx === selectedCamIndex ? ' selected' : '');
+        thumb.innerHTML = `
+          <video autoplay muted playsinline></video>
+          <div class="ct-label">${label}</div>
+          <div class="ct-check">✓</div>`;
+        thumb.onclick = () => {
+          document.querySelectorAll('.cam-thumb').forEach(t => t.classList.remove('selected'));
+          thumb.classList.add('selected');
+          camSelectEl.value = String(idx);
+        };
+        camPreviews.appendChild(thumb);
+
+        // Start live preview for this camera
+        const video = thumb.querySelector('video');
+        navigator.mediaDevices.getUserMedia({
+          video: dev.deviceId ? { deviceId: { exact: dev.deviceId } } : true,
+          audio: false,
+        }).then(stream => {
+          _previewStreams.push(stream);
+          video.srcObject = stream;
+        }).catch(() => {
+          video.style.background = '#1a1a2e';
+        });
+
+        // Dropdown option
+        const opt = document.createElement('option');
+        opt.value       = String(idx);
+        opt.textContent = label;
+        if (idx === selectedCamIndex) opt.selected = true;
+        camSelectEl.appendChild(opt);
+      });
+
+      // Sync dropdown → thumbnail selection
+      camSelectEl.onchange = () => {
+        const selIdx = parseInt(camSelectEl.value, 10);
+        document.querySelectorAll('.cam-thumb').forEach((t, i) =>
+          t.classList.toggle('selected', i === selIdx));
+      };
+    }
+
+    async function populateMicList() {
+      micSelectEl.innerHTML = '';
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value       = '';
+      defaultOpt.textContent = 'System Default Microphone';
+      micSelectEl.appendChild(defaultOpt);
+
+      let devices;
+      try {
+        devices = await navigator.mediaDevices.enumerateDevices();
+      } catch (e) { return; }
+
+      devices.filter(d => d.kind === 'audioinput').forEach((dev, idx) => {
+        const opt = document.createElement('option');
+        opt.value       = dev.deviceId;
+        opt.textContent = dev.label || `Microphone ${idx + 1}`;
+        if (dev.deviceId === selectedMicId) opt.selected = true;
+        micSelectEl.appendChild(opt);
+      });
+
+      // Restart meter when mic selection changes
+      micSelectEl.onchange = () => {
+        stopMicMeter();
+        startMicMeter(micSelectEl.value);
+      };
+    }
+
+    function startMicMeter(deviceId) {
+      const constraints = deviceId
+        ? { audio: { deviceId: { exact: deviceId } } }
+        : { audio: true };
+
+      navigator.mediaDevices.getUserMedia(constraints)
+        .then(stream => {
+          const audioCtx  = new AudioContext();
+          const source    = audioCtx.createMediaStreamSource(stream);
+          const analyser  = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          _micAnalyser = analyser;
+
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          function tick() {
+            _micAnimFrame = requestAnimationFrame(tick);
+            analyser.getByteFrequencyData(data);
+            const avg = data.reduce((a, b) => a + b, 0) / data.length;
+            const pct = Math.min(100, (avg / 128) * 100);
+            micBar.style.width = pct + '%';
+            const db = avg > 0 ? Math.round(20 * Math.log10(avg / 128)) : -Infinity;
+            micLevelText.textContent = isFinite(db) ? db + ' dB' : '-∞ dB';
+          }
+          tick();
+        })
+        .catch(() => { /* mic permission denied or no mic */ });
+    }
+
+    // Auto-show picker when camera button is pressed for the first time
+    function shouldShowPickerFirst() {
+      return !localStorage.getItem('akasha_perm_granted') && selectedCamIndex < 0;
+    }
+
+    async function toggleCamera() {
+      const inElectron = window.electron && window.electron.toggleGestureCamera;
+
+      if (!inElectron) {
+        // Not in Electron — silently fall back to demo mode
+        startDemo();
+        return;
+      }
+
+      // If this is the first time, show the device picker first
+      if (!cameraRunning && shouldShowPickerFirst()) {
+        await openDevicePicker();
+        return;   // camera will start when user clicks Save
+      }
+
+      const result = await window.electron.toggleGestureCamera({ cameraIndex: selectedCamIndex });
+
+      if (result.running) {
+        // Python process started — show "Starting…" and wait for [READY] signal
+        camPill.className    = 'cam-pill demo';
+        camLabel.textContent = 'Starting\u2026';
+        camBtn.classList.add('running');
+        cameraRunning = true;
+        previewOn = true;   // reset preview state
+        updatePreviewBtn();
+        // connectWebSocket() will be called by onGestureServerReady below
+      } else {
+        // Process stopped — make sure WS is closed first
+        cameraRunning = false;
+        disconnectWebSocket();
+        setCameraStatus(false);
+        updatePreviewBtn();
+      }
+    }
+
+    // ══ LISTEN FOR EVENTS PUSHED FROM MAIN PROCESS ══════════════════════
+    if (window.electron) {
+      // Python says [READY] → safe to open WebSocket now
+      if (window.electron.onGestureServerReady) {
+        window.electron.onGestureServerReady(() => {
+          console.log('[gesture-ui] server ready — connecting WebSocket');
+          connectWebSocket();
+        });
+      }
+
+      // Process crashed or stopped
+      if (window.electron.onGestureCameraStatus) {
+        window.electron.onGestureCameraStatus((active) => {
+          cameraRunning = active;
+          setCameraStatus(active);
+          if (!active) {
+            disconnectWebSocket();
+            updatePreviewBtn();
+          }
+        });
+      }
+
+      // Dependency missing or webcam error
+      if (window.electron.onGestureError) {
+        window.electron.onGestureError((msg) => {
+          camPill.className    = 'cam-pill';
+          camLabel.textContent = 'Error';
+          camBtn.classList.remove('running');
+          cameraRunning = false;
+          console.error('[gesture-ui] error from backend:', msg);
+        });
+      }
+    }
+
+    // ══ RESTORE STATE ON PANEL OPEN ════════════════════════════════════
+    // If gesture server was already running before panel opened, connect now
+    (async () => {
+      if (window.electron && window.electron.getGestureCameraState) {
+        const state = await window.electron.getGestureCameraState();
+        if (state.running) {
+          cameraRunning = true;
+          camBtn.classList.add('running');
+          connectWebSocket();
+        }
+      }
+    })();
+
+    // ══ CLOSE BUTTON ════════════════════════════════════════════════════
+    async function closePanel() {
+      // Stop camera properly before closing so cv2 window and camera are freed
+      if (cameraRunning && window.electron && window.electron.toggleGestureCamera) {
+        disconnectWebSocket();
+        await window.electron.toggleGestureCamera();  // sends stop signal
+      }
+      window.close();
+    }
+
+    // ══ DEMO MODE (used only when not in Electron) ══════════════════════
+    // Starts automatically if window.electron is not available
+    const gestureNames = Object.keys(GESTURES);
+    let demoIdx = 0;
+    let demoTimer = null;
+
+    function startDemo() {
+      if (demoTimer) return;
+      camPill.className    = 'cam-pill demo';
+      camLabel.textContent = 'Demo Mode';
+      function tick() {
+        const g = gestureNames[demoIdx++ % gestureNames.length];
+        onGestureDetected(g, 0.85 + Math.random() * 0.14);
+        demoTimer = setTimeout(tick, 2400);
+      }
+      tick();
+    }
+
+    // Auto-start demo ONLY when opened as plain HTML (no Electron bridge)
+    if (!window.electron) {
+      setTimeout(startDemo, 1500);
+    }
+  </script>
+</body>
+</html>

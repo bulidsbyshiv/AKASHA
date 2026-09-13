@@ -9,12 +9,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import streamlit as st
 import streamlit.components.v1 as components
-from main import AKASHAPipeline, GREETING, AKASHA_NAME, TEAM_NAMES, VERSION
+from akasha_core.main import AKASHAPipeline, GREETING, AKASHA_NAME, TEAM_NAMES, VERSION
+from akasha_core.personality.honesty_layer import USER_PROFILES
 
 st.set_page_config(
     page_title            = "AKASHA — आकाश",
     page_icon             = "✦",
-    layout                = "centered",
+    layout                = "wide",
     initial_sidebar_state = "expanded",
 )
 
@@ -272,7 +273,7 @@ if not st.session_state.animation_done:
 <h1>AKASHA</h1>
 <p class="script">आकाश</p>
 <p class="tagline">The only AI that tells you the truth.</p>
-<p class="builder">Built by Shivansh &amp; Team</p>
+<p class="builder">Built by Panchtantra AI</p>
 
 <div class="bar-wrap"><div class="bar-fill"></div></div>
 <p class="init-text">Initialising</p>
@@ -312,27 +313,75 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
+PROFILE_OPTIONS = {
+    "krisha": "🌸 Krisha (Girls' Girl Mode)",
+    "jash": "🔥 Jash (Lilith, Queen of Hell)",
+    "vedant": "🖋️ Vedant (Sophisticated & Cultured)",
+    "shivansh": "⚡ Shivansh (Creator Admin)",
+    "kartik": "⚖️ Kartik (Radical Honesty)",
+    "yash": "⚖️ Yash (Radical Honesty)",
+    "guest": "✦ Guest / General User",
+}
+
+if "current_user" not in st.session_state:
+    st.session_state.current_user = "guest"
+
+if "akasha" not in st.session_state:
+    st.session_state.akasha        = AKASHAPipeline(user_id=st.session_state.current_user, use_real_models=True)
+    st.session_state.last_emotion  = "neutral"
+    st.session_state.last_mood     = {"warmth":0.7,"patience":0.9,"energy":0.75,"sharpness":0.6}
+    st.session_state.whisper_model = None
+    initial_greeting               = st.session_state.akasha.get_greeting()
+    st.session_state.messages      = [{"role":"akasha","content":initial_greeting["response"],
+                                        "emotion":"neutral","model":"akasha-system","via":"system"}]
+
+profile_info = USER_PROFILES.get(st.session_state.current_user, USER_PROFILES["guest"])
+
+st.markdown(f"""
 <div class="brand-header">
   <p class="brand-name">AKASHA</p>
   <p class="brand-script">आकाश</p>
   <p class="brand-tag">The only AI that tells you the truth.</p>
+  <div style="margin-top:10px;">
+    <span class="mode-badge" style="background:rgba(255,208,96,0.12);color:#FFD060;border:1px solid rgba(255,208,96,0.3);font-size:0.82rem;padding:5px 14px;">
+      Active Profile: <strong>{profile_info['display_name']}</strong> — {profile_info['tone_badge']}
+    </span>
+  </div>
 </div>
 """, unsafe_allow_html=True)
 st.divider()
-
-if "akasha" not in st.session_state:
-    st.session_state.akasha        = AKASHAPipeline(user_id="demo_user", use_real_models=True)
-    st.session_state.last_emotion  = "neutral"
-    st.session_state.last_mood     = {"warmth":0.7,"patience":0.9,"energy":0.75,"sharpness":0.6}
-    st.session_state.whisper_model = None
-    st.session_state.messages      = [{"role":"akasha","content":GREETING,
-                                        "emotion":"neutral","model":"akasha-system","via":"system"}]
 
 with st.sidebar:
     st.markdown(f"### {AKASHA_NAME}")
     st.caption(f"Built by {TEAM_NAMES} · {VERSION}")
     st.divider()
+
+    st.markdown("**User Profile**")
+    user_keys = list(PROFILE_OPTIONS.keys())
+    curr_idx = user_keys.index(st.session_state.current_user) if st.session_state.current_user in user_keys else 6
+
+    def on_user_change():
+        selected_user = st.session_state.profile_select_box
+        st.session_state.current_user = selected_user
+        use_real = st.session_state.akasha.use_real if "akasha" in st.session_state else True
+        st.session_state.akasha = AKASHAPipeline(user_id=selected_user, use_real_models=use_real)
+        g = st.session_state.akasha.get_greeting()
+        st.session_state.messages = [{"role":"akasha","content":g["response"],
+                                      "emotion":"neutral","model":"akasha-system","via":"system"}]
+        st.session_state.last_emotion = "neutral"
+
+    st.selectbox(
+        "Who is using AKASHA?",
+        options=user_keys,
+        index=curr_idx,
+        format_func=lambda k: PROFILE_OPTIONS[k],
+        key="profile_select_box",
+        on_change=on_user_change,
+        help="Switch user profiles to adapt AKASHA's tone, persona, and memory."
+    )
+    st.caption(f"_{profile_info['short_desc']}_")
+    st.divider()
+
     mode = st.radio("Input mode", ["Text","Voice"], horizontal=True)
     st.divider()
     st.markdown("**Mood state**")
@@ -345,15 +394,16 @@ with st.sidebar:
     st.divider()
     real = st.toggle("Real AI (Ollama)", value=True)
     if real != st.session_state.akasha.use_real:
-        st.session_state.akasha   = AKASHAPipeline(user_id="demo_user", use_real_models=real)
-        st.session_state.messages = [{"role":"akasha","content":GREETING,
+        st.session_state.akasha   = AKASHAPipeline(user_id=st.session_state.current_user, use_real_models=real)
+        g = st.session_state.akasha.get_greeting()
+        st.session_state.messages = [{"role":"akasha","content":g["response"],
                                        "emotion":"neutral","model":"akasha-system","via":"system"}]
     if st.button("Reset mood"):
         st.session_state.akasha.mood.reset()
         st.session_state.last_mood = {"warmth":0.7,"patience":0.9,"energy":0.75,"sharpness":0.6}
         st.success("Mood reset.")
     st.divider()
-    st.caption("AKASHA · v0.1 · आकाश")
+    st.caption(f"AKASHA · {profile_info['tone_badge']} · आकाश")
 
 EC = {"sad":("#E8F4FD","#1558A0"),"happy":("#EAF5EE","#1D7A50"),
       "angry":("#FAECE7","#C43A1A"),"anxious":("#FFF8EC","#9A6000"),

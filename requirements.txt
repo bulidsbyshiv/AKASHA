@@ -14,9 +14,10 @@ openai-whisper
 sentencepiece
 protobuf
 openai
-PyMuPDF
-python-docx
-pandas
-openpyxl
-Pillow
-playwright
+# ── Gesture Vision Module ──────────────────────────────────────────────────
+mediapipe
+opencv-python
+websockets
+pyautogui
+pydirectinput
+win11toast

@@ -48,7 +48,7 @@ def get_active_window_title():
 from core.emotion_detector     import EmotionDetector
 from core.memory_system        import MemorySystem
 from core.router               import SmartRouter
-from personality.honesty_layer import HonestyLayer
+from personality.honesty_layer import HonestyLayer, get_user_profile, USER_PROFILES
 from personality.mood_vector   import MoodVector
 
 # ── Chat history ────────────────────────────────────────────────────────────
@@ -62,7 +62,8 @@ except ImportError:
 # ── AKASHA identity ──────────────────────────────────────────────────────────
 AKASHA_NAME    = "AKASHA"
 AKASHA_MEANING = "आकाश — the infinite space where consciousness lives"
-TEAM_NAMES     = "Shivansh and team"
+TEAM_NAMES     = "Panchtantra AI"
+TEAM_MEMBERS   = "Shivansh,Vedant,Krisha,Kartik,Yashvardhan,Jash"
 VERSION        = "v0.1"
 
 # ── Background Ollama Model Pre-Warming (Zero-Lag Startup) ───────────────────
@@ -78,11 +79,11 @@ def _prewarm_ollama_vram():
 threading.Thread(target=_prewarm_ollama_vram, daemon=True).start()
 
 GREETING = (
-    f"Hi, I'm AKASHA — आकाश. "
-    f"I was built by {TEAM_NAMES}. "
-    f"I'm not here to make you feel good. "
-    f"I'm here to tell you the truth. "
-    f"What's on your mind?"
+    "Hi, I'm AKASHA — आकाश. "
+    "Built by Panchtantra AI. "
+    "I'm not here to make you feel good. "
+    "I'm here to tell you the truth. "
+    "What's on your mind?"
 )
 
 IDENTITY_KEYWORDS = [
@@ -105,31 +106,59 @@ def is_identity_question(text: str) -> bool:
 
 
 def is_creator_question(text: str) -> bool:
-    if len(text) > 50: return False
+    if len(text) > 80: return False
     return any(kw in text.lower() for kw in CREATOR_KEYWORDS)
+
+
+def is_hinglish_or_hindi(text: str) -> bool:
+    """Detect if text is Hindi or Hinglish."""
+    if not text:
+        return False
+    # Check for Devanagari script (Hindi / Sanskrit / Marathi)
+    if any('\u0900' <= c <= '\u097F' for c in text):
+        return True
+    # Common Hinglish / Romanized Hindi markers
+    hinglish_markers = {
+        "kya", "hai", "hain", "ho", "hoon", "kaun", "batao", "bata", "kaisa", "kaise",
+        "kaisi", "yaar", "suno", "bhai", "bhidu", "nahi", "nahin", "na", "achha", "accha",
+        "theek", "mera", "meri", "mere", "tera", "teri", "tere", "apna", "apni",
+        "apne", "apun", "bolo", "chal", "kar", "karo", "karega", "karenge", "karna",
+        "hoga", "hogi", "baat", "cheez", "dukh", "khushi", "aaj", "kal", "abhi",
+        "kyun", "kyu", "kuch", "mat", "raha", "rahe", "rahi", "thoda", "bahut",
+        "bohot", "mast", "scene", "kaam", "naam", "tum", "tumhara", "aap", "aapka",
+        "kahan", "idhar", "udhar", "mujhe", "tujhe", "humein", "chahiye", "dekh", "sun"
+    }
+    tokens = re.findall(r'\b[a-zA-Z]+\b', text.lower())
+    if not tokens:
+        return False
+    matched = sum(1 for t in tokens if t in hinglish_markers)
+    if matched >= 2 or (matched >= 1 and len(tokens) <= 3):
+        return True
+    return False
 
 
 class AKASHAPipeline:
 
-    def __init__(self, user_id: str = "user_01", use_real_models: bool = False):
-        self.user_id  = user_id
-        self.use_real = use_real_models
+    def __init__(self, user_id: str = "guest", use_real_models: bool = False):
+        self.user_profile = get_user_profile(user_id)
+        self.user_id      = self.user_profile.get("id", str(user_id).lower().strip())
+        self.use_real     = use_real_models
 
-        print(f"\n[AKASHA] Initialising for user: {user_id}")
+        print(f"\n[AKASHA] Initialising for user: {self.user_profile['name']} ({self.user_profile['tone_badge']})")
         print(f"[AKASHA] Mode: {'real models' if use_real_models else 'stub/demo mode'}")
         print(f"[AKASHA] History: {'saving to data/akasha_chats.json' if HISTORY_ENABLED else 'disabled'}\n")
 
         self.emotion_detector     = EmotionDetector(use_model=self.use_real)
-        self.memory               = MemorySystem(user_id=user_id, use_real_db=True)
+        self.memory               = MemorySystem(user_id=self.user_id, use_real_db=True)
         self.router               = SmartRouter()
         self.honesty_layer        = HonestyLayer()
-        self.mood                 = MoodVector(user_id=user_id)
+        self.mood                 = MoodVector(user_id=self.user_id)
         self.conversation_history = []
         self.is_first_message     = True
-        self.is_admin             = False
+        self.is_admin             = (self.user_id == "shivansh")
         self.last_proactive_time  = time.time() - 600  # Start fully cooled down
 
-        self.memory.store(f"User ID: {user_id}", category="profile")
+        self.memory.store(f"User Profile: {self.user_profile['name']} ({self.user_profile['role']})", category="profile")
 
         # Start background proactive activity monitor
         monitor_thread = threading.Thread(target=self._activity_monitor, daemon=True)
@@ -138,7 +167,7 @@ class AKASHAPipeline:
     def _activity_monitor(self):
         while True:
             time.sleep(60) # Check every 60 seconds
-            if not self.is_admin or not self.use_real:
+            if not self.use_real:
                 continue
                 
             # Avoid spamming (max once every 10 mins)
@@ -152,7 +181,6 @@ class AKASHAPipeline:
             if "visual studio code" in title or "cursor" in title or "pycharm" in title:
                 activity = "coding"
             elif "valorant" in title or "minecraft" in title or "gta" in title or "cs2" in title:
-                # Try to extract just the game name nicely
                 game = "a game"
                 for g in ["valorant", "minecraft", "gta", "cs2"]:
                     if g in title: game = g.upper(); break
@@ -160,9 +188,11 @@ class AKASHAPipeline:
                 
             if activity:
                 self.last_proactive_time = time.time()
+                user_name = self.user_profile.get("name", "User")
                 prompt = (
-                    f"The user (Shivansh) is currently {activity} on his PC. "
-                    "You are AKASHA. Generate a very short, sassy, Tapori-style desktop notification to get his attention. "
+                    f"The user ({user_name}) is currently {activity} on their PC. "
+                    f"You are AKASHA. Persona tone: {self.user_profile.get('tone_badge')}. "
+                    f"Generate a short, fitting desktop notification to get {user_name}'s attention matching your persona for them. "
                     "Max 1 sentence. Do not say 'AKASHA:' or use any XML tags. Just the sentence."
                 )
                 try:
@@ -181,27 +211,30 @@ class AKASHAPipeline:
                     print(f"\n  [Background] Failed to send proactive notification: {e}")
 
     def get_greeting(self) -> dict:
-        """Returns startup greeting."""
+        """Returns startup greeting tailored to the active user."""
+        greeting_text = self.user_profile.get("greeting", GREETING)
         self.is_first_message = False
-        self.conversation_history.append({"user": "", "akasha": GREETING})
+        self.conversation_history.append({"user": "", "akasha": greeting_text})
 
         if HISTORY_ENABLED:
             save_exchange(
                 user_id         = self.user_id,
                 user_message    = "[SESSION START]",
-                akasha_response = GREETING,
+                akasha_response = greeting_text,
                 emotion         = "neutral",
                 model           = "akasha-system",
                 source          = "system",
             )
 
         return {
-            "response":   GREETING,
+            "response":   greeting_text,
             "emotion":    "neutral",
             "confidence": 1.0,
             "mood":       self.mood.get(),
             "model":      "akasha-system",
             "tier":       "system",
+            "tone_badge": self.user_profile.get("tone_badge", "✦ Radical Honesty"),
+            "user_name":  self.user_profile.get("name", "User"),
         }
 
     def chat(self, message: str, source: str = "text", model_family: str = "gemma") -> dict:
@@ -235,7 +268,7 @@ class AKASHAPipeline:
             response = (
                 f"I am AKASHA — आकाश. "
                 f"My name means 'the infinite space where consciousness lives.' "
-                f"I was built by {TEAM_NAMES}. "
+                f"I was built by {TEAM_NAMES} ({TEAM_MEMBERS}). "
                 f"I run on open-source models. I am not ChatGPT or Claude. "
                 f"I am my own system. Version {VERSION}. "
                 f"My purpose: to be the most honest AI ever built."
@@ -246,9 +279,8 @@ class AKASHAPipeline:
 
         if is_creator_question(message):
             response = (
-                f"I was built by {TEAM_NAMES}. "
-                f"We are a team of 4 students who believe AI should be honest, "
-                f"not just polite. Most AIs are trained to make you feel good. "
+                f"I was built by {TEAM_NAMES}: {TEAM_MEMBERS}. "
+                f"We believe AI should be honest, not just polite. Most AIs are trained to make you feel good. "
                 f"We built AKASHA to tell you the truth. "
                 f"This is version {VERSION} — and we are just getting started."
             )
@@ -273,6 +305,10 @@ class AKASHAPipeline:
         confidence     = emotion_result["confidence"]
         print(f"  [Emotion] {emotion.upper()} ({confidence*100:.0f}%)")
 
+        # ── Language Detection ──────────────────────────────────────────────
+        input_is_hinglish = is_hinglish_or_hindi(message)
+        print(f"  [Language] Input detected as: {'Hinglish/Hindi' if input_is_hinglish else 'English'}")
+
         # ── Step 2: Memory ──────────────────────────────────────────────────
         memory_context = self.memory.build_context(message)
 
@@ -283,7 +319,10 @@ class AKASHAPipeline:
               f"patience={self.mood.get()['patience']:.2f}")
 
         # ── Step 4: System prompt ───────────────────────────────────────────
-        system_prompt  = self.honesty_layer.build(emotion, memory_context, self.is_admin)
+        system_prompt  = self.honesty_layer.build(
+            emotion, memory_context, self.is_admin,
+            user_id=self.user_id, input_is_hinglish=input_is_hinglish
+        )
         system_prompt += f"\n\n{mood_desc}"
 
         # ── Step 5: Route ───────────────────────────────────────────────────
@@ -293,11 +332,12 @@ class AKASHAPipeline:
 
         # ── Step 6: Generate ────────────────────────────────────────────────
         response_text = self._generate(system_prompt, message, model)
-        try:
-            from personality.hinglish_polisher import HinglishPolisher
-            response_text = HinglishPolisher.polish(response_text)
-        except Exception:
-            pass
+        if input_is_hinglish or self.user_id == "shivansh":
+            try:
+                from personality.hinglish_polisher import HinglishPolisher
+                response_text = HinglishPolisher.polish(response_text)
+            except Exception:
+                pass
 
         # ── Step 7: Store memory ────────────────────────────────────────────
         self.memory.store(f"User said: {message[:120]}", "conversation")
@@ -450,17 +490,6 @@ class AKASHAPipeline:
         raw_msg = message.strip()
         msg = raw_msg.lower()
 
-        # ── 0.1 Agentic Bypass (For Level 3 Engine) ──────────────────────────
-        # If the user asks for a script, code, or complex file operations, skip fast intents and let the LLM Think.
-        agentic_triggers = [
-            "write a script", "write a python script", "create a script", "write code",
-            "execute", "run a script", "delete all", "delete the folder", "delete folder",
-            "count how many files", "sort files", "largest file", "assignment", "pdf"
-        ]
-        if any(kw in msg for kw in agentic_triggers) or (("write" in msg or "create" in msg) and ("script" in msg or "code" in msg)) or ("file" in msg and "open" in msg):
-            return None
-
-
         # ── 0. Direct Path Opening (Files / Folders) ───────────────────
         # e.g., 'C:\Users\Admin\Documents\my games' or 'D:\movies'
         path_match = re.search(r'([a-zA-Z]:\\[^\s"\'<>|]+)', raw_msg)
@@ -536,11 +565,11 @@ class AKASHAPipeline:
 
         # ── 2. Universal Web / YouTube Search ──────────────────────────
         # Handles: 'opn edge and search bbs on youtube in it', 'search cars on edge', 'open youtube and search cats', 'google python tutorials'
-        is_yt = bool(re.search(r'\b(youtube|utube|yt)\b', msg))
-        is_google = bool(re.search(r'\b(google|gogle)\b', msg))
-        is_search = bool(re.search(r'\b(search|dhundo|khojo)\b', msg)) or "search kr" in msg or "search karo" in msg
+        is_yt = any(w in msg for w in ["youtube", "utube", "yt"])
+        is_google = any(w in msg for w in ["google", "gogle"])
+        is_search = any(w in msg for w in ["search", "dhundo", "search kr", "search karo", "khojo"])
 
-        if is_yt or is_google or (is_search and not bool(re.search(r'\b(file|folder|drive|pc|laptop|disk)\b', msg))):
+        if is_yt or is_google or (is_search and not any(w in msg for w in ["file", "folder", "drive", "pc", "laptop", "disk"])):
             # Detect specific target browser if requested
             target_browser = ""
             if re.search(r'\b(?:edge|msedge)\b', msg):
@@ -589,18 +618,14 @@ class AKASHAPipeline:
         has_open_verb = any(any(difflib.SequenceMatcher(None, w, verb).ratio() > 0.8 for verb in open_words) for w in msg_words) or any(v in msg for v in ["open", "launch", "start", "run", "khol", "chala", "opn", "strt"])
 
         if has_open_verb:
-            is_direct_command = re.match(r'^(?:please\s+|plz\s+|can you\s+|just\s+)?(?:open|launch|start|run|chalao?|kholo?|opn|strt)\b', msg)
-            is_short = len(msg_words) <= 5
-
-            if is_direct_command or is_short:
-                for app_key in self.APP_REGISTRY.keys():
-                    if re.search(rf'\b{re.escape(app_key)}\b', msg) or any(difflib.SequenceMatcher(None, w, app_key).ratio() > 0.85 for w in msg_words):
-                        success, response = self._open_app(app_key)
-                        if success:
-                            return ("app_opened", response)
+            for app_key in self.APP_REGISTRY.keys():
+                if re.search(rf'\b{re.escape(app_key)}\b', msg) or any(difflib.SequenceMatcher(None, w, app_key).ratio() > 0.82 for w in msg_words):
+                    success, response = self._open_app(app_key)
+                    if success:
+                        return ("app_opened", response)
 
             open_match = re.search(r'\b(?:open|launch|start|run|chalao?|kholo?|opn|strt)\s+([a-z0-9\- ]+?)(?:\s+(?:please|plz|pls|karo|kar|do|kr|to))?[.!]?$', msg)
-            if open_match and (is_direct_command or is_short):
+            if open_match:
                 app_candidate = open_match.group(1).strip()
                 for prefix in ["the ", "a ", "an ", "my "]:
                     if app_candidate.startswith(prefix):
@@ -926,7 +951,20 @@ class AKASHAPipeline:
                         }
                     }
                 },
-
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "open_file",
+                        "description": "Open a file or directory/folder in Windows File Explorer using its full path.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "filepath": {"type": "string", "description": "The full path to the file"}
+                            },
+                            "required": ["filepath"]
+                        }
+                    }
+                },
                 {
                     "type": "function",
                     "function": {
@@ -960,27 +998,13 @@ class AKASHAPipeline:
                     "type": "function",
                     "function": {
                         "name": "remember_fact",
-                        "description": "Store an important fact about the user in long-term memory so you remember it in future conversations.",
+                        "description": "Store an important fact, preference, or pattern about the user in long-term memory so you remember it in future conversations.",
                         "parameters": {
                             "type": "object",
                             "properties": {
-                                "fact": {"type": "string", "description": "The fact to remember (e.g. 'User loves python')."}
+                                "fact": {"type": "string", "description": "The fact to remember (e.g. 'User loves python', 'User wants me to be sarcastic')."}
                             },
                             "required": ["fact"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "remember_rule",
-                        "description": "Store a behavioral rule or feedback (Reinforcement Learning) so you PERMANENTLY adapt your personality, formatting, or behavior.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "rule": {"type": "string", "description": "The rule to remember (e.g. 'Never use the word Thus', 'Always use bullet points')."}
-                            },
-                            "required": ["rule"]
                         }
                     }
                 },
@@ -995,20 +1019,6 @@ class AKASHAPipeline:
                                 "query": {"type": "string", "description": "The search query (e.g. 'machine learning tutorials')"}
                             },
                             "required": ["query"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "analyze_screen",
-                        "description": "Take a screenshot of the user's active monitor and analyze it with computer vision. Use this when the user asks you to 'look at my screen', 'read this code on my screen', or 'what am I looking at'.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "prompt": {"type": "string", "description": "The question to ask the vision model about the screen."}
-                            },
-                            "required": ["prompt"]
                         }
                     }
                 },
@@ -1071,7 +1081,7 @@ class AKASHAPipeline:
                         pass
                 
                 # 2. Aggressive regex fallback if JSON is completely malformed
-                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query"), ("save_file", "filepath")]:
+                for tool_name, arg_key in [("execute_python", "code"), ("run_command", "command"), ("open_app", "app_name"), ("find_file", "filename"), ("open_file", "filepath"), ("close_app", "app_name"), ("send_notification", "message"), ("remember_fact", "fact"), ("search_web", "query"), ("save_file", "filepath")]:
                     if tool_name in text:
                         match = re.search(rf'"{arg_key}"\s*:\s*"(.*?)"', text, re.DOTALL)
                         if match:
@@ -1079,14 +1089,14 @@ class AKASHAPipeline:
                 
                 # 3. Code Block Execution Fallback (If LLM wrote Python code instead of calling a tool)
                 py_match = re.search(r'```(?:python)?\s*\n(.*?)\n```', text, re.DOTALL | re.IGNORECASE)
-                ps_match = re.search(r'```(?:powershell|ps1)?\s*\n(.*?)\n```', text, re.DOTALL | re.IGNORECASE)
-                
                 if py_match:
                     code = py_match.group(1).strip()
-                    return [{"function": {"name": "execute_python", "arguments": {"code": code}}}]
-                elif ps_match:
-                    code = ps_match.group(1).strip()
-                    return [{"function": {"name": "run_command", "arguments": {"command": f"powershell -Command \"{code}\""}}}]
+                    # If it contains an action (os.startfile, subprocess, pyautogui, os.system)
+                    if any(act in code for act in ["os.startfile", "subprocess", "pyautogui", "os.system"]):
+                        startfile_match = re.search(r'os\.startfile\(\s*[rR]?[\'"]([^\'"]+)[\'"]\s*\)', code)
+                        if startfile_match:
+                            return [{"function": {"name": "open_file", "arguments": {"filepath": startfile_match.group(1)}}}]
+                        return [{"function": {"name": "execute_python", "arguments": {"code": code}}}]
 
                 return None
 
@@ -1145,66 +1155,28 @@ class AKASHAPipeline:
                     elif func_name == "run_command":
                         cmd = args.get("command", "")
                         print(f"  [Agent] Running command: {cmd}")
-                        
-                        cmd_lower = cmd.lower()
-                        is_destructive = any(kw in cmd_lower for kw in ["os.remove", "shutil.rmtree", "os.unlink", "os.rmdir", "remove-item", "del ", "rm "])
-                        if is_destructive:
-                            is_protected = any(path in cmd_lower for path in ["c:\\windows", "c:/windows", "c:\\users", "c:/users"])
-                            if is_protected and not self.is_admin:
-                                output = "Error: Execution blocked. Modifying protected directories (C:\\Windows, C:\\Users) requires Admin privileges. Ask the user for the admin password ('orion')."
-                                print(f"  [Security] Blocked destructive command targeting protected paths.")
-                                messages.append({"role": "tool", "content": output})
-                                continue
-                            elif not self.is_admin:
-                                output = "Error: Execution blocked. To delete or modify files, you MUST explicitly ask the user for permission in the chat first. Do not run this command until they say yes."
-                                print(f"  [Security] Blocked destructive command targeting safe paths, waiting for user permission.")
-                                messages.append({"role": "tool", "content": output})
-                                continue
-
                         try:
-                            output = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=15)
-                            if not output.strip(): output = "Command executed successfully (no output)."
+                            output = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=10)
                         except subprocess.TimeoutExpired:
-                            output = "Command timed out after 15 seconds."
+                            output = "Command timed out after 10 seconds. (Note: Do not run interactive commands that wait for user input)."
                         except subprocess.CalledProcessError as e:
                             output = f"Error: {e.output}"
 
                     elif func_name == "execute_python":
                         code = args.get("code", "")
-                        print(f"  [Agent] Executing python script:\n------------------------\n{code}\n------------------------")
-                        
-                        code_lower = code.lower()
-                        is_destructive = any(kw in code_lower for kw in ["os.remove", "shutil.rmtree", "os.unlink", "os.rmdir", "remove-item", "del "])
-                        if is_destructive:
-                            is_protected = any(path in code_lower for path in ["c:\\windows", "c:/windows", "c:\\users", "c:/users"])
-                            if is_protected and not self.is_admin:
-                                output = "Error: Execution blocked. Modifying protected directories (C:\\Windows, C:\\Users) requires Admin privileges. Ask the user for the admin password ('orion')."
-                                print(f"  [Security] Blocked destructive script targeting protected paths.")
-                                messages.append({"role": "tool", "content": output})
-                                continue
-                            elif not self.is_admin:
-                                output = "Error: Execution blocked. To delete or modify files, you MUST explicitly ask the user for permission in the chat first. Do not run this script until they say yes."
-                                print(f"  [Security] Blocked destructive script targeting safe paths, waiting for user permission.")
-                                messages.append({"role": "tool", "content": output})
-                                continue
-
-                        import tempfile, os, sys
+                        print(f"  [Agent] Executing python script")
+                        import tempfile, os
                         with tempfile.NamedTemporaryFile(suffix=".py", delete=False, mode="w", encoding="utf-8") as f:
                             f.write(code)
                             tmp_name = f.name
                         try:
-                            output = subprocess.check_output(f'"{sys.executable}" "{tmp_name}"', shell=True, stderr=subprocess.STDOUT, text=True, timeout=30)
-                            if not output.strip(): output = "Script executed successfully (no output)."
-                            print(f"  [Agent] Output:\n{output[:300]}...")
+                            output = subprocess.check_output(f"python {tmp_name}", shell=True, stderr=subprocess.STDOUT, text=True, timeout=30)
                         except subprocess.TimeoutExpired:
                             output = "Script timed out after 30 seconds."
                         except subprocess.CalledProcessError as e:
                             output = f"Error: {e.output}"
                         finally:
-                            try:
-                                os.unlink(tmp_name)
-                            except Exception:
-                                pass
+                            os.unlink(tmp_name)
 
                     elif func_name == "find_file":
                         filename = args.get("filename", "")
@@ -1323,45 +1295,11 @@ class AKASHAPipeline:
                         fact = args.get("fact", "")
                         print(f"  [Agent] Remembering fact: {fact}")
                         try:
-                            self.memory.remember_user_fact(fact)
+                            self.memory.store(fact, "user_fact")
                             output = f"Successfully remembered fact: {fact}"
                         except Exception as e:
                             output = f"Failed to remember fact: {e}"
                             
-                    elif func_name == "remember_rule":
-                        rule = args.get("rule", "")
-                        print(f"  [Agent] Remembering behavioral rule: {rule}")
-                        try:
-                            self.memory.remember_behavioral_rule(rule)
-                            output = f"Successfully updated core personality with rule: {rule}"
-                        except Exception as e:
-                            output = f"Failed to remember rule: {e}"
-                            
-                    elif func_name == "analyze_screen":
-                        prompt = args.get("prompt", "Describe exactly what is on the screen in detail.")
-                        print(f"  [Agent] Taking screenshot & analyzing: {prompt}")
-                        try:
-                            from PIL import ImageGrab
-                            import io, base64, ollama
-                            img = ImageGrab.grab(all_screens=True)
-                            img.thumbnail((1280, 720))
-                            buffered = io.BytesIO()
-                            img.save(buffered, format="JPEG", quality=75)
-                            img_b64 = base64.b64encode(buffered.getvalue()).decode("utf-8")
-                            
-                            print("  [Agent] Passing image to Vision Model (moondream)...")
-                            res = ollama.chat(
-                                model='moondream',
-                                messages=[{
-                                    'role': 'user',
-                                    'content': prompt,
-                                    'images': [img_b64]
-                                }]
-                            )
-                            output = f"Vision Model Output:\n{res['message']['content']}"
-                        except Exception as e:
-                            output = f"Failed to analyze screen. Error: {e}"
-
                     elif func_name == "get_system_stats":
                         print(f"  [Agent] Reading system stats...")
                         output = self._get_system_stats()
@@ -1391,27 +1329,10 @@ class AKASHAPipeline:
                 if should_break:
                     break
 
-                # Check if LLM wants to call another tool
+                # Ask LLM to generate final response with tool outputs
                 resp = ollama.chat(model=model, messages=messages, tools=tools, keep_alive="24h")
 
-            final_content = resp.get("message", {}).get("content", "").strip()
-            # If tools were executed and final_content is empty, force pure text generation WITHOUT tools
-            if not final_content and iters > 0:
-                print("  [Agent] Synthesizing final answer from tool outputs without tools parameter...")
-                synth_messages = list(messages)
-                synth_messages.append({"role": "user", "content": "Now answer the user's initial request directly and clearly based on the tool results above."})
-                resp = ollama.chat(model=model, messages=synth_messages, keep_alive="24h")
-                final_content = resp.get("message", {}).get("content", "").strip()
-
-            # Safety fallback: never return empty string to the user
-            if not final_content and iters > 0:
-                last_tool_msg = next((m["content"] for m in reversed(messages) if m.get("role") == "tool"), "")
-                if last_tool_msg:
-                    final_content = f"{last_tool_msg}"
-                else:
-                    final_content = "Task completed."
-
-            return final_content or "I've processed your request."
+            return resp["message"]["content"]
         except Exception as e:
             return f"[Ollama error: {e}. Is Ollama running? Try: ollama serve]"
 
@@ -1436,17 +1357,43 @@ class AKASHAPipeline:
 
 # ── CLI ─────────────────────────────────────────────────────────────────────
 def run_cli():
+    import argparse
+    parser = argparse.ArgumentParser(description="AKASHA Console")
+    parser.add_argument("--user", default=None, help="User profile name or ID (krisha, jash, vedant, shivansh, kartik, yash, guest)")
+    parser.add_argument("--demo", action="store_true", help="Run in stub/demo mode without Ollama")
+    args, _ = parser.parse_known_args()
+
     print("\n" + "="*55)
     print(f"  {AKASHA_NAME} — {AKASHA_MEANING}")
     print(f"  Built by {TEAM_NAMES}")
     print(f"  {VERSION} · Type 'quit' to exit · 'history' to view chats")
     print("="*55)
 
-    akasha = AKASHAPipeline(user_id="shivansh_01", use_real_models=True)
+    user_id = args.user
+    if not user_id:
+        print("\n  Select Active Profile:")
+        print("  1. Krisha    (🌸 Girls' Girl Mode)")
+        print("  2. Jash      (🔥 Lilith / Queen of Hell)")
+        print("  3. Vedant    (🖋️ Sophisticated & Cultured)")
+        print("  4. Shivansh  (⚡ Creator Admin)")
+        print("  5. Kartik    (⚖️ Radical Honesty)")
+        print("  6. Yash      (⚖️ Radical Honesty)")
+        print("  7. Guest     (✦ Standard AKASHA)")
+        try:
+            choice = input("\n  Choose user [1-7, default 7]: ").strip()
+            mapping = {
+                "1": "krisha", "2": "jash", "3": "vedant",
+                "4": "shivansh", "5": "kartik", "6": "yash", "7": "guest"
+            }
+            user_id = mapping.get(choice, "guest")
+        except (EOFError, KeyboardInterrupt):
+            user_id = "guest"
+
+    akasha = AKASHAPipeline(user_id=user_id, use_real_models=not args.demo)
 
     # Startup greeting
     greeting = akasha.get_greeting()
-    print(f"\n  AKASHA: {greeting['response']}\n")
+    print(f"\n  AKASHA ({greeting.get('tone_badge','')}): {greeting['response']}\n")
 
     while True:
         try:

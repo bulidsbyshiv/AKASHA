@@ -3,31 +3,56 @@
   "version": "0.1.0",
   "description": "AKASHA — The only AI that tells you the truth.",
   "main": "main.js",
-  "author": "Shivansh and Team",
+  "author": "Panchtantra AI",
   "license": "MIT",
   "scripts": {
-    "start":      "electron .",
-    "build:win":  "electron-builder --win",
-    "build:mac":  "electron-builder --mac",
-    "build:linux":"electron-builder --linux"
+    "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:linux": "electron-builder --linux"
   },
   "build": {
-    "appId":       "ai.akasha.app",
+    "appId": "ai.akasha.app",
     "productName": "AKASHA",
-    "copyright":   "Built by Shivansh and Team",
-    "directories": { "output": "dist" },
-    "files": ["main.js","preload.js","ui/**/*","assets/**/*"],
+    "copyright": "Built by Panchtantra AI",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "ui/**/*",
+      "assets/**/*"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "assets/icon.ico"
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["x64","arm64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
       "icon": "assets/icon.icns",
       "category": "public.app-category.productivity"
     },
     "linux": {
-      "target": ["AppImage","deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "icon": "assets/icon.png"
     },
     "nsis": {
@@ -41,5 +66,8 @@
   "devDependencies": {
     "electron": "^28.0.0",
     "electron-builder": "^24.0.0"
+  },
+  "allowScripts": {
+    "electron@28.3.3": true
   }
 }

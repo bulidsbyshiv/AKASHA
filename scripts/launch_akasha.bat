@@ -2,8 +2,8 @@
 title AKASHA — Starting...
 
 :: ── Start the Python backend silently ──────────────────────────────
-cd /d "C:\Users\Admin\OneDrive\Documents\akasha"
-start /B "" ".venv\Scripts\python.exe" -m uvicorn akasha_core.api.main:app --host 0.0.0.0 --port 8000 > data\akasha_backend.log 2>&1
+cd /d "C:\Users\vedan\Desktop\AKASHA-main"
+start /B "" ".venv\Scripts\python.exe" -m uvicorn akasha_core.api.main:app --host 0.0.0.0 --port 8000
 
 :: ── Wait for the backend to be ready ───────────────────────────────
 echo Waiting for AKASHA backend...
@@ -15,8 +15,8 @@ if errorlevel 1 goto wait_loop
 echo AKASHA backend is ready!
 
 :: ── Launch the Electron UI ─────────────────────────────────────────
-cd /d "C:\Users\Admin\OneDrive\Documents\akasha\akasha_electron"
-call npx electron .
+cd /d "C:\Users\vedan\Desktop\AKASHA-main\akasha_electron"
+call node_modules\.bin\electron.cmd "C:\Users\vedan\Desktop\AKASHA-main\akasha_electron"
 
 :: ── When the UI closes, shut down the backend ──────────────────────
 echo Shutting down AKASHA backend...

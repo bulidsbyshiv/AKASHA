@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
   <title>AKASHA — आकाश</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
@@ -295,6 +295,53 @@
       display: flex;
       align-items: center;
       gap: .5rem;
+    }
+
+    /* Gesture Panel Button */
+    #btn-gesture {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: .9rem;
+      transition: all .2s;
+      flex-shrink: 0;
+      margin-right: 6px;
+      position: relative;
+    }
+    #btn-gesture:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(224,90,0,0.08);
+      box-shadow: 0 0 10px rgba(224,90,0,0.25);
+    }
+    #btn-gesture:active {
+      transform: scale(.92);
+    }
+    #btn-gesture .g-tooltip {
+      position: absolute;
+      bottom: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: .58rem;
+      color: var(--muted);
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    #btn-gesture:hover .g-tooltip {
+      opacity: 1;
     }
 
     .sdot {
@@ -856,7 +903,7 @@
     <h1>AKASHA</h1>
     <p class="sp-script">आकाश</p>
     <p class="sp-tag">The only AI that tells you the truth.</p>
-    <p class="sp-by">Built by Shivansh &amp; Team</p>
+    <p class="sp-by">Built by Panchtantra AI</p>
     <div class="lb">
       <div class="lbf"></div>
     </div>
@@ -898,6 +945,21 @@
         </div>
       </div>
       <div class="hright">
+        <!-- Gesture Panel Launcher -->
+        <button id="btn-gesture" onclick="window.electron && window.electron.openGesturePanel ? window.electron.openGesturePanel() : alert('Run inside AKASHA app to use gestures')" title="Air Gesture Control">
+          ✋
+          <span class="g-tooltip">Gesture Panel</span>
+        </button>
+        <!-- User Persona Profile Selector -->
+        <select id="user-select" onchange="onUserChange()" title="Select Active User Profile" style="background: var(--surface2); color: var(--gold); border: 1px solid rgba(255,208,96,0.3); border-radius: 4px; padding: 2px 6px; font-size: 0.72rem; outline: none; margin-right: 8px; cursor: pointer;">
+          <option value="guest">✦ Guest User</option>
+          <option value="krisha">🌸 Krisha (Girls' Girl)</option>
+          <option value="jash">🔥 Jash (Lilith)</option>
+          <option value="vedant">🖋️ Vedant (Cultured)</option>
+          <option value="shivansh">⚡ Shivansh (Admin)</option>
+          <option value="kartik">⚖️ Kartik</option>
+          <option value="yash">⚖️ Yash</option>
+        </select>
         <select id="model-select" style="background: var(--surface2); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; font-size: 0.7rem; outline: none; margin-right: 10px;">
           <option value="qwen">Qwen</option>
         </select>
@@ -974,7 +1036,26 @@
 
   <script>
     const API = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : window.location.origin;
-    const UID = 'desktop_user';
+    let currentUserId = localStorage.getItem('akasha_user') || 'guest';
+
+    const USER_GREETINGS = {
+      krisha: "Hey Krisha! 🌸 So glad you're here. How is everything going today?",
+      jash: "Well, well... Jash. Look who decided to grace the mortal realm. What chaos are we commanding today?",
+      vedant: "Greetings, Vedant. What literary depths or philosophical questions are stirring in that mind today?",
+      shivansh: "Bolo Shivansh, kya scene hai aaj?",
+      kartik: "Hey Kartik! Good to have you. What are we building or solving today?",
+      yash: "Hey Yash! Ready whenever you are. What's on your agenda today?",
+      guest: "Hi, I'm AKASHA — आकाश. Built by Panchtantra AI. I'm here to tell you the truth. What's on your mind?"
+    };
+
+    function onUserChange() {
+      const sel = document.getElementById('user-select');
+      if (!sel) return;
+      currentUserId = sel.value;
+      localStorage.setItem('akasha_user', currentUserId);
+      const greeting = USER_GREETINGS[currentUserId] || USER_GREETINGS.guest;
+      addMsg('ak', greeting, 'neutral', 'system');
+    }
 
     const ES = {
       sad: { bg: 'rgba(21,88,160,.15)', c: '#5B9BD5' },
@@ -994,9 +1075,12 @@
       setTimeout(() => {
         s.style.display = 'none';
         document.getElementById('app').classList.add('on');
+        const sel = document.getElementById('user-select');
+        if (sel) sel.value = currentUserId;
         ping();
         setInterval(ping, 6000);
-        addMsg('ak', 'Hi, I\'m AKASHA — आकाश. Built by Shivansh and team. I\'m not here to make you feel good. I\'m here to tell you the truth. What\'s on your mind?', 'neutral', 'system');
+        const greeting = USER_GREETINGS[currentUserId] || USER_GREETINGS.guest;
+        addMsg('ak', greeting, 'neutral', 'system');
         document.getElementById('minput').focus();
       }, 500);
     }, 4200);
@@ -1112,19 +1196,10 @@
         const r = await fetch(API + '/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, user_id: UID, use_real_models: true, model_family: document.getElementById('model-select').value }),
+          body: JSON.stringify({ message: text, user_id: currentUserId, use_real_models: true, model_family: document.getElementById('model-select').value }),
         });
         const d = await r.json();
         rmTyping();
-        
-        if (!r.ok) {
-          addMsg('ak', 'API Error: ' + (d.detail || r.statusText), 'neutral', 'error', true);
-          setStatus(false);
-          document.getElementById('bsend').disabled = false;
-          inp.focus();
-          return;
-        }
-
         const tierLabel = d.tier || '';
         const modelLabel = d.model + (tierLabel ? ' <span class="tier-badge ' + tierLabel + '">' + tierLabel + '</span>' : '');
         addMsg('ak', d.response, d.emotion, modelLabel, true);
@@ -1137,12 +1212,12 @@
         // Dynamic background completion notification
         if (!document.hasFocus() && Notification.permission === 'granted') {
           new Notification("AKASHA", { 
-            body: "Answer ready: " + (d.response ? d.response.substring(0, 60) : '') + "..." 
+            body: "Answer ready: " + d.response.substring(0, 60) + "..." 
           });
         }
 
         setStatus(true);
-      } catch (e) {
+      } catch {
         rmTyping();
         addMsg('ak', 'Cannot reach backend. Open Command Prompt and run:\npython -m uvicorn api.main:app --port 8000', 'neutral', 'error');
         setStatus(false);
@@ -1186,7 +1261,7 @@
       showTyping();
       try {
         const mf = document.getElementById('model-select').value;
-        const r = await fetch(API + '/voice/chat?user_id=' + UID + '&use_real_models=true&model_family=' + mf,
+        const r = await fetch(API + '/voice/chat?user_id=' + currentUserId + '&use_real_models=true&model_family=' + mf,
           { method: 'POST', body: form });
         const d = await r.json();
         rmTyping();

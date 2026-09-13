@@ -7,12 +7,18 @@ __pycache__/
 # Data and Databases
 data/chroma_db/
 data/*.json
+data/**/*.json
+data/profiles/
 data/*.log
 
-# Logs
+# Logs & temp outputs
 akasha_backend.log
 *.log
+gs_*.txt
 
 # Electron / Node
 akasha_electron/node_modules/
 akasha_electron/dist/
+
+# IDE / Editor
+.vscode/

@@ -40,7 +40,10 @@ class MemorySystem:
     def _get_profile_path(self) -> str:
         import os
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        return os.path.join(base_dir, "data", "user_profile.json")
+        safe_id = "".join(c for c in str(self.user_id).lower() if c.isalnum() or c in ("-", "_")) or "guest"
+        profiles_dir = os.path.join(base_dir, "data", "profiles")
+        os.makedirs(profiles_dir, exist_ok=True)
+        return os.path.join(profiles_dir, f"{safe_id}.json")
 
     def _load_profile(self) -> dict:
         import os, json
@@ -51,17 +54,41 @@ class MemorySystem:
                     return json.load(f)
             except Exception:
                 pass
-        return {
-            "name": "Shivansh",
-            "role": "Creator of AKASHA (Admin)",
-            "device": "ASUS ROG Strix G16 Laptop (Intel Core i7-14650HX, NVIDIA RTX 5050 Laptop GPU, 16GB RAM)",
-            "about": "Shivansh is the creator and developer of AKASHA — an honest, agentic on-device AI assistant.",
-            "facts": [
-                "Creator and Admin of AKASHA",
-                "Uses an ASUS ROG Strix G16 Gaming Laptop"
-            ],
-            "behavioral_rules": []
-        }
+        
+        # Check backwards-compatible legacy path for Shivansh
+        safe_id = "".join(c for c in str(self.user_id).lower() if c.isalnum() or c in ("-", "_"))
+        if "shivansh" in safe_id:
+            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            legacy_path = os.path.join(base_dir, "data", "user_profile.json")
+            if os.path.exists(legacy_path):
+                try:
+                    with open(legacy_path, "r", encoding="utf-8") as f:
+                        return json.load(f)
+                except Exception:
+                    pass
+
+        try:
+            try:
+                from personality.honesty_layer import get_user_profile
+            except ImportError:
+                from akasha_core.personality.honesty_layer import get_user_profile
+            cfg = get_user_profile(self.user_id)
+            profile_data = {
+                "name": cfg["name"],
+                "role": cfg["role"],
+                "about": cfg["short_desc"],
+                "facts": [f"Tone mode: {cfg['tone_badge']}"]
+            }
+            if cfg["id"] == "shivansh":
+                profile_data["device"] = "ASUS ROG Strix G16 Laptop (Intel Core i7-14650HX, NVIDIA RTX 5050 Laptop GPU, 16GB RAM)"
+            return profile_data
+        except Exception:
+            return {
+                "name": str(self.user_id).capitalize(),
+                "role": "User",
+                "about": "User of AKASHA",
+                "facts": []
+            }
 
     def _save_profile(self, profile: dict):
         import os, json
@@ -82,40 +109,23 @@ class MemorySystem:
             print(f"  [Memory] Added permanent fact to profile: {fact}")
         return self.store(fact, category="user_fact")
 
-    def remember_behavioral_rule(self, rule: str):
-        profile = self._load_profile()
-        rules = profile.setdefault("behavioral_rules", [])
-        if rule not in rules:
-            rules.append(rule)
-            self._save_profile(profile)
-            print(f"  [Memory] Added permanent behavioral rule: {rule}")
-        return self.store(rule, category="behavioral_rule")
-
     def get_profile_summary(self) -> str:
         p = self._load_profile()
-        name = p.get("name", "Shivansh")
-        role = p.get("role", "Creator of AKASHA (Admin)")
-        device = p.get("device", "ASUS ROG Strix G16")
+        name = p.get("name", self.user_id)
+        role = p.get("role", "User")
         facts = p.get("facts", [])
-        rules = p.get("behavioral_rules", [])
         
         lines = [
-            "USER PROFILE (ALWAYS ACTIVE):",
+            "USER PROFILE (ACTIVE):",
             f"- Name: {name}",
             f"- Role: {role}",
-            f"- Device/Hardware: {device}"
         ]
+        if p.get("device"):
+            lines.append(f"- Device/Hardware: {p['device']}")
         if facts:
             lines.append("- Facts about the User:")
             for f in facts[-8:]:
                 lines.append(f"  * {f}")
-                
-        if rules:
-            lines.append("\nREINFORCEMENT LEARNING - BEHAVIORAL RULES (CRITICAL):")
-            lines.append("You MUST obey these rules learned from past user feedback:")
-            for r in rules[-10:]:
-                lines.append(f"  * {r}")
-                
         return "\n".join(lines)
 
     def _make_id(self, text: str) -> str:
