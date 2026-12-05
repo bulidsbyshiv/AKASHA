@@ -5,16 +5,22 @@ Install for real use: pip install chromadb sentence-transformers
 """
 
 import hashlib
+import os
+import sys
+import uuid
 from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import config
 
 
 class _StubCollection:
     """Mimics ChromaDB so you can test without installing anything."""
     def __init__(self): self._store = {}
+    def count(self): return len(self._store)
     def add(self, documents, metadatas, ids):
         for doc, meta, id_ in zip(documents, metadatas, ids):
             self._store[id_] = {"doc": doc, "meta": meta}
-        print(f"  [MemoryDB] Stored {len(ids)} chunk(s).")
     def query(self, query_texts, n_results=3):
         items = list(self._store.values())[-n_results:]
         return {"documents": [[i["doc"] for i in items]],
@@ -26,22 +32,51 @@ class MemorySystem:
         self.user_id   = user_id
         self.timestamp = datetime.now().isoformat()
 
+        self.client = None
         if use_real_db:
-            import chromadb
-            self.client     = chromadb.PersistentClient(path="./data/chroma_db")
-            self.collection = self.client.get_or_create_collection(
-                name=f"user_{user_id}",
-                metadata={"hnsw:space": "cosine"}
-            )
+            try:
+                import chromadb
+                self.client     = chromadb.PersistentClient(path=config.CHROMA_DIR)
+                self.collection = self.client.get_or_create_collection(
+                    name=self._collection_name(),
+                    metadata={"hnsw:space": "cosine"}
+                )
+            except Exception as e:
+                print(f"[MemorySystem] ChromaDB unavailable ({e.__class__.__name__}: {e}) — using in-RAM memory.")
+                self.client = None
+                self.collection = _StubCollection()
         else:
             print("[MemorySystem] Running in stub mode — no real DB needed.")
             self.collection = _StubCollection()
 
+    def _collection_name(self) -> str:
+        safe = "".join(c for c in str(self.user_id).lower() if c.isalnum() or c in "-_") or "guest"
+        return f"user_{safe}"[:60].ljust(3, "_")
+
+    def wipe(self) -> int:
+        """Erase this user's long-term memory (vector store + profile facts)."""
+        n = 0
+        try:
+            if self.client is not None:
+                n = self.collection.count()
+                self.client.delete_collection(self._collection_name())
+                self.collection = self.client.get_or_create_collection(
+                    name=self._collection_name(), metadata={"hnsw:space": "cosine"})
+            else:
+                n = len(getattr(self.collection, "_store", {}))
+                self.collection = _StubCollection()
+        except Exception as e:
+            print(f"  [Memory] wipe error: {e}")
+        profile = self._load_profile()
+        n += len(profile.get("facts", []))
+        profile["facts"] = []
+        self._save_profile(profile)
+        return n
+
     def _get_profile_path(self) -> str:
         import os
-        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         safe_id = "".join(c for c in str(self.user_id).lower() if c.isalnum() or c in ("-", "_")) or "guest"
-        profiles_dir = os.path.join(base_dir, "data", "profiles")
+        profiles_dir = os.path.join(config.DATA_DIR, "profiles")
         os.makedirs(profiles_dir, exist_ok=True)
         return os.path.join(profiles_dir, f"{safe_id}.json")
 
@@ -129,7 +164,8 @@ class MemorySystem:
         return "\n".join(lines)
 
     def _make_id(self, text: str) -> str:
-        return hashlib.md5((text + self.timestamp).encode()).hexdigest()[:12]
+        # uuid suffix: the same sentence said twice in one session no longer collides
+        return hashlib.md5(text.encode()).hexdigest()[:8] + "-" + uuid.uuid4().hex[:8]
 
     def store(self, text: str, category: str = "conversation"):
         if category in ["user_fact", "profile", "fact"]:
@@ -153,7 +189,10 @@ class MemorySystem:
 
     def recall(self, query: str, top_k: int = 3) -> list:
         try:
-            results  = self.collection.query(query_texts=[query], n_results=top_k)
+            count = self.collection.count() if hasattr(self.collection, "count") else top_k
+            if not count:
+                return []
+            results  = self.collection.query(query_texts=[query], n_results=min(top_k, count))
             memories = results["documents"][0] if results["documents"] else []
             print(f"  [Memory] Recalled {len(memories)} memory/memories.")
             return memories

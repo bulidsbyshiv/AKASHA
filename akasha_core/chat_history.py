@@ -10,7 +10,11 @@ import json
 import os
 from datetime import datetime
 
-HISTORY_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "akasha_chats.json")
+try:
+    import config as _cfg
+    HISTORY_FILE = os.path.join(_cfg.DATA_DIR, "akasha_chats.json")
+except ImportError:
+    HISTORY_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "akasha_chats.json")
 
 
 def load_history() -> list:

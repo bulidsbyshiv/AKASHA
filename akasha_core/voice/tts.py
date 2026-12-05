@@ -1,0 +1,171 @@
+"""
+AKASHA — Emotional text-to-speech (edge-tts).
+
+AKASHA's mood decides HOW she sounds:
+    caring/soft  → slower, lower, quieter      cheerful → faster, brighter
+    firm         → steady, slightly lower      cold     → clipped, low
+    playful      → quick, bright               warm     → relaxed, a touch brighter
+Hindi (Devanagari) text uses a Hindi voice; English/Hinglish uses an Indian-English voice.
+
+edge-tts needs internet (Microsoft's neural voices). If it fails, AKASHA falls
+back to the offline Windows voice (pyttsx3 / SAPI), so she never goes mute.
+"""
+
+import asyncio
+import ntpath
+import os
+import re
+import sys
+import tempfile
+import threading
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import config
+
+# style → (rate, pitch, volume)
+STYLES = {
+    "neutral":  ("+0%",  "+0Hz",  "+0%"),
+    "cheerful": ("+8%",  "+6Hz",  "+0%"),
+    "warm":     ("-3%",  "+2Hz",  "+0%"),
+    "soft":     ("-10%", "-4Hz",  "-8%"),
+    "firm":     ("+0%",  "-3Hz",  "+0%"),
+    "cold":     ("+5%",  "-8Hz",  "-5%"),
+    "playful":  ("+6%",  "+5Hz",  "+0%"),
+}
+
+_EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍]+")
+
+
+def clean_for_speech(text: str, max_chars: int = 700) -> str:
+    t = text or ""
+    t = re.sub(r"```.*?```", " (code shown on screen) ", t, flags=re.DOTALL)
+    t = re.sub(r"`([^`]*)`", r"\1", t)
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)               # markdown links
+    t = re.sub(r"https?://\S+", "a link", t)
+    t = re.sub(r"[A-Za-z]:\\[^\s]+", lambda m: ntpath.basename(m.group(0)), t)   # read file names, not paths
+    t = re.sub(r"^\s*[-*•]\s+", "", t, flags=re.MULTILINE)
+    t = re.sub(r"^\s*#+\s*", "", t, flags=re.MULTILINE)
+    t = re.sub(r"\|", " ", t)
+    t = t.replace("**", "").replace("__", "").replace("*", "")
+    t = _EMOJI_RE.sub("", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t) > max_chars:                                         # cut at a sentence boundary
+        cut = max(t.rfind(". ", 0, max_chars), t.rfind("? ", 0, max_chars), t.rfind("! ", 0, max_chars))
+        t = t[: cut + 1 if cut > max_chars // 2 else max_chars] + " … the rest is on screen."
+    return t
+
+
+def pick_voice(text: str) -> str:
+    dev = sum(1 for c in text if "ऀ" <= c <= "ॿ")
+    return config.TTS_VOICE_HI if dev > max(3, len(text) * 0.15) else config.TTS_VOICE_EN
+
+
+async def _edge(text: str, voice: str, rate: str, pitch: str, volume: str) -> bytes:
+    import edge_tts
+    comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=volume)
+    buf = bytearray()
+    async for chunk in comm.stream():
+        if chunk.get("type") == "audio":
+            buf.extend(chunk["data"])
+    return bytes(buf)
+
+
+def _run_async(coro):
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    box = {}
+    th = threading.Thread(target=lambda: box.setdefault("r", asyncio.run(coro)))
+    th.start()
+    th.join()
+    return box.get("r")
+
+
+def _sapi_wav(text: str) -> bytes:
+    """
+    Offline Windows voice → WAV bytes. Uses SAPI directly with COM objects created in the CALLING
+    thread. (pyttsx3 caches one engine per process; reusing it from another API/reminder thread
+    deadlocks — verified on Windows 11 with two overlapping requests.)
+    """
+    fd, path = tempfile.mkstemp(prefix="akasha_tts_", suffix=".wav")
+    os.close(fd)
+    try:
+        if sys.platform == "win32":
+            import pythoncom
+            import win32com.client
+            pythoncom.CoInitialize()
+            try:
+                stream = win32com.client.Dispatch("SAPI.SpFileStream")
+                stream.Format.Type = 22                      # SAFT22kHz16BitMono
+                stream.Open(path, 3)                         # SSFMCreateForWrite
+                voice = win32com.client.Dispatch("SAPI.SpVoice")
+                voice.AudioOutputStream = stream
+                voice.Rate = 1
+                voice.Speak(text)
+                stream.Close()
+                del voice, stream
+            finally:
+                pythoncom.CoUninitialize()
+        else:
+            import pyttsx3
+            eng = pyttsx3.init()
+            eng.setProperty("rate", 175)
+            eng.save_to_file(text, path)
+            eng.runAndWait()
+        with open(path, "rb") as f:
+            data = f.read()
+        if len(data) < 100:
+            raise RuntimeError("offline voice produced no audio")
+        return data
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def synthesize(text: str, style: str = "neutral", voice: str = None):
+    """Returns (audio_bytes, mime) or (None, None)."""
+    spoken = clean_for_speech(text)
+    if not spoken:
+        return None, None
+    rate, pitch, volume = STYLES.get(style, STYLES["neutral"])
+    try:
+        data = _run_async(_edge(spoken, voice or pick_voice(spoken), rate, pitch, volume))
+        if data:
+            return data, "audio/mpeg"
+    except Exception as e:
+        print(f"[TTS] edge-tts failed ({e.__class__.__name__}: {e}) — using offline voice")
+    try:
+        return _sapi_wav(spoken), "audio/wav"
+    except Exception as e:
+        print(f"[TTS] offline voice failed too: {e}")
+        return None, None
+
+
+_speak_lock = threading.Lock()
+
+
+def speak(text: str, style: str = "neutral") -> bool:
+    """Speak out loud on this PC (blocking). Used by the voice assistant and reminders."""
+    data, mime = synthesize(text, style)
+    if not data:
+        return False
+    ext = ".mp3" if mime == "audio/mpeg" else ".wav"
+    path = os.path.join(tempfile.gettempdir(), f"akasha_say_{threading.get_ident()}{ext}")
+    with _speak_lock:
+        with open(path, "wb") as f:
+            f.write(data)
+        try:
+            from tools.winapi import play_audio
+            play_audio(path)
+            return True
+        except Exception as e:
+            print(f"[TTS] playback failed: {e}")
+            return False
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass

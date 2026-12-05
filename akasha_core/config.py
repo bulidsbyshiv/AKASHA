@@ -1,0 +1,87 @@
+"""
+AKASHA — Central configuration.
+
+Every module reads paths and model names from here, so nothing depends on the
+folder AKASHA was launched from. Any value can be overridden without touching
+code by creating  data/settings.json  e.g.
+
+    { "CHAT_MODEL": "qwen2.5:7b", "VISION_MODEL": "qwen2.5vl:3b",
+      "WHISPER_MODEL": "small", "WATCHER_ENABLED": true }
+"""
+
+import json
+import os
+import sys
+
+IS_WINDOWS = sys.platform == "win32"
+
+# ── Paths ────────────────────────────────────────────────────────────────────
+CORE_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(CORE_DIR)
+DATA_DIR = os.environ.get("AKASHA_DATA_DIR") or os.path.join(ROOT_DIR, "data")
+os.makedirs(DATA_DIR, exist_ok=True)
+
+MOOD_FILE      = os.path.join(DATA_DIR, "akasha_mood.json")
+ADMIN_FILE     = os.path.join(DATA_DIR, "admin_auth.json")
+CONTACTS_FILE  = os.path.join(DATA_DIR, "contacts.json")
+SLANG_FILE     = os.path.join(DATA_DIR, "slang_rules.json")
+CHROMA_DIR     = os.path.join(DATA_DIR, "chroma_db")
+AUDIT_LOG      = os.path.join(DATA_DIR, "security_audit.log")
+SETTINGS_FILE  = os.path.join(DATA_DIR, "settings.json")
+SCREENSHOT_DIR = os.path.join(DATA_DIR, "screenshots")
+
+HOME = os.path.expanduser("~")
+
+# ── Models (Ollama) ──────────────────────────────────────────────────────────
+OLLAMA_URL    = "http://127.0.0.1:11434"
+CHAT_MODEL    = "qwen2.5:7b"        # main brain, supports tool calling
+FAST_MODEL    = "qwen2.5:7b"        # used for short background jobs (notifications)
+VISION_MODEL  = "qwen2.5vl:3b"      # screen / photo understanding (ollama pull qwen2.5vl:3b)
+NUM_CTX       = 8192                # context window for the LLM
+KEEP_ALIVE    = "24h"
+LLM_TIMEOUT   = 120                 # seconds
+
+# ── Voice ────────────────────────────────────────────────────────────────────
+WHISPER_MODEL   = "small"           # tiny/base/small/medium. 'small' is the sweet spot for Hindi
+WHISPER_DEVICE  = "auto"            # auto → cuda if it works, else cpu
+TTS_VOICE_EN    = "en-IN-NeerjaNeural"   # Indian-English female (reads Hinglish well)
+TTS_VOICE_HI    = "hi-IN-SwaraNeural"    # Hindi female (for Devanagari text)
+WAKE_WORDS      = ["akasha", "aakasha", "akaasha", "akash", "aakash", "akasa", "आकाश", "आकाशा"]
+FOLLOWUP_WINDOW = 8.0               # seconds you can keep talking without the wake word
+
+# ── Screen awareness ────────────────────────────────────────────────────────
+WATCHER_ENABLED        = True
+WATCHER_INTERVAL       = 20         # seconds between active-window checks
+WATCHER_CODING_MINUTES = 15         # coding this long continuously → "need help?"
+WATCHER_COOLDOWN       = 600        # min seconds between proactive pings
+
+# ── Security ─────────────────────────────────────────────────────────────────
+ADMIN_USER             = "shivansh"
+ADMIN_SESSION_MINUTES  = 30         # admin auto-logout after this much inactivity
+ADMIN_MAX_ATTEMPTS     = 3
+ADMIN_LOCKOUT_MINUTES  = 5
+CONFIRM_TIMEOUT        = 90         # seconds a pending "yes/no" confirmation stays valid
+
+
+def _apply_overrides():
+    if not os.path.exists(SETTINGS_FILE):
+        return
+    try:
+        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+            overrides = json.load(f)
+        mod = sys.modules[__name__]
+        for k, v in overrides.items():
+            if k.isupper() and hasattr(mod, k):
+                setattr(mod, k, v)
+    except Exception as e:
+        print(f"[Config] Could not read settings.json: {e}")
+
+
+_apply_overrides()
+os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+
+# ── Emotion ──────────────────────────────────────────────────────────────────
+# Rules are fast, offline and tuned for Hinglish. The transformer blend needs a
+# one-time internet download from HuggingFace — keep False for the demo.
+EMOTION_USE_MODEL = False
+_apply_overrides()

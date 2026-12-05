@@ -1,23 +1,41 @@
-ollama
-chromadb
-sentence-transformers
-streamlit
+# ── Core backend ───────────────────────────────────────────────────────────
 fastapi
 uvicorn
-transformers
-torch
 requests
-numpy
 python-multipart
-gTTS
-openai-whisper
-sentencepiece
-protobuf
-openai
-# ── Gesture Vision Module ──────────────────────────────────────────────────
+pydantic
+numpy
+psutil
+
+# ── Memory ─────────────────────────────────────────────────────────────────
+chromadb
+
+# ── Voice (speech-to-speech) ───────────────────────────────────────────────
+edge-tts            # emotional neural voices (needs internet)
+pyttsx3             # offline fallback voice
+faster-whisper      # speech-to-text, GPU or CPU, decodes browser audio itself
+sounddevice         # microphone for hands-free "Akasha…" mode
+
+# ── Documents & vision ─────────────────────────────────────────────────────
+pypdf
+python-docx
+python-pptx
+pillow
+
+# ── Windows automation ─────────────────────────────────────────────────────
+win11toast ; sys_platform == "win32"
+pycaw ; sys_platform == "win32"
+comtypes ; sys_platform == "win32"
+pyautogui
+
+# ── Gesture & face module (Vedant) ─────────────────────────────────────────
 mediapipe
 opencv-python
 websockets
-pyautogui
 pydirectinput
-win11toast
+
+# ── Optional / legacy (not needed by the v2 core) ──────────────────────────
+# ollama              # v2 talks to Ollama over HTTP directly
+# transformers torch  # only for EMOTION_USE_MODEL=True (≈2 GB)
+# openai-whisper      # replaced by faster-whisper
+# streamlit gTTS      # old ui/app.py prototype

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AKASHA Security Audit Report</title>
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        margin: 40px;
+    }
+    h1 {
+        color: #E05A00;
+        border-bottom: 2px solid #E05A00;
+        padding-bottom: 10px;
+    }
+    h2 {
+        color: #444;
+        margin-top: 30px;
+    }
+    h3 {
+        color: #555;
+    }
+    .status-fixed {
+        color: #2e7d32;
+        font-weight: bold;
+    }
+    .status-passed {
+        color: #1565c0;
+        font-weight: bold;
+    }
+    .status-na {
+        color: #757575;
+        font-weight: bold;
+    }
+    .status-failed {
+        color: #c62828;
+        font-weight: bold;
+    }
+    .section {
+        background: #f9f9f9;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        border-left: 5px solid #E05A00;
+    }
+    code {
+        background: #eee;
+        padding: 2px 5px;
+        border-radius: 3px;
+        font-family: Consolas, monospace;
+    }
+    .timestamp {
+        color: #888;
+        font-style: italic;
+        margin-bottom: 30px;
+    }
+</style>
+</head>
+<body>
+
+    <h1>AKASHA — Comprehensive Security Audit Report</h1>
+    <div class="timestamp">Generated on: September 29, 2026</div>
+
+    <h2>Part 1: Pre-Deployment Security & Best-Practices Audit</h2>
+    <p>A comprehensive pre-deployment security and best-practices audit on the AKASHA codebase. Below is the detailed breakdown of every check, its result, and the fixes applied.</p>
+
+    <div class="section">
+        <h3>1. Environment Variables</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">FIXED (was FAILED)</span></p>
+        <p><strong>Action Taken:</strong> The admin authentication logic in <code>akasha_core/main.py</code> previously hardcoded the password <code>"orion"</code> directly in the chat intent layer. Extracted this into a required environment variable <code>AKASHA_ADMIN_SECRET</code>. Added a startup validation check that will immediately crash the app with a clear error message if this secret is missing. To maintain backward compatibility during deployment testing, updated <code>launch_akasha.bat</code> to securely inject this environment variable before starting the backend.</p>
+    </div>
+
+    <div class="section">
+        <h3>2. Debug Code Removal</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">FIXED (was FAILED)</span></p>
+        <p><strong>Action Taken:</strong></p>
+        <ul>
+            <li>Removed the hardcoded <code>orion</code> admin password.</li>
+            <li>Ran a global grep scan for <code>console.log</code> and <code>console.error</code> in the <code>akasha_electron</code> UI and found none.</li>
+            <li>Verified that <code>uvicorn</code> in <code>launch_akasha.bat</code> starts without the <code>--reload</code> development flag.</li>
+            <li>A global scan for <code>TODO|FIXME|HACK</code> and test-only endpoints returned completely clean.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h3>3. Error Handling</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">FIXED (was FAILED)</span></p>
+        <p><strong>Action Taken:</strong></p>
+        <ul>
+            <li>Removed raw exceptions that were being returned directly to the client via <code>raise HTTPException(500, str(e))</code>.</li>
+            <li>Implemented a global <code>@app.exception_handler(Exception)</code> in <code>api/main.py</code>. Any unhandled exception now generates a correlation ID, logs the full stack trace server-side, and returns a sanitized generic error to the client.</li>
+            <li>Fixed a localized error leak in <code>akasha_core/main.py</code> where the raw Ollama failure exception was sent back in the chat.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h3>4. Security Headers</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">FIXED (was FAILED)</span></p>
+        <p><strong>Action Taken:</strong> Added an async middleware to the FastAPI backend that intercepts every response and attaches <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: DENY</code>, <code>Strict-Transport-Security</code>, and a strict <code>Content-Security-Policy</code> restricting scripts to <code>'self'</code>.</p>
+    </div>
+
+    <div class="section">
+        <h3>5. Rate Limiting</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">FIXED (was FAILED)</span></p>
+        <p><strong>Action Taken:</strong> Because AKASHA uses the conversational <code>/chat</code> endpoint to authenticate admins, it was theoretically vulnerable to brute-force credential stuffing. Implemented an in-memory token-bucket rate limiter per IP address, restricting <code>/chat</code> to 15 requests per minute per IP.</p>
+    </div>
+
+    <div class="section">
+        <h3>6. CORS Configuration</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">FIXED (was FAILED)</span></p>
+        <p><strong>Action Taken:</strong> In <code>api/main.py</code>, <code>CORSMiddleware</code> was previously configured with wildcard origins. Hardened this by enforcing a strict whitelist of local UI domains covering standard Electron protocols.</p>
+    </div>
+
+    <div class="section">
+        <h3>7. Database & Network Security</h3>
+        <p><strong>Status:</strong> <span class="status-passed">PASSED</span></p>
+        <p><strong>Details:</strong> Verified that AKASHA's database (ChromaDB) operates completely locally using local files. The main FastAPI server correctly binds exclusively to <code>127.0.0.1:8000</code>, and the gesture WebSocket server explicitly binds to <code>localhost:8765</code>. No ports are exposed to the public internet.</p>
+    </div>
+
+    <hr style="margin: 40px 0; border: 0; border-top: 1px solid #ccc;">
+
+    <h2>Part 2: Deep Security Audit (Critical Paths)</h2>
+    <p>A specialized audit addressing Authentication, Payment Logic, and Input Handling. Since AKASHA is a local desktop application utilizing local LLMs and vector stores rather than a cloud SaaS platform, several enterprise web vulnerabilities do not technically apply. However, critical vulnerabilities in input handling were found and resolved.</p>
+
+    <div class="section">
+        <h3>1. INPUT HANDLING (File Uploads)</h3>
+        <p><strong>Status:</strong> <span class="status-fixed">⚠️ VULNERABILITY FOUND & FIXED</span></p>
+        <p><strong>The Vulnerability (Unrestricted File Upload & DoS):</strong> In the voice processing endpoints, the system was taking the exact file extension provided by the client and reading the entire file directly into RAM at once using <code>file.file.read()</code>.</p>
+        <p><strong>Exploit Scenario:</strong></p>
+        <ul>
+            <li><strong>Memory Exhaustion (DoS):</strong> A malicious local script could hit the <code>/voice/chat</code> endpoint and upload a 5GB dummy file. Python would attempt to load all 5GB into RAM simultaneously, instantly crashing the AKASHA backend (Out of Memory).</li>
+            <li><strong>Extension Spoofing:</strong> An attacker could upload an executable file, which could be leveraged in exploit chains if placed in a predictable temp directory.</li>
+        </ul>
+        <p><strong>The Exact Fix:</strong> Rewrote the upload logic in both endpoints to enforce a strict whitelist of audio extensions (<code>.wav, .mp3, .ogg</code> etc.) and a hard 10MB memory limit. It now aborts immediately with an <code>HTTP 413 Payload Too Large</code> error if exceeded, preventing server crashes.</p>
+    </div>
+
+    <div class="section">
+        <h3>2. INPUT HANDLING (XSS & SQLi)</h3>
+        <p><strong>Status:</strong> <span class="status-passed">✅ SECURE</span></p>
+        <p><strong>SQL Injection:</strong> AKASHA uses local ChromaDB (vector embeddings) and local JSON files for memory storage, making SQL injection impossible.</p>
+        <p><strong>XSS (Cross-Site Scripting):</strong> Audited the Electron frontend. When rendering chat messages, the code safely uses <code>textContent</code> rather than <code>innerHTML</code>. This means that even if a user (or the AI) generates malicious scripts, the browser safely renders them as raw text. The application is immune to DOM-based XSS.</p>
+    </div>
+
+    <div class="section">
+        <h3>3. AUTHENTICATION & AUTHORIZATION (IDOR & JWT)</h3>
+        <p><strong>Status:</strong> <span class="status-passed">✅ SECURE BY ARCHITECTURE</span></p>
+        <p><strong>Architecture Note:</strong> AKASHA operates on <code>127.0.0.1</code> (localhost). It is not exposed to the public internet, meaning there is no remote multi-user isolation.</p>
+        <p><strong>IDOR (Insecure Direct Object Reference):</strong> The endpoints accept <code>user_id</code> parameters. Because the system is bound to <code>localhost</code>, the only actor who can hit these endpoints is the local user. Real "Admin" authorization is heavily secured via the newly implemented <code>AKASHA_ADMIN_SECRET</code> environment variable.</p>
+        <p><strong>JWT & Password Resets:</strong> Not applicable to this architecture.</p>
+    </div>
+
+    <div class="section">
+        <h3>4. PAYMENT LOGIC</h3>
+        <p><strong>Status:</strong> <span class="status-na">➖ NOT APPLICABLE</span></p>
+        <p>There is no billing, pricing, or payment webhook logic in the AKASHA codebase.</p>
+    </div>
+
+    <p style="text-align: center; margin-top: 50px; font-weight: bold; color: #2e7d32;">
+        CONCLUSION: The AKASHA backend is now heavily fortified against denial-of-service attacks, file-handling exploits, and debug leaks. It is fully ready for deployment.
+    </p>
+
+</body>
+</html>

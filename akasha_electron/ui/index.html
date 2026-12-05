@@ -984,7 +984,9 @@
 
     <div id="ebar">
       <span style="color:var(--muted)">Mood</span>
-      <span class="epill" id="epill" style="background:rgba(106,86,96,.2);color:#7A7068">NEUTRAL</span>
+      <span class="epill" id="epill" style="background:rgba(106,86,96,.2);color:#7A7068" title="Your detected emotion">NEUTRAL</span>
+      <span id="mlabel" title="AKASHA's own mood" style="font-size:.7rem;color:var(--gold);margin-left:6px">🎯 focused</span>
+      <span id="vstate" style="font-size:.68rem;color:var(--muted);margin-left:8px"></span>
       <div class="mmini">
         <div class="mseg">
           <div class="mlbl">W</div>
@@ -1012,8 +1014,9 @@
     <div id="suggestions">
       <div class="chip" onclick="useChip(this)">What can you do?</div>
       <div class="chip" onclick="useChip(this)">Open Chrome</div>
-      <div class="chip" onclick="useChip(this)">Find a file</div>
-      <div class="chip" onclick="useChip(this)">Close Notepad</div>
+      <div class="chip" onclick="useChip(this)">What's on my screen?</div>
+      <div class="chip" onclick="useChip(this)">Read my notifications</div>
+      <div class="chip" onclick="useChip(this)">Battery kitni hai?</div>
       <div class="chip" onclick="useChip(this)">Who are you?</div>
       <div class="chip" onclick="useChip(this)">Tell me a story</div>
     </div>
@@ -1022,7 +1025,9 @@
       <div class="irow">
         <textarea id="minput" rows="1" placeholder="Talk to AKASHA in Hindi or English…" oninput="ar(this)"
           onkeydown="hk(event)"></textarea>
-        <button class="ibtn" id="bvoice" onclick="tv()" title="Voice">🎤</button>
+        <button class="ibtn" id="bspeak" onclick="toggleSpeak()" title="Speak replies out loud">🔇</button>
+        <button class="ibtn" id="bhands" onclick="toggleHandsFree()" title="Hands-free: just say 'Akasha …'">🎙️</button>
+        <button class="ibtn" id="bvoice" onclick="tv()" title="Hold a voice message">🎤</button>
         <button class="ibtn" id="bsend" onclick="send()" title="Send">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
             stroke-linecap="round" stroke-linejoin="round">
@@ -1064,6 +1069,9 @@
       anxious: { bg: 'rgba(154,96,0,.15)', c: '#D4A050' },
       sarcasm: { bg: 'rgba(90,85,80,.15)', c: '#A09888' },
       rude: { bg: 'rgba(196,58,26,.15)', c: '#E07060' },
+      grateful: { bg: 'rgba(29,122,80,.15)', c: '#7FD1A8' },
+      apologetic: { bg: 'rgba(120,100,200,.15)', c: '#A898E0' },
+      confused: { bg: 'rgba(154,96,0,.15)', c: '#E0C070' },
       neutral: { bg: 'rgba(106,86,96,.2)', c: '#7A7068' },
     };
 
@@ -1176,7 +1184,64 @@
       document.getElementById('mw').style.width = (m.warmth * 100) + '%';
       document.getElementById('me').style.width = (m.energy * 100) + '%';
       document.getElementById('mp').style.width = (m.patience * 100) + '%';
+      if (m.label) document.getElementById('mlabel').textContent = (m.emoji || '') + ' ' + m.label;
     }
+
+    // ── v2: audio, speak toggle, confirmations, hands-free, live events ──────
+    let speakReplies = localStorage.getItem('akasha_speak') === '1';
+    function playAudio(d) {
+      if (!d || !d.audio_base64) return;
+      const a = new Audio('data:' + (d.audio_mime || 'audio/mpeg') + ';base64,' + d.audio_base64);
+      a.play().catch(e => console.error('TTS play failed:', e));
+    }
+    function renderSpeak() { document.getElementById('bspeak').textContent = speakReplies ? '🔊' : '🔇'; }
+    function toggleSpeak() { speakReplies = !speakReplies; localStorage.setItem('akasha_speak', speakReplies ? '1' : '0'); renderSpeak(); }
+
+    function addConfirm() {
+      const chat = document.getElementById('chat');
+      const row = document.createElement('div');
+      row.className = 'confirm-row';
+      row.style.cssText = 'display:flex;gap:8px;margin:4px 0 10px 44px';
+      ['Yes', 'No'].forEach(lbl => {
+        const b = document.createElement('button');
+        b.textContent = lbl === 'Yes' ? '✅ Yes' : '✖ No';
+        b.className = 'chip';
+        b.onclick = () => { document.querySelectorAll('.confirm-row').forEach(r => r.remove());
+                            document.getElementById('minput').value = lbl.toLowerCase(); send(); };
+        row.appendChild(b);
+      });
+      chat.appendChild(row); chat.scrollTop = chat.scrollHeight;
+    }
+
+    let handsFree = false;
+    async function toggleHandsFree() {
+      try {
+        const r = await fetch(API + '/assistant/' + (handsFree ? 'stop' : 'start') + '?user_id=' + currentUserId, { method: 'POST' });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || 'failed');
+        handsFree = !!d.running;
+        document.getElementById('bhands').classList.toggle('rec', handsFree);
+        document.getElementById('vstate').textContent = handsFree ? '🎙️ say "Akasha…"' : '';
+        addMsg('ak', handsFree ? 'Hands-free mode on. Just say "Akasha" and then your command. 🎙️' : 'Hands-free mode off.', 'neutral', 'system');
+      } catch (e) { addMsg('ak', 'Could not start hands-free mode: ' + e.message, 'neutral', 'error'); }
+    }
+
+    let lastEventTs = Date.now() / 1000;
+    async function pollEvents() {
+      try {
+        const r = await fetch(API + '/events/' + currentUserId + '?since=' + lastEventTs);
+        const d = await r.json();
+        for (const e of d.events || []) {
+          lastEventTs = Math.max(lastEventTs, e.ts);
+          if (e.kind === 'voice') { addMsg('u', '🎙️ ' + e.user); addMsg('ak', e.text, e.emotion, 'voice', true); }
+          else if (e.kind === 'voice_state' || e.kind === 'status') { document.getElementById('vstate').textContent = e.text; }
+          else { addMsg('ak', e.text, 'neutral', e.kind, true);
+                 if (!document.hasFocus() && Notification.permission === 'granted') new Notification('AKASHA', { body: e.text.substring(0, 120) }); }
+        }
+      } catch (e) { /* backend down — ping() shows that */ }
+    }
+    setInterval(pollEvents, 2000);
+    setTimeout(renderSpeak, 0);
 
     async function send() {
       const inp = document.getElementById('minput');
@@ -1196,7 +1261,7 @@
         const r = await fetch(API + '/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, user_id: currentUserId, use_real_models: true, model_family: document.getElementById('model-select').value }),
+          body: JSON.stringify({ message: text, user_id: currentUserId, use_real_models: true, model_family: document.getElementById('model-select').value, speak: speakReplies }),
         });
         const d = await r.json();
         rmTyping();
@@ -1204,10 +1269,8 @@
         const modelLabel = d.model + (tierLabel ? ' <span class="tier-badge ' + tierLabel + '">' + tierLabel + '</span>' : '');
         addMsg('ak', d.response, d.emotion, modelLabel, true);
         upMood(d.mood);
-        if (d.audio_base64) {
-          const audio = new Audio("data:audio/mp3;base64," + d.audio_base64);
-          audio.play().catch(e => console.error("TTS play failed:", e));
-        }
+        playAudio(d);
+        if (d.pending) addConfirm();
 
         // Dynamic background completion notification
         if (!document.hasFocus() && Notification.permission === 'granted') {
@@ -1269,15 +1332,14 @@
           const msgs = document.querySelectorAll('.msg.u');
           if (msgs.length) msgs[msgs.length - 1].querySelector('.bub').textContent = '🎤 ' + d.transcribed_text;
         }
-        addMsg('ak', d.response, d.emotion, d.model);
+        if (!r.ok) throw new Error(d.detail || 'voice failed');
+        addMsg('ak', d.response, d.emotion, d.model, true);
         upMood(d.mood);
-        if (d.audio_base64) {
-          const audio = new Audio("data:audio/mp3;base64," + d.audio_base64);
-          audio.play().catch(e => console.error("TTS play failed:", e));
-        }
-      } catch {
+        playAudio(d);
+        if (d.pending) addConfirm();
+      } catch (e) {
         rmTyping();
-        addMsg('ak', 'Voice failed. Check backend is running.', 'neutral', 'error');
+        addMsg('ak', 'Voice failed: ' + (e && e.message ? e.message : 'check the backend is running.'), 'neutral', 'error');
       }
     }
 

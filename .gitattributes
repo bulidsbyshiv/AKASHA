@@ -1,0 +1,3 @@
+# cmd.exe needs CRLF in batch files: with LF-only endings `goto`/`call :label` break and lines get split.
+*.bat text eol=crlf
+*.cmd text eol=crlf

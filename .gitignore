@@ -10,6 +10,10 @@ data/*.json
 data/**/*.json
 data/profiles/
 data/*.log
+data/live_test_report.txt
+*.db
+*.db-shm
+*.db-wal
 
 # Logs & temp outputs
 akasha_backend.log
@@ -19,6 +23,7 @@ gs_*.txt
 # Electron / Node
 akasha_electron/node_modules/
 akasha_electron/dist/
+node_modules/
 
 # IDE / Editor
 .vscode/
