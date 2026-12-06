@@ -46,7 +46,8 @@ def _pretty_app(primary_id: str) -> str:
     name = parts[-1] if parts else pid
     known = {"msedge": "Edge", "chrome": "Chrome", "whatsappdesktop": "WhatsApp", "5319275a": "WhatsApp",
              "teams": "Teams", "mstsc": "Remote Desktop", "outlook": "Outlook", "skypeapp": "Skype",
-             "telegramdesktop": "Telegram", "discord": "Discord", "securityhealthui": "Windows Security"}
+             "telegramdesktop": "Telegram", "discord": "Discord", "securityhealthui": "Windows Security",
+             "nvapp": "NVIDIA", "securitycenter": "Windows Security", "screensketch": "Snipping Tool"}
     return known.get(name.lower(), name)
 
 
@@ -124,13 +125,19 @@ def _normalize_phone(p: str) -> str:
 
 
 def lookup_contact(name: str):
-    """Returns (display_name, phone) or (None, None)."""
-    if re.fullmatch(r"[+\d\s\-]{10,16}", (name or "").strip()):
-        return name.strip(), _normalize_phone(name)
+    """Returns (display_name, phone) or (None, None). 'vedant' finds 'vedant purohit' if it's the only Vedant."""
+    raw = (name or "").strip()
+    if re.fullmatch(r"[+\d\s\-]{10,16}", raw):
+        return raw, _normalize_phone(raw)
     contacts = load_contacts()
-    key = (name or "").lower().strip()
+    key = re.sub(r"^(?:my|to)\s+", "", raw.lower()).strip()
     if key in contacts:
         return key, _normalize_phone(contacts[key])
+    words = key.split()
+    partial = [c for c in contacts if words and (all(w in c.split() for w in words) or
+                                                  all(w in key.split() for w in c.split()))]
+    if len(partial) == 1:
+        return partial[0], _normalize_phone(contacts[partial[0]])
     m = difflib.get_close_matches(key, contacts.keys(), n=1, cutoff=0.75)
     if m:
         return m[0], _normalize_phone(contacts[m[0]])
@@ -157,10 +164,12 @@ def add_contact(args, ctx):
       risk=CONFIRM, always_confirm=True,
       summary=lambda a: f"send WhatsApp to {a.get('contact')}: \"{a.get('message')}\"")
 def send_whatsapp(args, ctx):
-    name, phone = lookup_contact(args.get("contact", ""))
+    who = (args.get("contact") or "").strip()
+    name, phone = lookup_contact(who)
     if not phone:
-        return ToolResult(False, f"I don't have a number for '{args.get('contact')}'. "
-                                 f"Say: add contact {args.get('contact')} <number>.")
+        return ToolResult(False, f"I don't have {who.title()}'s number saved yet, so I haven't sent anything. "
+                                 f"Tell me the number (e.g. 98xxxxxxxx) and I'll save it and send the message.",
+                          {"need_phone": who, "message": args.get("message", "")})
     text = urllib.parse.quote(args.get("message", ""))
     used_desktop = False
     if IS_WINDOWS:
@@ -206,49 +215,111 @@ def send_email(args, ctx):
 _reminders = []
 
 
-def _fire(message: str, ctx):
+def _alarm_sound(times: int = 3):
     try:
-        toast("⏰ AKASHA reminder", message)
+        import winsound
+        wav = os.path.join(os.environ.get("WINDIR", r"C:\\Windows"), "Media", "Alarm01.wav")
+        for _ in range(times):
+            if os.path.exists(wav):
+                winsound.PlaySound(wav, winsound.SND_FILENAME)
+            else:
+                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+                time.sleep(1)
     except Exception:
         pass
-    ctx.event("reminder", f"⏰ Reminder: {message}")
+
+
+def _fire(message: str, ctx, kind: str = "reminder"):
+    icon = {"alarm": "⏰ Alarm", "timer": "⏲️ Timer"}.get(kind, "⏰ Reminder")
+    try:
+        toast(f"{icon} — AKASHA", message)
+    except Exception:
+        pass
+    if kind in ("alarm", "timer") and IS_WINDOWS:
+        threading.Thread(target=_alarm_sound, daemon=True).start()
+    ctx.event("reminder", f"{icon}: {message}")
     speak = getattr(ctx.pipeline, "speak", None)
     if callable(speak):
         try:
-            speak(f"Reminder: {message}")
+            speak(f"{icon.split()[-1]}: {message}")
         except Exception:
             pass
 
 
-@tool("set_reminder", "Set a reminder. Give EITHER minutes from now OR a clock time like '17:30'.",
-      params={"message": ("string", "What to remind about"),
+def parse_clock(text: str, now: datetime = None):
+    """'9:57pm', '9.57 p.m.', '21:30', '7' → next datetime. Without am/pm, picks whichever comes first."""
+    now = now or datetime.now()
+    t = str(text).lower().replace(".", ":").replace(" ", "")
+    t = t.replace("a:m:", "am").replace("p:m:", "pm").replace("a:m", "am").replace("p:m", "pm")
+    m = re.match(r"(\d{1,2})(?::(\d{2}))?(am|pm)?", t)
+    if not m:
+        return None
+    h, mi, ampm = int(m.group(1)), int(m.group(2) or 0), m.group(3)
+    if h > 23 or mi > 59:
+        return None
+    if ampm:
+        h = h % 12 + (12 if ampm == "pm" else 0)
+        cands = [h]
+    elif h <= 12:
+        cands = [h % 12, h % 12 + 12]           # 9:57 → 09:57 or 21:57, whichever is next
+    else:
+        cands = [h]
+    best = None
+    for hh in cands:
+        when = now.replace(hour=hh, minute=mi, second=0, microsecond=0)
+        if when <= now:
+            when += timedelta(days=1)
+        if best is None or when < best:
+            best = when
+    return best
+
+
+@tool("set_reminder", "Set a reminder, alarm or timer. Give EITHER minutes from now OR a clock time like '21:57' / '9:57 pm'.",
+      params={"message": ("string", "What to remind about (or 'Alarm')"),
               "minutes": ("number", "Minutes from now"),
-              "at_time": ("string", "Clock time HH:MM (24h)")},
-      required=["message"], summary=lambda a: f"remind: {a.get('message')}")
+              "at_time": ("string", "Clock time, e.g. '21:57' or '9:57 pm'"),
+              "kind": ("string", "reminder, alarm or timer", ["reminder", "alarm", "timer"])},
+      required=["message"], summary=lambda a: f"{a.get('kind') or 'remind'}: {a.get('message')}")
 def set_reminder(args, ctx):
-    msg = args.get("message", "Reminder")
+    msg = (args.get("message") or "Reminder").strip()
+    kind = (args.get("kind") or "reminder").lower()
     now = datetime.now()
     when = None
     if args.get("minutes") not in (None, ""):
-        when = now + timedelta(minutes=float(args["minutes"]))
+        try:
+            when = now + timedelta(minutes=float(args["minutes"]))
+        except (TypeError, ValueError):
+            when = None
     elif args.get("at_time"):
-        m = re.match(r"(\d{1,2})[:.](\d{2})\s*(am|pm)?", str(args["at_time"]).lower())
-        if m:
-            h, mi = int(m.group(1)), int(m.group(2))
-            if m.group(3) == "pm" and h < 12:
-                h += 12
-            if m.group(3) == "am" and h == 12:
-                h = 0
-            when = now.replace(hour=h % 24, minute=mi, second=0, microsecond=0)
-            if when <= now:
-                when += timedelta(days=1)
+        when = parse_clock(args["at_time"], now)
     if not when:
-        return ToolResult(False, "When should I remind you? (e.g. 'in 10 minutes' or 'at 17:30')")
-    t = threading.Timer((when - now).total_seconds(), _fire, args=(msg, ctx))
+        return ToolResult(False, "When should I set it? (e.g. 'in 10 minutes' or 'at 9:57 pm')")
+    t = threading.Timer((when - now).total_seconds(), _fire, args=(msg, ctx, kind))
     t.daemon = True
     t.start()
-    _reminders.append({"message": msg, "when": when, "timer": t})
-    return ToolResult(True, f"Okay — I'll remind you to {msg} at {when.strftime('%I:%M %p')}.")
+    _reminders.append({"message": msg, "when": when, "timer": t, "kind": kind})
+    day = "" if when.date() == now.date() else " tomorrow"
+    clock = when.strftime("%I:%M %p").lstrip("0")
+    if kind == "alarm":
+        text = f"Alarm set for {clock}{day} ⏰ — I'll ring, show a notification and say it out loud."
+    elif kind == "timer":
+        mins = round((when - now).total_seconds() / 60, 1)
+        text = f"Timer started: {mins:g} minute(s), ends at {clock}."
+    else:
+        text = f"Okay — I'll remind you to {msg} at {clock}{day}."
+    text += " (Keep AKASHA running — reminders live in memory.)"
+    return ToolResult(True, text)
+
+
+@tool("list_reminders", "List the reminders/alarms that are still pending.", params={}, required=[],
+      summary=lambda a: "list reminders")
+def list_reminders(args, ctx):
+    now = datetime.now()
+    live = [r for r in _reminders if r["when"] > now and r["timer"].is_alive()]
+    if not live:
+        return ToolResult(True, "No pending reminders or alarms.")
+    return ToolResult(True, "Pending:\n" + "\n".join(
+        f"• {r['when'].strftime('%I:%M %p').lstrip('0')} — {r.get('kind', 'reminder')}: {r['message']}" for r in live))
 
 
 # ── Memory ───────────────────────────────────────────────────────────────────

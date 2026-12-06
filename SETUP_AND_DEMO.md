@@ -22,7 +22,17 @@ Then run the real-model check (≈3–5 min):
 .venv\Scripts\python scripts\live_test.py
 ```
 
-It runs 22 real scenarios against your Ollama model and saves `data\live_test_report.txt`. Fix or drop from the demo anything that shows ❌.
+It runs 30 real scenarios against your Ollama model and saves `data\live_test_report.txt`. Fix or drop from the demo anything that shows ❌.
+
+### Voice check (do this before the demo)
+
+```powershell
+.venv\Scripts\python scripts\voice_test.py
+```
+
+It checks each step separately: mic → recording with a level meter → speech recognition (it tests your GPU in a safe separate process and uses the CPU if the GPU can't run Whisper) → wake word → AKASHA's voice. Every ❌ prints its fix. If your mic isn't the default one, run it with `--device N` (it lists the numbers) and put `{"MIC_DEVICE": N}` in `data\settings.json`.
+
+In the app, after clicking 🎙️, the bars next to the mood line show your mic level, and AKASHA shows what it heard, even when you forgot to say "Akasha" first.
 
 ## 2. Start AKASHA
 
@@ -53,7 +63,10 @@ so the "need help with your code?" nudge appears after 1 minute in VS Code inste
 | 13 | Click 🎙️ → *"Akasha, what's the time?"* → *"and the date?"* | Hands-free Jarvis mode + follow-up without wake word |
 | 14 | *"Akasha, what's on my screen?"* | Vision model reads your screen |
 | 15 | `demo screen watcher` → click **Help me** on the notification | Proactive coding help that spots the error on screen |
-| 16 | `read my notifications` · `remind me to drink water in 1 minute` | Assistant features |
+| 16 | `read my notifications` · `set alarm at 9:57 pm` · `set a timer for 1 minute` | Assistant features (the alarm rings + speaks) |
+| 17 | `open youtube in brave` · `open brave and search youtube` → `bbs gta6` | Named browser + follow-up question |
+| 18 | `open my games folder` · `open notepad and write about you and save it on desktop` | Folders by name; types it, then saves through Notepad's own Save As |
+| 19 | `send a hi message on whatsapp to vedant` | Asks yes/no; asks for the number once if he isn't saved, then sends |
 
 Tip: keep a VS Code window open with a Python file that has an obvious error (e.g. `print("hi"` with a missing bracket) for steps 14–15.
 
@@ -85,10 +98,18 @@ Key talking points:
 
 Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (16 tests, no Ollama needed).
 
-## 5. Honest limitations (say these before an examiner finds them)
+## 5. Before the demo
+
+- Save the contacts you'll message: `add contact vedant 98xxxxxxxx`.
+- Set your browser once if you don't want the Windows default: `{"DEFAULT_BROWSER": "brave"}` in `data\settings.json`. AKASHA also remembers the browser you name ("… in brave") for the rest of the session.
+- Run `live_test.py` once more and read `data\live_test_report.txt`.
+
+## 6. Honest limitations (say these before an examiner finds them)
 
 - **Internet needed for:** web search, weather, edge-tts voices (falls back to the offline Windows voice), YouTube. Chat, OS control, files, vision, memory and speech-to-text run fully offline once the models are downloaded.
 - **WhatsApp sending** opens the chat with the message pre-filled and presses Enter. It relies on WhatsApp Desktop being logged in, and AKASHA tells you to glance at it to confirm it went through.
 - **Reading notifications** uses Windows' local notification database. It only sees apps that show Windows notifications.
 - **Brightness** only works on laptop screens, not external monitors.
-- **The 7B model** can still pick the wrong tool sometimes. The fast intents cover the demo commands so they don't depend on it.
+- **The 7B model** can still pick the wrong tool sometimes. The fast intents cover the demo commands so they don't depend on it. If the model claims it did something without actually doing it, AKASHA challenges it once, and if it still claims, AKASHA replaces the reply with an honest "I didn't actually do that".
+- **Reminders and alarms** live in memory, so they're lost if AKASHA is closed before they ring.
+- **Screen description** uses a small 3B vision model. It reads text and names apps well, but can miss details. AKASHA minimises its own window for half a second while it takes the screenshot.

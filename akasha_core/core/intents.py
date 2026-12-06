@@ -65,8 +65,24 @@ def _transliterate(t: str) -> str:
     return " ".join(DEVANAGARI.get(w.strip("।,.?!"), w) for w in t.split())
 
 
+# Frequent typos / speech-to-text spellings → the word the patterns expect.
+TYPOS = {"alarem": "alarm", "alaram": "alarm", "alrm": "alarm", "allarm": "alarm", "alram": "alarm",
+         "whatsap": "whatsapp", "watsapp": "whatsapp", "whatsaap": "whatsapp", "watsap": "whatsapp",
+         "whatapp": "whatsapp", "wattsapp": "whatsapp", "youtub": "youtube", "utube": "youtube",
+         "notpad": "notepad", "notepade": "notepad", "crome": "chrome", "chorme": "chrome", "brve": "brave",
+         "remaind": "remind", "remid": "remind", "fodler": "folder", "foldr": "folder", "desktp": "desktop",
+         "dekstop": "desktop", "screan": "screen", "scren": "screen", "notifiction": "notification",
+         "notifcations": "notifications", "msg": "message", "massage": "message", "mesage": "message",
+         "messege": "message", "batery": "battery", "battry": "battery", "volum": "volume", "opn": "open",
+         "oepn": "open", "plz": "please"}
+
+
+def _fix_typos(t: str) -> str:
+    return " ".join(TYPOS.get(w.lower(), w) for w in t.split(" "))
+
+
 def normalize(text: str) -> str:
-    t = _transliterate((text or "").strip())
+    t = _fix_typos(_transliterate((text or "").strip()))
     t = _LEAD.sub("", t)
     for _ in range(3):
         t = _POLITE.sub("", t)
@@ -127,6 +143,58 @@ def _math(t: str):
     return f"{m.group(1).strip()} = {val:,}" if isinstance(val, int) else f"{m.group(1).strip()} = {val}"
 
 
+# ── WhatsApp parsing ─────────────────────────────────────────────────────────
+_NO_MSG = {"", "a", "a message", "message", "msg", "a msg", "text", "a text", "whatsapp", "a whatsapp",
+           "whatsapp message", "a whatsapp message", "something"}
+
+
+def _clean_contact(c: str) -> str:
+    c = re.sub(r"^(?:to|my|ko)\s+", "", c.strip(), flags=re.IGNORECASE)
+    c = re.sub(r"\s+(?:on|via|in|pe|par)\s+whatsapp$", "", c, flags=re.IGNORECASE)
+    return c.strip(" .,:;-")
+
+
+def _clean_msg(m: str) -> str:
+    m = m.strip().strip('"').strip("'").strip()
+    m = re.sub(r"^(?:a|an)\s+", "", m, flags=re.IGNORECASE)
+    m = re.sub(r"\s+(?:message|msg|text)$", "", m, flags=re.IGNORECASE)
+    return "" if m.lower() in _NO_MSG else m
+
+
+def _whatsapp(t: str):
+    """Returns (contact, message) — message may be '' (then AKASHA asks for it) — or None."""
+    s = t.strip()
+    if not re.search(r"\b(whatsapp|message|msg|text|bhejo|bhej)\b", s, re.IGNORECASE):
+        return None
+    pats = [
+        # send a hi message on whatsapp to vedant purohit
+        (r"^(?:send|bhejo|bhej)\s+(.+?)\s+(?:on|via|through|in|using)\s+whatsapp\s+to\s+(.+)$", "mc"),
+        # send hi to vedant on whatsapp  /  send a message to vedant on whatsapp saying hi
+        (r"^(?:send|bhejo)\s+(?:a\s+)?(?:whatsapp\s+)?(?:message|msg|text)\s+to\s+(.+?)\s+(?:on\s+whatsapp\s+)?"
+         r"(?:saying|that says|that|ki|:|-)\s*(.+)$", "cm"),
+        (r"^(?:send|bhejo)\s+(.+?)\s+to\s+(.+?)\s+(?:on|via|in|pe|par)\s+whatsapp$", "mc"),
+        # whatsapp vedant: hi / message vedant saying hi
+        (r"^(?:whatsapp|message|msg|text)\s+(?!to\b)(.+?)(?:\s+on\s+whatsapp)?(?:\s+(?:saying|that says|that)|\s*[:\-])\s*(.+)$", "cm"),
+        # vedant ko whatsapp pe hi bhejo / vedant ko message bhejo ki hi
+        (r"^(.+?)\s+ko\s+(?:whatsapp\s+(?:pe|par)\s+)?(?:message|msg)\s+(?:bhejo|bhej do|kar do|karo)\s+(?:ki\s+)?(.+)$", "cm"),
+        (r"^(.+?)\s+ko\s+(?:whatsapp\s+(?:pe|par)\s+)?(.+?)\s+(?:bhejo|bhej do|send karo|send kar do|likh ke bhejo)$", "cm"),
+        # no message yet: send a whatsapp (message) to vedant
+        (r"^(?:send\s+)?(?:a\s+)?(?:whatsapp|message|msg|text)(?:\s+message)?\s+to\s+(.+?)(?:\s+(?:on|via)\s+whatsapp)?()$", "cm"),
+        (r"^(?:send\s+)?(?:a\s+)?(?:message|msg|text)\s+(?:on|via)\s+whatsapp\s+to\s+(.+?)()$", "cm"),
+    ]
+    for rx, order in pats:
+        m = re.match(rx, s, re.IGNORECASE)
+        if not m:
+            continue
+        a, b = m.group(1), m.group(2)
+        contact, msg = (b, a) if order == "mc" else (a, b)
+        contact, msg = _clean_contact(contact), _clean_msg(msg)
+        if not contact or len(contact) > 40 or contact.lower() in ("whatsapp", "him", "her", "them"):
+            continue
+        return contact, msg
+    return None
+
+
 # ── Main matcher ─────────────────────────────────────────────────────────────
 FILE_WORDS = r"(?:file|folder|pdf|ppt|pptx|doc|docx|document|presentation|resume|notes|photo|image|picture|video|excel|sheet)"
 NUM_WORDS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "pehla": 1, "pehli": 1, "dusra": 2,
@@ -139,8 +207,32 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     low = t.lower()
     if not low:
         return None
-    words = low.split()
     last_files = getattr(pipeline, "last_files", []) or []
+
+    # ── "… in brave" / "… on chrome" → remember the browser, match the rest
+    from tools.apps import BROWSER_RX, WEBSITES
+    browser = ""
+    bsfx = re.search(r"\s+(?:in|on|using|with|via)\s+" + BROWSER_RX + r"(?:\s+browser)?$", low)
+    if bsfx and len(low[:bsfx.start()].split()) >= 1:
+        browser = bsfx.group(1).replace("google ", "").replace("microsoft ", "")
+        low = low[:bsfx.start()].strip()
+        t = t[:bsfx.start()].strip()
+    bpre = re.match(BROWSER_RX + r"\s+(?:me|mein|pe|par)\s+(.+?)\s+(?:kholo|khol do|open karo|chalao|search karo)$", low)
+    if bpre:
+        browser = bpre.group(1).replace("google ", "").replace("microsoft ", "")
+        low = "open " + bpre.group(2)
+        t = low
+    words = low.split()
+
+    def _b(args: dict) -> dict:
+        if browser:
+            args["browser"] = browser
+        return args
+
+    # ── "again" / "phir se" → repeat the last action
+    if re.fullmatch(r"(?:do it |try |do that |once )?again|one more time|phir se|fir se|dobara|"
+                    r"(?:please )?repeat(?: that| it)?|once more|ek baar aur", low):
+        return Intent("custom", fn=lambda p: p.repeat_last(), name="repeat")
 
     # ── Direct path ("C:\Users\me\Desktop\notes.txt" / "D:\movies")
     # Only when the message IS the path or says "open/show …" — "delete C:\x.txt" must not open it.
@@ -210,7 +302,15 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     if re.search(r"\b(cpu|ram|gpu|battery|system stats|system status|pc stats|specs|temp|temperature|"
                  r"storage|disk space|memory usage|kitni battery|laptop garam|hardware)\b", low) \
             and not re.search(r"\bremember|yaad\b", low):
-        return Intent("tool", "get_system_stats", {}, name="stats")
+        focus = ""
+        if not re.search(r"\b(system stats|system status|pc stats|specs|hardware|sab kuch|everything|all)\b", low):
+            for key, rx in (("battery", r"battery|charge|charging"), ("gpu", r"\bgpu|graphics|vram"),
+                            ("ram", r"\bram\b|memory"), ("disk", r"storage|disk|space"),
+                            ("temp", r"temp|temperature|garam|hot"), ("cpu", r"\bcpu|processor")):
+                if re.search(rx, low):
+                    focus = key
+                    break
+        return Intent("tool", "get_system_stats", {"focus": focus}, name="stats")
 
     # ── Power
     if re.search(r"\b(cancel|abort|stop|ruk|rok)\b.*\b(shut ?down|restart)\b", low):
@@ -275,6 +375,25 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     if re.search(r"\b(what'?s|read|show)\b.*\bclipboard\b|\bwhat did i copy\b", low):
         return Intent("tool", "get_clipboard", {}, name="clipboard")
 
+    # ── Alarms / timers ("set alarm of 9:57pm today", "wake me up at 7", "alarm 9 baje", "5 minute ka timer")
+    TIME_RX = r"(\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?)"
+    DUR_RX = r"(\d+(?:\.\d+)?)\s*(sec|secs|second|seconds|min|mins|minute|minutes|hour|hours|hr|hrs|ghante|ghanta)\b"
+    if re.search(r"\b(alarm|timer|wake me)\b", low) and not re.search(r"\b(cancel|delete|remove|stop|band)\b", low):
+        dur = re.search(r"(?:\b(?:in|after|for|of)\s+)?" + DUR_RX, low)
+        if dur and (re.search(r"\btimer\b", low) or re.search(r"\b(in|after|baad)\b", low)):
+            num, unit = float(dur.group(1)), dur.group(2)
+            mins = num * (60 if unit.startswith(("h", "g")) else 1 / 60 if unit.startswith("s") else 1)
+            kind = "timer" if "timer" in low else "alarm"
+            return Intent("tool", "set_reminder", {"message": "Timer done" if kind == "timer" else "Alarm",
+                                                   "minutes": mins, "kind": kind}, name=kind)
+        clock = re.search(r"(\d{1,2}[:.]\d{2}\s*(?:am|pm|a\.m\.?|p\.m\.?)?|\d{1,2}\s*(?:am|pm|a\.m\.?|p\.m\.?)|"
+                          r"\d{1,2}(?=\s*(?:baje|o'?clock))|(?<=at )\d{1,2}\b|(?<=for )\d{1,2}\b|(?<=of )\d{1,2}\b)", low)
+        if clock and not re.search(r"\btimer\b", low):
+            return Intent("tool", "set_reminder", {"message": "Alarm", "at_time": clock.group(1).strip(), "kind": "alarm"},
+                          name="alarm")
+    if re.search(r"\b(my|pending|all|list|show)\b.*\b(reminders|alarms)\b|^(reminders|alarms)$", low):
+        return Intent("tool", "list_reminders", {}, name="reminders")
+
     # ── Reminders
     rm = re.search(r"\bremind me\s+(?:to\s+)?(.+?)\s+in\s+(\d+(?:\.\d+)?)\s*(min|minute|minutes|mins|hour|hours|hr|hrs|sec|seconds)\b", low) \
         or re.search(r"\bremind me in\s+(\d+(?:\.\d+)?)\s*(min|minute|minutes|mins|hour|hours|hr|hrs|sec|seconds)\s+(?:to\s+)?(.+)", low)
@@ -294,6 +413,9 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         if ":" not in when and "." not in when:
             when = re.sub(r"(\d+)", r"\1:00", when, count=1)
         return Intent("tool", "set_reminder", {"message": what.strip(), "at_time": when.strip()}, name="reminder")
+    rm = re.fullmatch(r"remind me (?:at|by)\s+" + TIME_RX + r"(?:\s+today)?", low)
+    if rm:
+        return Intent("tool", "set_reminder", {"message": "Reminder", "at_time": rm.group(1)}, name="reminder")
     rm = re.search(r"(\d+)\s*(minute|min|ghante|ghanta|hour)\s*(?:baad|me|mein)\s+(?:mujhe\s+)?(.+?)\s*(?:yaad dilana|yaad dila dena|remind karna)", low)
     if rm:
         mins = float(rm.group(1)) * (60 if rm.group(2).startswith(("g", "h")) else 1)
@@ -304,13 +426,36 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         or re.search(r"\bsave\s+([a-z][a-z ]{0,30}?)'?s?\s+number\s+(?:as\s+)?(\+?[\d\s\-]{10,16})$", low)
     if cm:
         return Intent("tool", "add_contact", {"name": cm.group(1).strip(), "phone": cm.group(2)}, name="contact")
-    wm = re.search(r"\b(?:send|bhej|bhejo)\s+(?:a\s+)?(?:whatsapp\s+)?(?:message|msg|text)?\s*to\s+([a-z0-9+ ]{2,30}?)\s+"
-                   r"(?:saying|that|ki|:|-)\s*(.+)$", t, re.IGNORECASE) \
-        or re.search(r"\bwhatsapp\s+([a-z0-9+]{2,20})\s+(?:that|saying|ki|:)?\s*(.+)$", t, re.IGNORECASE) \
-        or re.search(r"^([a-z]{2,20})\s+ko\s+(?:whatsapp\s+)?(?:message|msg)\s+(?:bhejo|bhej do|kar do|karo)\s+(?:ki\s+)?(.+)$", t, re.IGNORECASE)
-    if wm:
-        return Intent("tool", "send_whatsapp", {"contact": wm.group(1).strip(), "message": wm.group(2).strip()},
-                      name="whatsapp")
+    wa = _whatsapp(t)
+    if wa:
+        contact, msg = wa
+        if not msg:
+            return Intent("custom", fn=lambda p: p.ask_slot(
+                "send_whatsapp", {"contact": contact}, "message",
+                f"What should I say to {contact.title()} on WhatsApp?"), name="whatsapp_ask")
+        return Intent("tool", "send_whatsapp", {"contact": contact, "message": msg}, name="whatsapp")
+
+    # ── Browser compounds: "open brave and search youtube", "open chrome and play kesariya"
+    bc = re.match(r"^(?:open|launch|start|khol|kholo)\s+" + BROWSER_RX + r"(?:\s+browser)?\s+(?:and|aur|then|&)\s+(.+)$", low)
+    if bc:
+        browser = bc.group(1).replace("google ", "").replace("microsoft ", "")
+        low = bc.group(2).strip()
+        low = re.sub(r"^(?:go to|open|visit)\s+", "open ", low)
+        t = low
+        words = low.split()
+        if re.fullmatch(r"(?:open\s+)?([\w.-]+)", low) and (re.sub(r"^open\s+", "", low) in WEBSITES):
+            site = re.sub(r"^open\s+", "", low)
+            return Intent("tool", "open_app", _b({"app_name": site}), name="open_site")
+    bo = re.match(r"^(?:open|go to)\s+(youtube|google)\s+(?:and|then|aur)\s+(search|play|find|look up|watch)\s+(?:for\s+)?(.+)$", low)
+    if bo:
+        site, verb, q = bo.groups()
+        if verb in ("play", "watch") and site == "youtube":
+            return Intent("tool", "play_youtube", _b({"query": q}), name="youtube_play")
+        return Intent("tool", "search_in_browser", _b({"query": q, "site": site}), name="browser_search")
+    if re.fullmatch(r"(?:search|search on|open and search|search karo)\s+(youtube|google)|(youtube|google)\s+(?:pe\s+)?search(?: karo)?", low):
+        site = re.search(r"youtube|google", low).group(0)
+        args = _b({"site": site})
+        return Intent("custom", fn=lambda p: p.open_site_and_ask(site, args.get("browser", "")), name="open_site_ask")
 
     # ── YouTube play / browser search
     ym = re.search(r"^(?:play|chalao|bajao|laga|lagao)\s+(.+?)\s+(?:on|in|pe|par)\s+(?:youtube|yt)$", low) \
@@ -318,7 +463,7 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         or re.search(r"^(.+?)\s+(?:song|gaana|gana)\s+(?:chalao|bajao|lagao|play karo|laga do|chala do)$", low)
     if ym and not re.search(r"^(music|some music|it|pause|video)$", ym.group(1).strip()) \
             and not re.search(r"\b(game|with me|chess|along|role|cards|a match)\b", ym.group(1)):
-        return Intent("tool", "play_youtube", {"query": ym.group(1).strip()}, name="youtube_play")
+        return Intent("tool", "play_youtube", _b({"query": ym.group(1).strip()}), name="youtube_play")
     # "search the web: who won…", "search who won the world cup" → the LLM agent reads the results with
     # search_web and answers WITH a source. Only open a browser tab when the user names google/youtube
     # or asks for a plain (non-question) search.
@@ -342,8 +487,9 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
             return Intent("custom", fn=lambda p, q=q: p.web_answer(q), name="web_search")
     sm = re.search(r"^(?:search|find|look up|dhundo|search karo)\s+(?:for\s+)?(.+?)\s+(?:on|in|pe|par)\s+(youtube|yt|google)$", low) \
         or re.search(r"^(youtube|yt|google)\s+(?:pe|par|me|on)?\s*(.+?)\s*(?:search karo|search kar|dhundo)?$", low) \
+        or re.search(r"^(?:search|google|find|look up)\s+(?:for\s+)?(.+?)\s+(?:on|in)\s+(youtube|yt|google)$", low) \
         or (None if web_question else re.search(r"^(?:search|google)\s+(?:for\s+)?(.+)$", low))
-    if sm and not re.search(FILE_WORDS, low):
+    if sm and not re.search(FILE_WORDS, low) and not re.search(r"\b(web|internet|online)\b", low):
         g = sm.groups()
         if len(g) == 2 and g[0] in ("youtube", "yt", "google"):
             site, q = g
@@ -353,7 +499,7 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
             q, site = g[0], "google"
         site = "youtube" if site in ("youtube", "yt") else "google"
         if q and q not in ("youtube", "google", "it"):
-            return Intent("tool", "search_in_browser", {"query": q, "site": site}, name="browser_search")
+            return Intent("tool", "search_in_browser", _b({"query": q, "site": site}), name="browser_search")
 
     # ── Open previous search results ("open 2", "open the first one", "open it")
     om = re.match(r"^(?:open|khol|kholo)\s+(?:the\s+|number\s+|no\.?\s*|#)?(\d{1,2}|first|second|third|fourth|fifth|last|pehla|pehli|dusra|dusri|teesra|teesri)"
@@ -392,6 +538,23 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         if q and not re.search(r"\b(on youtube|on google|meaning|answer|job|way|reason)\b", q):
             return Intent("tool", "find_file", {"filename": q}, name="find_file")
 
+    # ── "save it on desktop (as about_me.txt)" → saves what AKASHA last wrote/typed
+    FOLDER_RX = r"(desktop|documents|downloads|pictures)"
+    svi = re.match(r"^(?:now\s+|ab\s+|also\s+|and\s+)?(?:save|store)\s+(?:it|this|that|the (?:note|notes|text|poem|story|essay|file|code))"
+                   r"(?:\s+(?:on|to|in|at|into)\s+(?:the\s+|my\s+)?" + FOLDER_RX + r")?(?:\s+(?:as|named|called)\s+['\"]?([\w\- .]+?)['\"]?)?$", low) \
+        or re.match(r"^(?:isko|ise|ye|yeh|isse)\s+" + FOLDER_RX + r"\s+(?:pe|par|mein|me)\s+save\s+(?:karo|kar do|kr do)()$", low)
+    if svi:
+        folder, name = svi.group(1) or "desktop", (svi.group(2) or "").strip()
+        return Intent("custom", fn=lambda p: p.save_last(folder, name), name="save_last")
+    wit = re.match(r"^(?:now\s+)?(?:write|type|put|likho)\s+(it|this|that|the notes?|the poem|the story|the essay|the code)\s+(?:in|on|into)\s+(notepad|word|wordpad)"
+                   r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in)\s+(?:the\s+|my\s+)?" + FOLDER_RX + r")?"
+                   r"(?:\s+(?:as|named)\s+['\"]?([\w\- .]+?)['\"]?)?)?$", low)
+    if wit:
+        app, folder, name = wit.group(2), wit.group(3), (wit.group(4) or "").strip()
+        saving = bool(re.search(r"\bsave\b", low))
+        return Intent("custom", fn=lambda p: p.write_last_in(app, (folder or "desktop") if saving else None, name),
+                      name="write_last")
+
     # ── Save file quickly: save a file called notes.txt with "hello"
     svm = re.search(r"(?:save|create|write|make)\s+(?:a\s+)?file\s+(?:on\s+(?:my\s+)?desktop\s+)?(?:called|named)?\s*"
                     r"['\"]?([^'\" ]+\.[a-z0-9]+)['\"]?\s*(?:with|containing|having)?\s*(?:content|text)?\s*['\"](.*)['\"]$",
@@ -401,10 +564,24 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
 
     # ── Compound: "open notepad and type/write …"
     cm2 = re.match(r"^(?:open|launch|start|khol|kholo)\s+(notepad|word|wordpad|vs ?code|code)\s+(?:and|aur|then)\s+"
-                   r"(type|write|likho|likh)\s+(.+)$", t, re.IGNORECASE)
+                   r"(type|write|likho|likh)\s+(.+?)"
+                   r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in)\s+(?:the\s+|my\s+)?(desktop|documents|downloads))?"
+                   r"(?:\s+(?:as|named)\s+['\"]?([\w\- .]+?)['\"]?)?)?$", t, re.IGNORECASE) \
+        or re.match(r"^(?:write|type|likho)\s+(?!it\b|this\b|that\b)(.+?)\s+(?:in|on|into)\s+(notepad|word|wordpad)"
+                    r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in)\s+(?:the\s+|my\s+)?(desktop|documents|downloads))?"
+                    r"(?:\s+(?:as|named)\s+['\"]?([\w\- .]+?)['\"]?)?)?$", t, re.IGNORECASE)
     if cm2 and pipeline is not None:
-        app, verb, content = cm2.group(1), cm2.group(2).lower(), cm2.group(3)
-        return Intent("custom", fn=lambda p: p.open_and_write(app, verb, content), name="open_and_write")
+        g = cm2.groups()
+        if len(g) == 5:
+            app, verb, content, folder, fname = g
+        else:
+            content, app, folder, fname = g
+            verb = "write"
+        verb = verb.lower()
+        saving = bool(re.search(r"\bsave\b", t[len(content):] if content in t else t, re.IGNORECASE))
+        save_to = (folder or "desktop").lower() if saving else None
+        return Intent("custom", fn=lambda p: p.open_and_write(app, verb, content, save_to, (fname or "").strip()),
+                      name="open_and_write")
 
     # ── Terminal commands ("run ipconfig", "run git status in terminal", "execute command dir")
     rc = re.match(r"^(?:run|execute)\s+(?:the\s+)?(?:command\s+)?['\"`]?(.+?)['\"`]?\s+(?:in|on|using)\s+(?:the\s+)?"
@@ -440,6 +617,12 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         if name and len(name.split()) <= 3 and " and " not in name:
             return Intent("tool", "close_app", {"app_name": name, "force": force}, name="close_app")
 
+    # ── Folders: "open my games folder", "screenshots folder kholo"
+    fo = re.match(r"^(?:open|khol|kholo|show|show me|go to)\s+(?:the\s+)?(.+?)\s+(?:folder|directory|dir)$", low) \
+        or re.match(r"^(?:mera\s+|meri\s+)?(.+?)\s+folder\s+(?:kholo|khol do|open karo|open kar do|dikhao)$", low)
+    if fo:
+        return Intent("tool", "open_folder", {"folder": fo.group(1).strip()}, name="open_folder")
+
     # ── Open app / website  ("open chrome", "opn chorme", "spotify kholo")
     target = None
     strict = False                               # "run"/"start" only open KNOWN apps
@@ -454,16 +637,21 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         if om2:
             target = om2.group(1)
     if target:
+        has_my = bool(re.match(r"^my\s+", target))
         target = re.sub(r"^(?:the|my|a|an)\s+|\s+(?:app|application)$", "", target).strip()
         if " and " in target or " aur " in target or " then " in target:
             return None                          # multi-step → let the LLM plan it
-        from tools.apps import resolve_alias, WEBSITES
+        from tools.apps import resolve_alias
         alias = resolve_alias(target)
         folder_alias = target in ("downloads", "desktop", "documents", "pictures", "videos", "music")
         if folder_alias:
             return Intent("tool", "open_file", {"filepath": target}, name="open_folder")
         if alias or target in WEBSITES or re.match(r"^[\w-]+\.(com|in|org|net|io|dev|ai)\b", target):
-            return Intent("tool", "open_app", {"app_name": alias or target}, name="open_app")
+            return Intent("tool", "open_app", _b({"app_name": alias or target}), name="open_app")
+        if browser:
+            return Intent("tool", "open_app", _b({"app_name": target}), name="open_in_browser")
+        if has_my and len(target.split()) <= 3:       # "open my games" → the folder/file, not some game app
+            return Intent("tool", "open_app", {"app_name": "my " + target}, name="open_mine")
         if not strict and len(target.split()) <= 3 and not re.search(r"\b(business|company|project|new|chat|conversation|discussion|"
                                                         r"story|game|career|journey|day|work|fresh)\b", target):
             return Intent("tool", "open_app", {"app_name": target}, name="open_app")

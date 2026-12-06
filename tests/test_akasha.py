@@ -180,6 +180,130 @@ class TestEmotionAccuracy(unittest.TestCase):
         self.assertGreaterEqual(acc, 0.85)
 
 
+class _Stub:
+    """Temporarily replace tool handlers with recorders (no real apps/browsers opened)."""
+    def __init__(self, **outputs):
+        import tools
+        self.tools, self.outputs, self.calls, self.saved = tools, outputs, [], {}
+
+    def __enter__(self):
+        from tools.base import ToolResult
+        for name, out in self.outputs.items():
+            self.saved[name] = self.tools.REGISTRY[name].handler
+            def h(args, ctx, _n=name, _o=out):
+                self.calls.append((_n, dict(args)))
+                return _o(args) if callable(_o) else ToolResult(True, _o)
+            self.tools.REGISTRY[name].handler = h
+        return self
+
+    def __exit__(self, *a):
+        for name, fn in self.saved.items():
+            self.tools.REGISTRY[name].handler = fn
+
+
+class TestScreenshotBugs(unittest.TestCase):
+    """Regressions for the bugs seen on the real PC (6 Dec)."""
+
+    def test_whatsapp_contact_not_parsed_as_to(self):
+        p = make("guest")
+        r = p.chat("send a hi message on whatsapp to vedant purohit")
+        self.assertTrue(r["pending"])
+        self.assertEqual(p.pending.args, {"contact": "vedant purohit", "message": "hi"})
+
+    def test_whatsapp_unknown_contact_asks_number_then_sends(self):
+        from tools.base import ToolResult
+        def send(args):
+            from tools.communication import lookup_contact
+            name, phone = lookup_contact(args["contact"])
+            if not phone:
+                return ToolResult(False, "no number", {"need_phone": args["contact"], "message": args["message"]})
+            return ToolResult(True, f"sent to {phone}")
+        p = make("guest")
+        with _Stub(send_whatsapp=send) as st:
+            p.chat("send hi to zorawar singh on whatsapp")
+            r = p.chat("yes")
+            self.assertIn("no number", r["response"])
+            r = p.chat("98765 43210")
+            self.assertIn("sent to 919876543210", r["response"])
+            self.assertEqual(st.calls[-1][1]["message"], "hi")
+
+    def test_open_site_in_named_browser(self):
+        p = make("guest")
+        with _Stub(open_app="Opened YouTube in Brave.") as st:
+            p.chat("open youtube in brave")
+            self.assertEqual(st.calls[0], ("open_app", {"app_name": "youtube", "browser": "brave"}))
+
+    def test_open_brave_search_youtube_then_query(self):
+        p = make("guest", ["MUST NOT BE USED"])
+        with _Stub(open_app="Opened YouTube in Brave.", search_in_browser="Searching YouTube for 'bbs gta6'.") as st:
+            r1 = p.chat("open brave and search youtube")
+            self.assertIn("What should I search for", r1["response"])
+            p.chat("bbs gta6")
+            self.assertEqual(st.calls[-1], ("search_in_browser", {"site": "youtube", "browser": "brave", "query": "bbs gta6"}))
+        self.assertEqual(p.llm.calls, [])            # never fell through to the LLM (no invented results)
+
+    def test_open_my_games_folder(self):
+        p = make("guest")
+        with _Stub(open_folder="Opened the folder My Games.") as st:
+            p.chat("open my games folder")
+            self.assertEqual(st.calls[0], ("open_folder", {"folder": "my games"}))
+
+    def test_alarm_with_typo(self):
+        p = make("guest")
+        with _Stub(set_reminder="Alarm set for 9:57 PM") as st:
+            p.chat("set alarem of 9:57pm today")
+            self.assertEqual(st.calls[0][1], {"message": "Alarm", "at_time": "9:57pm", "kind": "alarm"})
+
+    def test_battery_only(self):
+        p = make("guest")
+        with _Stub(get_system_stats=lambda a: __import__("tools.base", fromlist=["x"]).ToolResult(True, a.get("focus"))) as st:
+            r = p.chat("Battery kitni hai?")
+            self.assertEqual(r["response"], "battery")
+
+    def test_fake_save_claim_is_replaced(self):
+        p = make("guest", ["Notepad opened. Saved to Desktop as 'notes.txt'. Done.",
+                           "Saved to Desktop as 'notes.txt'. Done."])
+        r = p.chat("can you put those notes somewhere safe on the computer")
+        self.assertIn("didn't actually do that", r["response"])
+
+    def test_json_tool_call_in_text_is_executed(self):
+        p = make("guest", ['Here we go: ```json\n{"name": "get_system_stats", "arguments": {}}\n```', "CPU is fine."])
+        with _Stub(get_system_stats="CPU 5%") as st:
+            r = p.chat("how is my computer doing performance wise")
+            self.assertEqual(st.calls[0][0], "get_system_stats")
+            self.assertNotIn('"name"', r["response"])
+
+    def test_save_it_saves_last_written_text(self):
+        p = make("guest")
+        p.last_answer = "These are my notes about AKASHA."
+        p.last_topic = "notes about akasha"
+        import tempfile
+        from unittest import mock
+        import tools.files
+        with tempfile.TemporaryDirectory() as fake_desktop, \
+                mock.patch.object(tools.files, "known_folder", lambda name: fake_desktop):  # never the real Desktop
+            r = p.chat("now save it on desktop as about_me.txt")
+            path = os.path.join(fake_desktop, "about_me.txt")
+            self.assertTrue(os.path.exists(path), r["response"])
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "These are my notes about AKASHA.")
+            self.assertIn("Saved", r["response"])
+
+    def test_again_repeats_last_action(self):
+        p = make("guest")
+        with _Stub(open_folder="Opened the folder mygames.") as st:
+            p.chat("open mygames folder")
+            p.chat("again")
+            self.assertEqual(len(st.calls), 2)
+            self.assertEqual(st.calls[0], st.calls[1])
+
+    def test_short_followup_gets_previous_turn_tools(self):
+        from core.agent import select_tools
+        names = select_tools("bbs gta6", "open brave and search youtube What should I search for?")
+        self.assertIn("search_in_browser", names)
+        self.assertIn("play_youtube", names)
+
+
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
 

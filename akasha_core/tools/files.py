@@ -14,7 +14,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 from tools.base import tool, ToolResult, SAFE, CONFIRM
-from tools.winapi import IS_WINDOWS, run_ps
+from tools.winapi import IS_WINDOWS, run_ps, window_snapshot, focus_later
 
 SKIP_DIRS = {"appdata", "node_modules", ".git", "__pycache__", ".venv", "venv", "site-packages",
              "$recycle.bin", "windows", "program files", "program files (x86)", "programdata",
@@ -129,6 +129,59 @@ def find_files(query: str, limit: int = 10, budget: float = 8.0, folders_too: bo
     return [p for _, _, p in ranked[:limit]]
 
 
+_FOLDER_ALIASES = {"download": "downloads", "downloads": "downloads", "desktop": "desktop",
+                   "documents": "documents", "document": "documents", "docs": "documents",
+                   "pictures": "pictures", "photos": "pictures", "videos": "videos", "music": "music"}
+
+
+def find_folders(query: str, limit: int = 5, budget: float = 4.0, max_depth: int = 5, min_score: float = 0.8) -> list:
+    """Folders whose name matches `query` ('my games' → Documents\\My Games). Walks folders only — fast."""
+    q = (query or "").strip().strip('"').strip("'").lower()
+    q = re.sub(r"\s+folder$", "", q).strip()
+    if not q:
+        return []
+    alias = _FOLDER_ALIASES.get(re.sub(r"^(?:my|the)\s+", "", q))
+    if alias:
+        return [known_folder(alias)]
+    queries = [q] + ([re.sub(r"^(?:my|the)\s+", "", q)] if re.match(r"^(?:my|the)\s+", q) else [])
+    found = {}
+    deadline = time.time() + budget
+    for root in search_roots():
+        base_depth = root.rstrip("\\/").count(os.sep)
+        for dirpath, dirnames, _ in os.walk(root):
+            if time.time() > deadline:
+                break
+            dirnames[:] = [d for d in dirnames if d.lower() not in SKIP_DIRS and not d.startswith((".", "$"))]
+            if dirpath.count(os.sep) - base_depth >= max_depth:
+                dirnames[:] = []
+            for d in dirnames:
+                sc = max(_score(x, d) for x in queries)
+                dl = d.lower()
+                if dl in queries:
+                    sc = 1.0
+                elif dl.replace(" ", "") in [x.replace(" ", "") for x in queries]:
+                    sc = 0.97                        # "mygames" ↔ "My Games"
+                if sc >= min_score:
+                    full = os.path.join(dirpath, d)
+                    found[full] = max(sc, found.get(full, 0))
+        if time.time() > deadline or any(v >= 0.97 for v in found.values()):
+            break                                    # exact match found in an earlier (likelier) root
+    ranked = sorted(found.items(), key=lambda kv: (kv[1], -kv[0].count(os.sep)), reverse=True)
+    return [p for p, _ in ranked[:limit]]
+
+
+def open_path(path: str, before: dict = None) -> ToolResult:
+    """Open a file/folder with its default app and bring the new window to the front."""
+    if not IS_WINDOWS:
+        return ToolResult(False, "Opening files only works on Windows.")
+    before = before if before is not None else window_snapshot()
+    os.startfile(path)
+    name = os.path.basename(path.rstrip("\\/")) or path
+    focus_later([name.lower(), os.path.splitext(name)[0].lower()], before)
+    kind = "folder" if os.path.isdir(path) else "file"
+    return ToolResult(True, f"Opened the {kind} {name} ({path}).", {"path": path})
+
+
 def _remember(ctx, paths):
     if ctx and ctx.pipeline is not None:
         ctx.pipeline.last_files = list(paths)
@@ -193,17 +246,35 @@ def _open_risk(a: dict) -> str:
       summary=lambda a: f"open {a.get('filepath')}" + (" — this RUNS a program/script" if _open_risk(a) == CONFIRM else ""),
       risk_fn=_open_risk)
 def open_file(args, ctx):
-    path = resolve_path(args.get("filepath", ""), ctx)
+    raw = (args.get("filepath") or "").strip().strip('"').strip("'")
+    path = resolve_path(raw, ctx)
+    if not path and raw and not os.path.isabs(raw):
+        folders = find_folders(raw)
+        path = folders[0] if folders else None
     if not path:
-        return ToolResult(False, f"Couldn't locate '{args.get('filepath')}' on your PC.")
-    if not IS_WINDOWS:
-        return ToolResult(False, "Opening files only works on Windows.")
+        return ToolResult(False, f"Couldn't locate '{raw}' on your PC — check the name or give me the full path.")
     if os.path.splitext(path)[1].lower() in EXEC_EXT and _open_risk(args) != CONFIRM:
         # Name resolved to a program/script ("open 2" → setup.exe) after the policy already said SAFE.
         return ToolResult(False, f"{os.path.basename(path)} is a program/script — opening it would RUN it. "
                                  f"Say 'open {path}' if you really want to run it (I'll ask to confirm).")
-    os.startfile(path)
-    return ToolResult(True, f"Opened {os.path.basename(path) or path}.", {"path": path})
+    return open_path(path)
+
+
+@tool("open_folder", "Open a folder by name (e.g. 'my games', 'downloads', 'AKASHA_Repo', 'screenshots').",
+      params={"folder": ("string", "Folder name or path")}, required=["folder"],
+      summary=lambda a: f"open the {a.get('folder')} folder")
+def open_folder(args, ctx):
+    raw = (args.get("folder") or "").strip().strip('"').strip("'")
+    if os.path.isdir(os.path.expanduser(raw)):
+        return open_path(os.path.abspath(os.path.expanduser(raw)))
+    folders = find_folders(raw)
+    if not folders:
+        return ToolResult(False, f"I couldn't find a folder called '{raw}' in your user folders or other drives.")
+    _remember(ctx, folders)
+    res = open_path(folders[0])
+    if len(folders) > 1:
+        res.output += f" (Other matches: {', '.join(folders[1:3])})"
+    return res
 
 
 def extract_text(path: str, max_chars: int = 200_000) -> str:

@@ -48,43 +48,62 @@ def _cpu_temp():
     return None
 
 
-def system_stats() -> str:
+def system_stats(focus: str = "") -> str:
+    """All stats, or only one part: focus = battery | cpu | ram | gpu | disk | temp | uptime."""
     import psutil
-    lines = ["Real-time system stats:"]
-    cpu = psutil.cpu_percent(interval=0.6)
-    temp = _cpu_temp()
-    freq = psutil.cpu_freq()
-    lines.append(f"⚡ CPU: {cpu:.0f}% load" + (f" · {temp}°C" if temp else "")
-                 + (f" · {freq.current / 1000:.1f} GHz" if freq else "")
-                 + f" · {psutil.cpu_count()} threads")
-    gpu = _gpu_line()
-    if gpu:
-        lines.append(gpu)
-    vm = psutil.virtual_memory()
-    lines.append(f"🧠 RAM: {vm.percent:.0f}% ({vm.used / 1024 ** 3:.1f} / {vm.total / 1024 ** 3:.1f} GB)")
-    disk = shutil.disk_usage("C:\\" if IS_WINDOWS else "/")
-    lines.append(f"💾 Disk: {disk.used / disk.total * 100:.0f}% used · {disk.free / 1024 ** 3:.0f} GB free "
-                 f"of {disk.total / 1024 ** 3:.0f} GB")
-    bat = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
-    if bat:
-        state = "charging" if bat.power_plugged else "on battery"
-        left = ""
-        if not bat.power_plugged and bat.secsleft not in (psutil.POWER_TIME_UNLIMITED, psutil.POWER_TIME_UNKNOWN):
-            left = f" · ~{bat.secsleft // 3600}h {bat.secsleft % 3600 // 60}m left"
-        lines.append(f"🔋 Battery: {bat.percent:.0f}% ({state}{left})")
-    up = time.time() - psutil.boot_time()
-    lines.append(f"⏱️ Uptime: {int(up // 3600)}h {int(up % 3600 // 60)}m")
+    focus = (focus or "").lower().strip()
+    parts = {}
+    if focus in ("", "cpu", "temp"):
+        cpu = psutil.cpu_percent(interval=0.6)
+        temp = _cpu_temp()
+        freq = psutil.cpu_freq()
+        parts["cpu"] = (f"⚡ CPU: {cpu:.0f}% load" + (f" · {temp}°C" if temp else "")
+                        + (f" · {freq.current / 1000:.1f} GHz" if freq else "")
+                        + f" · {psutil.cpu_count()} threads")
+    if focus in ("", "gpu", "temp"):
+        gpu = _gpu_line()
+        if gpu:
+            parts["gpu"] = gpu
+        elif focus == "gpu":
+            parts["gpu"] = "🎮 GPU: I couldn't read it (no NVIDIA GPU / nvidia-smi found)."
+    if focus in ("", "ram"):
+        vm = psutil.virtual_memory()
+        parts["ram"] = f"🧠 RAM: {vm.percent:.0f}% used ({vm.used / 1024 ** 3:.1f} / {vm.total / 1024 ** 3:.1f} GB)"
+    if focus in ("", "disk"):
+        disk = shutil.disk_usage("C:\\" if IS_WINDOWS else "/")
+        parts["disk"] = (f"💾 Disk: {disk.used / disk.total * 100:.0f}% used · {disk.free / 1024 ** 3:.0f} GB free "
+                         f"of {disk.total / 1024 ** 3:.0f} GB")
+    if focus in ("", "battery"):
+        bat = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
+        if bat:
+            state = "charging" if bat.power_plugged else "on battery"
+            left = ""
+            if not bat.power_plugged and bat.secsleft not in (psutil.POWER_TIME_UNLIMITED, psutil.POWER_TIME_UNKNOWN):
+                left = f" · about {bat.secsleft // 3600}h {bat.secsleft % 3600 // 60}m left"
+            full = " — fully charged" if bat.power_plugged and bat.percent >= 99 else ""
+            parts["battery"] = f"🔋 Battery: {bat.percent:.0f}% ({state}{left}){full}"
+        elif focus == "battery":
+            parts["battery"] = "🔋 This PC doesn't report a battery (desktop, or the driver hides it)."
+    if focus in ("", "uptime"):
+        up = time.time() - psutil.boot_time()
+        parts["uptime"] = f"⏱️ Uptime: {int(up // 3600)}h {int(up % 3600 // 60)}m"
+    if focus == "temp" and "°C" not in parts.get("cpu", "") + parts.get("gpu", ""):
+        parts["note"] = "(Windows doesn't expose the CPU temperature on this PC without extra tools.)"
+    if focus:
+        return "\n".join(parts.values())
     top = sorted(psutil.process_iter(["name", "memory_info"]),
                  key=lambda p: p.info["memory_info"].rss if p.info["memory_info"] else 0, reverse=True)[:3]
-    lines.append("🔝 Top RAM: " + ", ".join(
-        f"{p.info['name']} ({p.info['memory_info'].rss / 1024 ** 2:.0f} MB)" for p in top if p.info["memory_info"]))
-    return "\n".join(lines)
+    parts["top"] = "🔝 Top RAM: " + ", ".join(
+        f"{p.info['name']} ({p.info['memory_info'].rss / 1024 ** 2:.0f} MB)" for p in top if p.info["memory_info"])
+    return "Real-time system stats:\n" + "\n".join(parts.values())
 
 
 @tool("get_system_stats", "Get REAL CPU, GPU, temperature, RAM, disk, battery and uptime numbers. "
-      "Never make these numbers up — always call this tool.", params={}, summary=lambda a: "read system stats")
+      "Never make these numbers up — always call this tool.",
+      params={"focus": ("string", "Only this part (optional)", ["battery", "cpu", "ram", "gpu", "disk", "temp", "uptime"])},
+      required=[], summary=lambda a: "read system stats")
 def get_system_stats(args, ctx):
-    return ToolResult(True, system_stats())
+    return ToolResult(True, system_stats(args.get("focus", "")))
 
 
 # ── Power ────────────────────────────────────────────────────────────────────

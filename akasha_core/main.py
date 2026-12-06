@@ -52,10 +52,20 @@ AKASHA_NAME    = "AKASHA"
 AKASHA_MEANING = "आकाश — the infinite space where consciousness lives"
 TEAM_NAMES     = "Panchtantra AI"
 TEAM_MEMBERS   = "Shivansh, Vedant, Krisha, Kartik, Yashvardhan, Jash"
-VERSION        = "v2.0"
+VERSION        = "v2.1"
 
 GREETING = ("Hi, I'm AKASHA — आकाश. Built by Panchtantra AI. I'm not here to make you feel good. "
             "I'm here to tell you the truth. What's on your mind?")
+
+TOOL_RULES = """TOOL RULES (strict — breaking these is lying to the user):
+- You can only change anything on the PC by calling a tool. If you did not call a tool in THIS turn, nothing
+  happened: never say "done", "saved", "opened", "sent", "set" or "is open" unless a tool result says OK.
+- Never invent search results, video titles, links, news, prices, file names or numbers. To get them, call a
+  tool (search_web, search_in_browser, play_youtube, find_file, get_system_stats). Otherwise say you don't know.
+- If a tool FAILED, say so in one line with the reason it gave. Don't retry the same failing call.
+- A short message right after you asked a question (e.g. a search term after "what should I search?") is the
+  answer to that question — act on it with the matching tool.
+- Never write tool calls as JSON in your reply text; call the tool properly."""
 
 IDENTITY_KEYWORDS = ["who are you", "what are you", "introduce yourself", "your name", "tum kaun ho",
                      "aap kaun ho", "kaun ho tum", "tumhara naam", "apna naam", "what is your name"]
@@ -150,6 +160,13 @@ class AKASHAPipeline:
         self.events = deque(maxlen=100)        # for the UI (voice turns, reminders, proactive pings)
         self.pending = None                    # PendingAction awaiting yes/no
         self.last_files = []                   # results of the last find/list for "open 2"
+        self.last_action = None                # {"tool", "args"} or {"fn"} — for "again"
+        self.last_written = ""                 # text AKASHA last typed into an app
+        self.last_written_app = ""
+        self.last_topic = ""                   # "a poem about rain" → default file name
+        self.last_answer = ""                  # last long LLM answer (for "save it" / "write it in notepad")
+        self.awaiting = None                   # follow-up slot: {"tool", "args", "slot", "ts"}
+        self.browser = ""                      # browser the user asked for last ("brave")
         self.last_lang = "english"
         self.speak = None                      # set by the voice assistant: speak(text)
         self._lock = threading.RLock()         # voice + text can arrive at the same time
@@ -176,8 +193,8 @@ class AKASHAPipeline:
 
     def confirmation_prompt(self, pend) -> str:
         if self.last_lang == "hindi":
-            return f"⚠️ Main ye karne wali hoon: **{pend.summary}**. Karun? (haan / nahi)"
-        return f"⚠️ I'm about to **{pend.summary}**. Should I go ahead? (yes / no)"
+            return f"⚠️ Main ye karne wali hoon: {pend.summary}. Karun? (haan / nahi)"
+        return f"⚠️ I'm about to {pend.summary}. Should I go ahead? (yes / no)"
 
     # ── Greeting ─────────────────────────────────────────────────────────────
     def get_greeting(self) -> dict:
@@ -253,6 +270,12 @@ class AKASHAPipeline:
                 f"We built AKASHA to tell you the truth. This is {VERSION} — and we're just getting started.",
                 message, source, "akasha-identity", emotion, confidence)
 
+        # 5b. Answer to a follow-up question AKASHA asked ("What should I search for?" → "bbs gta6")
+        if self.awaiting:
+            filled = self._fill_slot(message, source, emotion, confidence)
+            if filled is not None:
+                return filled
+
         # 6. Built-in commands (mood, watcher, admin tools, slang learning)
         special = self._special_commands(message)
         if special:
@@ -277,11 +300,12 @@ class AKASHAPipeline:
         if not self.use_real:
             return self._reply(self._stub_generate(message), message, source, "stub", emotion, confidence)
 
-        tool_names = select_tools(message)
+        prev = self.conversation_history[-1] if self.conversation_history else {}
+        tool_names = select_tools(message, f"{prev.get('user', '')} {prev.get('akasha', '')}"[:600])
         system_prompt = self.honesty_layer.build(
             emotion, self.memory.build_context(message), self.is_admin,
             user_id=self.user_id, input_is_hinglish=self.last_lang == "hindi", tool_names=tool_names)
-        system_prompt += "\n\n" + self.mood.describe()
+        system_prompt += "\n\n" + TOOL_RULES + "\n\n" + self.mood.describe()
         if emo.get("signals") and emotion != "neutral":
             system_prompt += f"\n- Detected user emotion: {emotion} ({confidence:.0%}). {emo['response_tone']}"
 
@@ -291,6 +315,8 @@ class AKASHAPipeline:
         result = self.agent.run(system_prompt, self._history_messages(), message, tool_names)
         if result.pending:
             self.pending = result.pending
+        for a in result.actions:
+            self._after_tool(a.get("tool"), a.get("args") or {}, a.get("ok"), a.get("data") or {})
         text = result.text
         if (self.last_lang == "hindi" and not result.pending and not _has_devanagari(message)
                 and _devanagari_share(text) > 0.3):
@@ -304,6 +330,8 @@ class AKASHAPipeline:
                     text = rewritten.strip()
             except Exception:
                 pass
+        if len(text) > 120 and not result.actions:
+            self.last_answer = text
         if self.last_lang == "hindi" or self.is_admin:
             try:
                 from personality.hinglish_polisher import HinglishPolisher
@@ -330,7 +358,81 @@ class AKASHAPipeline:
         res = tools.execute(name, args, ctx)
         if tool.risk != "safe" or name in ("run_command", "execute_python"):
             audit("tool_executed", user=self.user_id, detail=name, ok=res.ok)
+        self._after_tool(name, args, res.ok, res.data)
         return res.output, [{"tool": name, "ok": res.ok}]
+
+    REPEATABLE_SKIP = {"lock_pc", "sleep_pc", "power", "wipe_memory", "delete_file", "empty_recycle_bin",
+                       "get_clipboard", "read_notifications", "get_system_stats", "find_file", "list_folder"}
+
+    def _after_tool(self, name, args, ok, data=None):
+        """Remember the last action (for 'again') and open follow-up questions a tool asked for."""
+        data = data or {}
+        if name and name not in self.REPEATABLE_SKIP and (ok or name in ("open_app", "open_file", "open_folder")):
+            self.last_action = {"tool": name, "args": dict(args)}
+        if data.get("need_phone"):
+            self.awaiting = {"tool": "send_whatsapp", "args": {"contact": data["need_phone"],
+                                                               "message": data.get("message", "")},
+                             "slot": "phone", "ts": time.time()}
+
+    # ── Follow-up questions ("What should I search for?") ────────────────────
+    def ask_slot(self, tool: str, args: dict, slot: str, question: str) -> str:
+        self.awaiting = {"tool": tool, "args": dict(args), "slot": slot, "ts": time.time()}
+        return question
+
+    def open_site_and_ask(self, site: str, browser: str = "") -> str:
+        args = {"app_name": site}
+        if browser:
+            args["browser"] = browser
+        text, actions = self._run_tool("open_app", args)
+        if not actions or not actions[0]["ok"]:
+            return text
+        self.awaiting = {"tool": "search_in_browser", "args": {"site": site, **({"browser": browser} if browser else {})},
+                         "slot": "query", "ts": time.time()}
+        return f"{text} What should I search for?"
+
+    def _fill_slot(self, message: str, source: str, emotion: str, confidence: float):
+        aw = self.awaiting
+        if time.time() - aw.get("ts", 0) > 180:
+            self.awaiting = None
+            return None
+        low = intents.normalize(message).lower()
+        if re.fullmatch(r"(cancel|nothing|never ?mind|leave it|rehne do|chhodo|kuch nahi|no|nahi|skip)", low):
+            self.awaiting = None
+            return self._reply("Okay, left it.", message, source, "akasha-agent", emotion, confidence, tier="fast")
+        slot, tool, args = aw["slot"], aw["tool"], dict(aw["args"])
+        if slot == "phone":
+            digits = re.sub(r"\D", "", message)
+            if not (10 <= len(digits) <= 13):
+                self.awaiting = None
+                return None                    # not a number → treat as a new message
+            self.awaiting = None
+            contact = args.get("contact", "")
+            saved, _ = self._run_tool("add_contact", {"name": contact, "phone": digits})
+            if not args.get("message"):
+                return self._reply(saved, message, source, "akasha-agent", emotion, confidence, tier="fast")
+            ctx = ToolContext(user_id=self.user_id, is_admin=self.is_admin, pipeline=self, emit=self.emit)
+            res = tools.execute("send_whatsapp", args, ctx)        # already confirmed by the user
+            audit("tool_executed_after_confirm", user=self.user_id, detail=f"send WhatsApp to {contact}", ok=res.ok)
+            return self._reply(f"{saved} {res.output}", message, source, "akasha-agent", emotion, confidence,
+                               tier="fast", actions=[{"tool": "send_whatsapp", "ok": res.ok}])
+        # a real new command wins over the slot ("open chrome" instead of answering)
+        intent = intents.match(message, self)
+        if intent and intent.name not in ("open_app", "type", "browser_search"):
+            self.awaiting = None
+            return None
+        self.awaiting = None
+        args[slot] = message.strip().strip('"')
+        text, actions = self._run_tool(tool, args)
+        return self._reply(text, message, source, "akasha-agent", emotion, confidence, tier="fast", actions=actions)
+
+    def repeat_last(self) -> str:
+        la = self.last_action
+        if not la:
+            return "There's nothing to repeat yet."
+        if la.get("fn"):
+            return la["fn"]()
+        text, _ = self._run_tool(la["tool"], la["args"])
+        return text
 
     def _resolve_pending(self, yes: bool, message: str, source: str) -> dict:
         pend, self.pending = self.pending, None
@@ -341,6 +443,7 @@ class AKASHAPipeline:
         ctx = ToolContext(user_id=self.user_id, is_admin=self.is_admin, pipeline=self, emit=self.emit)
         res = tools.execute(pend.tool_name, pend.args, ctx)
         audit("tool_executed_after_confirm", user=self.user_id, detail=pend.summary, ok=res.ok)
+        self._after_tool(pend.tool_name, pend.args, res.ok, res.data)
         text = res.output
         if pend.tool_name in ("run_command", "execute_python") and res.ok and self.use_real and self.llm.available():
             try:   # turn raw terminal output into a short human answer
@@ -425,27 +528,117 @@ class AKASHAPipeline:
             json.dump(data, f, indent=2, ensure_ascii=False)
         return reply
 
-    # ── Multi-step: open an editor and type ──────────────────────────────────
-    def open_and_write(self, app: str, verb: str, content: str) -> str:
+    # ── Multi-step: open an editor and type (and save) ───────────────────────
+    def _compose(self, request: str) -> str:
+        persona = (f"You are AKASHA (आकाश), a local AI assistant built by {TEAM_NAMES} ({TEAM_MEMBERS}); you run on "
+                   f"open-source models via Ollama, can control the PC, detect emotions and speak Hinglish. "
+                   f"The user is {self.user_profile.get('name', 'the user')}. If the request says 'about you' or "
+                   f"'yourself', it means about AKASHA.")
+        return self.llm.complete(
+            f"Write {request}. Output ONLY the text itself — no intro line like 'Sure', no markdown symbols, "
+            f"no explanation. Keep it under 200 words unless asked otherwise.", system=persona, temperature=0.8)
+
+    def open_and_write(self, app: str, verb: str, content: str, save_to: str = None, fname: str = "") -> str:
         text = content.strip().strip('"').strip("'")
         if verb != "type":
             if not self.use_real or not self.llm.available():
                 return "My language model isn't running, so I can't write that right now. Start Ollama first."
             self.emit({"kind": "status", "text": f"Writing {text[:40]}…"})
             try:
-                text = self.llm.complete(
-                    f"Write {content}. Output ONLY the text itself — no title line like 'Sure', no markdown, "
-                    f"no explanation. Keep it under 200 words unless asked otherwise.", temperature=0.8)
+                text = self._compose(content)
             except LLMError as e:
                 return f"⚠️ {e}"
-        open_text, _ = self._run_tool("open_app", {"app_name": app})
-        if open_text.startswith(("I couldn't", "That feature", "🚫")):
+            self.last_topic = content
+        return self._type_into(app, text, save_to, fname)
+
+    def write_last_in(self, app: str, save_to: str = None, fname: str = "") -> str:
+        text = self.last_answer or self.last_written
+        if not text:
+            return "I haven't written anything yet. Tell me what to write, e.g. 'open notepad and write a poem about rain'."
+        return self._type_into(app, text, save_to, fname)
+
+    def _type_into(self, app: str, text: str, save_to: str = None, fname: str = "") -> str:
+        open_text, acts = self._run_tool("open_app", {"app_name": app})
+        if not acts or not acts[0]["ok"]:
             return open_text
         time.sleep(2.0)
         typed, _ = self._run_tool("type_text", {"text": text, "app": "notepad" if "notepad" in app.lower() else app})
-        if typed.startswith("Typed"):
-            return f"Done — opened {app.title()} and typed it out for you. ✍️"
-        return f"Opened {app.title()}, but typing failed: {typed}"
+        if not typed.startswith("Typed"):
+            return f"Opened {app.title()}, but typing failed: {typed}"
+        self.last_written, self.last_written_app = text, app.lower()
+        self.last_action = {"fn": lambda: self._type_into(app, text)}
+        if save_to:
+            return f"Typed it in {app.title()}. " + self.save_last(save_to, fname)
+        return f"Done — opened {app.title()} and typed it out for you. ✍️"
+
+    def _file_name(self, name: str) -> str:
+        name = (name or "").strip().strip(".")
+        if not name:
+            topic = self.last_topic.lower()
+            for _ in range(3):
+                topic = re.sub(r"^(?:a|an|the|some|short|small|little|\d+\s*lines?|\d+)\s+", "", topic).strip()
+            topic = re.sub(r"[^a-z0-9]+", "_", topic)[:40].strip("_")
+            name = topic or time.strftime("akasha_note_%H%M")
+        name = re.sub(r'[<>:"/\\|?*]', "", name).replace(" ", "_")
+        return name if re.search(r"\.[a-z0-9]{1,5}$", name, re.IGNORECASE) else name + ".txt"
+
+    def save_last(self, folder: str = "desktop", name: str = "") -> str:
+        """Save what AKASHA last typed/wrote. Uses Notepad's own Save As when it's open (so the user sees
+        it happen), and checks the file really exists before saying so."""
+        from tools.files import known_folder
+        content = self.last_written or self.last_answer
+        if not content:
+            return "There's nothing to save yet — I haven't written anything in this chat. Tell me what to write first."
+        folder_path = known_folder(folder or "desktop")
+        fname = self._file_name(name)
+        path = os.path.join(folder_path, fname)
+        stem, ext = os.path.splitext(path)
+        n = 2
+        while os.path.exists(path):
+            path = f"{stem}_{n}{ext}"
+            n += 1
+        how = ""
+        if self.last_written and self.last_written_app == "notepad" and self._notepad_save_as(path):
+            how = " (saved from Notepad, so the Notepad tab is now that file)"
+        if not os.path.exists(path):
+            os.makedirs(folder_path, exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+        if not os.path.exists(path):
+            return f"I tried to save it to {folder_path}, but the file isn't there. Something blocked the save."
+        self.last_files = [path]
+        self.last_action = None
+        return f"Saved ✅ {os.path.basename(path)} is on your {folder.title()} ({path}){how}."
+
+    def _notepad_save_as(self, path: str) -> bool:
+        if sys.platform != "win32":
+            return False
+        try:
+            from tools.winapi import focus_window, press_keys, type_text, active_window_title
+            if not focus_window("notepad"):
+                return False
+            time.sleep(0.5)
+            press_keys("ctrl+shift+s")                       # Save As (works for new and saved tabs)
+            for _ in range(25):
+                time.sleep(0.2)
+                if "save as" in active_window_title().lower():
+                    break
+            else:
+                return False
+            time.sleep(0.4)
+            press_keys("alt+n")                              # focus the "File name" box
+            time.sleep(0.15)
+            press_keys("ctrl+a")
+            type_text(path, interval=0.004)
+            time.sleep(0.25)
+            press_keys("enter")
+            for _ in range(20):
+                time.sleep(0.2)
+                if os.path.exists(path):
+                    return True
+        except Exception as e:
+            print(f"  [Save] Notepad save failed: {e}")
+        return False
 
     # ── Web question: always search for real, answer only from the results ───
     def web_answer(self, query: str):

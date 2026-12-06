@@ -36,6 +36,18 @@ def says(*words):
     return lambda r: any(w.lower() in r["response"].lower() for w in words)
 
 
+def saved_and_cleaned(name):
+    """True if AKASHA really saved `name` on the Desktop (then deletes it again)."""
+    def check(r):
+        from tools.files import known_folder
+        path = os.path.join(known_folder("desktop"), name)
+        ok = os.path.exists(path) and "saved" in r["response"].lower()
+        if os.path.exists(path):
+            os.remove(path)
+        return ok
+    return check
+
+
 def all_of(*fns):
     return lambda r: all(f(r) for f in fns)
 
@@ -50,12 +62,24 @@ SCENARIOS = [
     ("Knowledge", "What is the capital of Australia?", says("canberra")),
     ("Web search + source", "Search the web: who won the ICC T20 World Cup 2024?", all_of(used("search_web"), says("india"))),
     ("Fast math", "what is 17*23", says("391")),
-    ("System stats", "battery kitni hai", any_of(says("cpu"), says("ram"))),
+    ("System stats", "system stats", any_of(says("cpu"), says("ram"))),
     ("Open app", "open notepad", used("open_app")),
     ("Close app", "close notepad", any_of(used("close_app"), says("isn't running", "still open"))),
     ("Open + write (LLM writes, AKASHA types)", "open notepad and write a 2 line poem about rain", says("typed", "done")),
+    ("Save what was typed (file must exist)", "save it on desktop as akasha_live_test.txt",
+     saved_and_cleaned("akasha_live_test.txt")),
     ("Close notepad again (force)", "force close notepad",
      any_of(used("close_app"), lambda r: any(a.get("tool") == "close_app" for a in r["actions"]), says("isn't running"))),
+    ("WhatsApp parsing (asks first)", "send a hi message on whatsapp to vedant purohit",
+     lambda r: r["pending"] and "vedant purohit" in r["response"].lower() and '"hi"' in r["response"]),
+    ("…and 'no' cancels WhatsApp", "no", lambda r: not r["pending"]),
+    ("Battery only (not all stats)", "battery kitni hai",
+     lambda r: "battery" in r["response"].lower() and "ram" not in r["response"].lower()),
+    ("Website in a named browser", "open youtube in edge", used("open_app")),
+    ("Folder by name", "open my documents folder", used("open_folder")),
+    ("Timer", "set a timer for 1 minute", used("set_reminder")),
+    ("No invented results for a bare query", "bbs gta6",
+     lambda r: not any(w in r["response"].lower() for w in ("here are some top results", "everything we know"))),
     ("Find file", "find requirements.txt", any_of(used("find_file"), says("requirements"))),
     ("Read file", "read requirements.txt", any_of(used("read_file"), says("fastapi"))),
     ("Terminal (safe, no confirm)", "run ipconfig", says("ipv4", "adapter", "exit code 0")),

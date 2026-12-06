@@ -46,8 +46,16 @@ WHISPER_MODEL   = "small"           # tiny/base/small/medium. 'small' is the swe
 WHISPER_DEVICE  = "auto"            # auto → cuda if it works, else cpu
 TTS_VOICE_EN    = "en-IN-NeerjaNeural"   # Indian-English female (reads Hinglish well)
 TTS_VOICE_HI    = "hi-IN-SwaraNeural"    # Hindi female (for Devanagari text)
-WAKE_WORDS      = ["akasha", "aakasha", "akaasha", "akash", "aakash", "akasa", "आकाश", "आकाशा"]
-FOLLOWUP_WINDOW = 8.0               # seconds you can keep talking without the wake word
+WAKE_WORDS      = ["akasha", "aakasha", "akaasha", "akash", "aakash", "akasa", "akaasa", "okasha", "akashaa",
+                   "aakaash", "akashi", "आकाश", "आकाशा", "अकाशा", "आकाषा"]
+FOLLOWUP_WINDOW = 10.0              # seconds you can keep talking without the wake word
+MIC_DEVICE      = None              # None = Windows default mic; or a device number from scripts/voice_test.py
+MIC_MIN_THRESHOLD = 0.006           # lowest speech level (RMS) — lower it if a quiet mic never triggers
+REQUIRE_WAKE_WORD = True            # False → every phrase is a command while hands-free mode is on
+
+# ── Apps ─────────────────────────────────────────────────────────────────────
+DEFAULT_BROWSER = ""                # "" = Windows default; or "brave" / "chrome" / "edge" / "firefox"
+SCREEN_HIDE_SELF = True             # minimise the AKASHA window while taking a screenshot to describe
 
 # ── Screen awareness ────────────────────────────────────────────────────────
 WATCHER_ENABLED        = True

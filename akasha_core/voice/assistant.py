@@ -39,16 +39,23 @@ SLEEP_WORDS = re.compile(r"\b(stop listening|go to sleep|so ja|bas karo|that's a
                          re.IGNORECASE)
 
 
+def _is_wake(word: str) -> bool:
+    wl = word.lower().strip("'\"-")
+    return wl in config.WAKE_WORDS or bool(difflib.get_close_matches(wl, config.WAKE_WORDS, n=1, cutoff=0.84))
+
+
 def split_wake(text: str):
-    """Returns (woke: bool, rest_of_command)."""
+    """Returns (woke: bool, rest_of_command). Handles 'Akasha, …', 'Hey Akasha …', 'A kasha …'."""
     t = re.sub(r"[,.!?।]", " ", text).strip()
     words = t.split()
     for i, w in enumerate(words[:3]):
         wl = w.lower()
-        if wl in ("hey", "hi", "ok", "okay", "oye", "arre", "suno"):
+        if wl in ("hey", "hi", "ok", "okay", "oye", "arre", "suno", "hello", "ae", "ay"):
             continue
-        if wl in config.WAKE_WORDS or difflib.get_close_matches(wl, config.WAKE_WORDS, n=1, cutoff=0.84):
+        if _is_wake(wl):
             return True, " ".join(words[i + 1:]).strip()
+        if i + 1 < len(words) and _is_wake(wl + words[i + 1].lower()):      # "a kasha" → "akasha"
+            return True, " ".join(words[i + 2:]).strip()
         break
     return False, t
 
@@ -61,9 +68,14 @@ class VoiceAssistant:
         self.followup_until = 0.0
         self.speaking = False
         self.threshold = 0.012
+        self.level = 0.0                     # live mic level (RMS) — shown in the UI so you can see the mic works
+        self.last_heard = ""
+        self.last_error = ""
+        self.mic_name = ""
         self._thread = None
         self._q = queue.Queue()
         self._gen = 0               # bumped on every start/stop so an old loop can never come back to life
+        self._last_hint = 0.0
 
     # ── Public ───────────────────────────────────────────────────────────────
     def start(self):
@@ -74,9 +86,21 @@ class VoiceAssistant:
         with self._q.mutex:
             self._q.queue.clear()
         self.running = True
+        self.last_error = ""
+        self.state = "starting"
         self._thread = threading.Thread(target=self._run, args=(self._gen,), daemon=True, name="akasha-voice")
         self._thread.start()
-        threading.Thread(target=stt.load, daemon=True).start()      # warm the model
+        threading.Thread(target=self._warm_stt, daemon=True).start()
+
+    def _warm_stt(self):
+        self._emit("status", "⏳ Loading speech recognition (first time can take a minute)…")
+        try:
+            stt.load()
+            self._emit("status", f"🎙️ Ready ({stt.backend().split('/')[-1].upper()}) — say \"Akasha, …\"")
+        except Exception as e:
+            self.last_error = f"Speech recognition failed to load: {e}"
+            self._emit("error", f"🎙️ {self.last_error}")
+            print(f"[Voice] {self.last_error}")
 
     def stop(self):
         self._gen += 1
@@ -88,13 +112,25 @@ class VoiceAssistant:
 
     def status(self) -> dict:
         return {"running": self.running, "state": self.state, "stt": stt.backend(),
-                "awake": time.time() < self.followup_until}
+                "awake": time.time() < self.followup_until, "level": round(self.level, 4),
+                "threshold": round(self.threshold, 4), "last_heard": self.last_heard,
+                "error": self.last_error or stt.last_error(), "mic": self.mic_name}
+
+    def _emit(self, kind: str, text: str):
+        try:
+            p = self.provider()
+            if p is not None:
+                p.emit({"kind": "voice_state" if kind == "status" else kind, "text": text})
+        except Exception:
+            pass
 
     def say(self, text: str, style: str = "neutral"):
         self.speaking = True
         self.state = "speaking"
         try:
             tts.speak(text, style)
+        except Exception as e:
+            print(f"[Voice] TTS failed: {e}")
         finally:
             time.sleep(0.25)
             with self._q.mutex:
@@ -103,33 +139,65 @@ class VoiceAssistant:
             self.state = "listening"
 
     # ── Audio loop ───────────────────────────────────────────────────────────
+    def _open_stream(self):
+        """16 kHz mono if the mic supports it, else its native rate (resampled to 16 kHz in _read)."""
+        import sounddevice as sd
+        dev = config.MIC_DEVICE
+        try:
+            info = sd.query_devices(dev, "input")
+            self.mic_name = info.get("name", "")
+        except Exception as e:
+            raise RuntimeError(f"No microphone found ({e}). Check Windows Settings → Privacy → Microphone.")
+        try:
+            stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=BLOCK, device=dev)
+            self._rate = SR
+        except Exception:
+            rate = int(info.get("default_samplerate") or 48000)
+            stream = sd.InputStream(samplerate=rate, channels=1, dtype="float32",
+                                    blocksize=int(rate * BLOCK / SR), device=dev)
+            self._rate = rate
+        print(f"[Voice] Mic: {self.mic_name} @ {self._rate} Hz")
+        return stream
+
+    def _read(self, stream):
+        import numpy as np
+        data, _ = stream.read(int(self._rate * BLOCK / SR))
+        data = data.reshape(-1)
+        if self._rate != SR:
+            n = BLOCK
+            data = np.interp(np.linspace(0, len(data) - 1, n), np.arange(len(data)), data).astype("float32")
+        return data
+
     def _calibrate(self, stream):
         import numpy as np
         levels = []
         t_end = time.time() + 1.0
         while time.time() < t_end:
-            data, _ = stream.read(BLOCK)
+            data = self._read(stream)
             levels.append(float(np.sqrt(np.mean(data ** 2))))
-        noise = float(np.percentile(levels, 70)) if levels else 0.005
-        self.threshold = max(0.010, noise * 3.0)
+        noise = float(np.percentile(levels, 70)) if levels else 0.004
+        self.threshold = max(config.MIC_MIN_THRESHOLD, noise * 2.5)
         print(f"[Voice] Noise floor {noise:.4f} → speech threshold {self.threshold:.4f}")
+        if noise < 0.0003:
+            self._emit("error", "🎙️ The microphone is sending silence — is it muted, or blocked in Windows "
+                                "Privacy settings? (Run scripts\\voice_test.py to check.)")
 
     def _run(self, gen: int):
         import numpy as np
-        import sounddevice as sd
         threading.Thread(target=self._worker, args=(gen,), daemon=True).start()
         try:
-            with sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=BLOCK) as stream:
+            with self._open_stream() as stream:
                 self._calibrate(stream)
                 self.state = "listening"
                 print("[Voice] Listening for 'Akasha'…")
                 buf, voiced, silence = [], 0.0, 0.0
                 while self._alive(gen):
-                    data, _ = stream.read(BLOCK)
+                    data = self._read(stream)
                     if self.speaking:
                         buf, voiced, silence = [], 0.0, 0.0
                         continue
                     level = float(np.sqrt(np.mean(data ** 2)))
+                    self.level = 0.8 * self.level + 0.2 * level
                     dt = BLOCK / SR
                     if level > self.threshold:
                         buf.append(data.copy())
@@ -142,14 +210,19 @@ class VoiceAssistant:
                             if voiced >= MIN_PHRASE:
                                 self._q.put(np.concatenate(buf).flatten())
                             buf, voiced, silence = [], 0.0, 0.0
+                    else:
+                        # slowly adapt to fan noise etc. so the threshold never sits below the room
+                        self.threshold = max(config.MIC_MIN_THRESHOLD, 0.995 * self.threshold + 0.005 * level * 2.5)
                     if voiced >= MAX_PHRASE:
                         self._q.put(np.concatenate(buf).flatten())
                         buf, voiced, silence = [], 0.0, 0.0
         except Exception as e:
             print(f"[Voice] Microphone error: {e}")
-            if gen == self._gen:
+            if gen == self._gen:                     # a stopped/replaced loop must not overwrite the new one's state
+                self.last_error = f"Microphone error: {e}"
+                self._emit("error", f"🎙️ {self.last_error}")
                 self.running = False
-                self.state = f"error: {e}"
+                self.state = "error"
 
     def _worker(self, gen: int):
         while self._alive(gen):
@@ -161,6 +234,8 @@ class VoiceAssistant:
                 self._handle(audio)
             except Exception as e:
                 print(f"[Voice] Error handling phrase: {e}")
+                self.last_error = f"{e.__class__.__name__}: {e}"
+                self._emit("error", f"🎙️ Voice error: {self.last_error}")
                 self.state = "listening"
 
     def _handle(self, audio):
@@ -169,10 +244,16 @@ class VoiceAssistant:
         self.state = "listening"
         if not text:
             return
+        self.last_heard = text
         awake = time.time() < self.followup_until
         woke, rest = split_wake(text)
+        if not config.REQUIRE_WAKE_WORD and not woke:
+            woke, rest = True, text
         print(f"[Voice] Heard ({lang}): {text!r}  wake={woke} awake={awake}")
         if not woke and not awake:
+            if time.time() - self._last_hint > 6:          # show it, so the user knows the mic works
+                self._last_hint = time.time()
+                self._emit("status", f"👂 Heard \"{text[:50]}\" — start with \"Akasha…\" to give a command")
             return
         pipeline = self.provider()
         if pipeline is None:

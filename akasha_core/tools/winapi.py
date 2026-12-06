@@ -10,6 +10,7 @@ AKASHA — Low-level Windows helpers (ctypes, no extra dependencies).
 """
 
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -179,18 +180,39 @@ def close_windows(images: list, title_hint: str = "") -> int:
     return n
 
 
+_OWN_TITLE_RE = re.compile(r"^\s*akasha(?:\s*[—–-]|\s*$)", re.IGNORECASE)
+
+
+def is_akasha_window(title: str) -> bool:
+    """AKASHA's own Electron windows ('AKASHA — आकाश', 'AKASHA — Gesture Control'), not e.g. an 'AKASHA_Repo' folder."""
+    return bool(_OWN_TITLE_RE.match(title or ""))
+
+
+def _focus_hwnd(hwnd):
+    """Bring a window to the front without un-maximising it."""
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)               # SW_RESTORE (only when minimised)
+    else:
+        user32.ShowWindow(hwnd, 5)               # SW_SHOW
+    _send([_key(0x12)])                          # Alt DOWN unlocks SetForegroundWindow…
+    user32.SetForegroundWindow(hwnd)
+    user32.BringWindowToTop(hwnd)
+    _send([_key(0x12, up=True)])                 # …Alt UP after the switch, so no menu bar opens
+
+
 def focus_window(name: str, images: list = None) -> str:
     """
     Bring the first window whose title contains `name` — or whose process image is in
     `images` / contains `name` (so 'vscode' finds 'Visual Studio Code' via Code.exe) —
-    to the front. Returns its title, or '' if no window matched OR it couldn't be brought
-    to the front (callers must not type/press keys into whatever else is focused then).
+    to the front. Never picks AKASHA's own window. Returns its title, or '' if no window
+    matched OR it couldn't be brought to the front (callers must not type/press keys into
+    whatever else is focused then).
     """
     _need_windows()
     name = (name or "").lower().strip()
     if not name:
         return ""
-    wins = list_windows()
+    wins = [(h, t) for h, t in list_windows() if not is_akasha_window(t)]
     imgs = {i.lower() for i in (images or []) if i}
     target = next(((h, t) for h, t in wins if name in t.lower()), None)
     if not target:
@@ -203,16 +225,92 @@ def focus_window(name: str, images: list = None) -> str:
     if not target:
         return ""
     hwnd, title = target
-    if user32.IsIconic(hwnd):
-        user32.ShowWindow(hwnd, 9)                   # SW_RESTORE only if minimised (keeps maximised windows maximised)
-    _send([_key(0x12)])                              # Alt DOWN unlocks SetForegroundWindow…
-    user32.SetForegroundWindow(hwnd)
-    _send([_key(0x12, up=True)])                     # …Alt UP after the switch, so no menu bar opens
+    _focus_hwnd(hwnd)
     for _ in range(10):                              # confirm it really is in front
         if user32.GetForegroundWindow() == hwnd:
             return title
         time.sleep(0.05)
     return ""
+
+
+def window_snapshot() -> dict:
+    """{hwnd: title} of the visible windows right now (call before launching something)."""
+    if not IS_WINDOWS:
+        return {}
+    try:
+        return dict(list_windows())
+    except Exception:
+        return {}
+
+
+def wait_and_focus(hints, before: dict = None, timeout: float = 4.0) -> str:
+    """
+    Wait for a NEW (or re-titled) window whose title contains one of `hints` and bring it to
+    the front. Apps launched by AKASHA's background process otherwise open BEHIND the AKASHA
+    window, so the user thinks nothing happened. Falls back to any matching window.
+    """
+    if not IS_WINDOWS:
+        return ""
+    hints = [h.lower() for h in (hints if isinstance(hints, (list, tuple)) else [hints]) if h]
+    if not hints:
+        return ""
+    before = before or {}
+    end = time.time() + timeout
+    while True:
+        try:
+            wins = list_windows()
+        except Exception:
+            return ""
+        fresh = [(h, t) for h, t in wins if before.get(h) != t]
+        for hwnd, title in fresh:
+            tl = title.lower()
+            if any(x in tl for x in hints) and not is_akasha_window(title):
+                _focus_hwnd(hwnd)
+                return title
+        if time.time() >= end:
+            break
+        time.sleep(0.25)
+    for hwnd, title in wins:
+        tl = title.lower()
+        if any(x in tl for x in hints) and not is_akasha_window(title):
+            _focus_hwnd(hwnd)
+            return title
+    return ""
+
+
+def focus_later(hints, before: dict = None, timeout: float = 4.0):
+    """wait_and_focus in a background thread, so the reply isn't delayed."""
+    if IS_WINDOWS:
+        threading.Thread(target=wait_and_focus, args=(hints, before, timeout), daemon=True).start()
+
+
+def hide_own_windows() -> list:
+    """Minimise AKASHA's own windows (so a screenshot shows the user's screen, not the chat)."""
+    if not IS_WINDOWS:
+        return []
+    hidden = []
+    try:
+        for hwnd, title in list_windows():
+            if is_akasha_window(title) and not user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 6)       # SW_MINIMIZE
+                hidden.append(hwnd)
+    except Exception:
+        pass
+    if hidden:
+        time.sleep(0.45)                         # let the minimise animation finish
+    return hidden
+
+
+def restore_windows(hwnds: list):
+    for h in hwnds or []:
+        try:
+            user32.ShowWindow(h, 9)              # SW_RESTORE → back to its previous size
+        except Exception:
+            pass
+
+
+def foreground_title() -> str:
+    return active_window_title()
 
 
 # ── Notifications ────────────────────────────────────────────────────────────

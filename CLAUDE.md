@@ -30,17 +30,38 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 
 ## Commands (PowerShell, repo root)
 ```
+.venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
-.venv\Scripts\python scripts\live_test.py              # 22 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 16 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 28 offline tests (FakeLLM, no Ollama)
 ```
 
+## v2.1 (6 Dec 2026), fixes from the first real-PC run
+- Intents: WhatsApp contact parsing; "open X in brave", "open brave and search …" (+ follow-up question);
+  "open my games folder" (`find_folders`); alarms/timers with typos; battery-only stats; "save it on desktop"
+  (`save_last`, uses Notepad's Save As and verifies the file); "again"; follow-up slots (`pipeline.awaiting`).
+- Honesty: `core/agent.py::unbacked_claims` checks each claim against the tools that actually ran
+  ("Saved to Desktop" needs `save_file`). Challenged once, then replaced with `HONEST_FALLBACK`. JSON tool calls
+  written as text are executed and stripped. `TOOL_RULES` is added to the system prompt.
+- Windows: launched apps/folders are brought to the front (`winapi.wait_and_focus`). AKASHA minimises its own
+  window during `describe_screen`, which now uses a neutral prompt.
+- Voice: `stt._probe_cuda` tests Whisper on the GPU in a subprocess (RTX 50xx/cuDNN crashes), with CPU fallback;
+  mic sample-rate fallback; adaptive threshold; what it heard and any errors are shown in the UI; `scripts/voice_test.py`.
+- Merged on the PC (6 Dec) with the local Windows fixes that weren't in the patch: the source/confirm honesty
+  guards ("(Not verified online …)"), force-close, verified window focus (`focus_window` ignores AKASHA's own
+  window), `open_file` refusing to run programs without confirmation, the Devanagari→Roman rewrite and the
+  hidden-Ollama launcher.
+
 ## Status / what to do next
-- Verified on Linux: 16/16 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.
-- **Never tested on real Windows yet:** app open/close, typing, toasts, notification reading (`wpndatabase.db`), WhatsApp, edge-tts, Whisper/mic/wake word, vision model, web search, real Ollama tool-calling.
+- Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.
+- **Confirmed working on the real PC (6 Dec):** reading notifications, system stats, locking, opening Notepad and typing, the vision model (after `ollama pull`), Ollama chat.
+- **After the v2.1 merge (6 Dec, real PC):** 28/28 unit tests; `live_test.py` 25/25 with the 5 Notepad scenarios
+  skipped (the user's Notepad has unsaved tabs, so don't let tests drive or close Notepad); `describe_screen` with
+  the vision model; every API endpoint the UI uses (`/tools` now lists 42); `launch_akasha.bat` start and clean shutdown.
+- **Not yet confirmed on Windows:** the v2.1 fixes, WhatsApp sending, edge-tts, Whisper/mic/wake word (hands-free didn't work; run `voice_test.py`), web search.
 - Next steps:
   1. `pip install -r requirements.txt`, then `ollama pull` both models.
   2. Run `doctor.py --full` and fix every ❌.
   3. Run `live_test.py`, read `data\live_test_report.txt` and fix the failing scenarios.
-  4. Rehearse the 16-step demo in `SETUP_AND_DEMO.md` §3.
+  4. Run `voice_test.py`, then rehearse the 19-step demo in `SETUP_AND_DEMO.md` §3.
 - Don't send the admin password to the LLM or write it to logs. Destructive commands stay BLOCKED even for admin.

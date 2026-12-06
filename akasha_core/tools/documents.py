@@ -6,6 +6,7 @@ AKASHA — Document & vision tools.
 """
 
 import os
+import re
 import sys
 import time
 
@@ -93,13 +94,40 @@ def describe_image(args, ctx):
     return ToolResult(True, ctx.llm.vision(q, [path]), {"path": path})
 
 
-def grab_screen() -> str:
+def grab_screen(hide_self: bool = None) -> str:
+    """Screenshot of the main screen. AKASHA's own window is minimised for a moment so the model
+    sees what the USER is looking at, not the chat asking the question."""
     from PIL import ImageGrab
-    img = ImageGrab.grab(all_screens=False)
-    img.thumbnail((1600, 1600))
+    from tools.winapi import hide_own_windows, restore_windows
+    hide = config.SCREEN_HIDE_SELF if hide_self is None else hide_self
+    hidden = hide_own_windows() if hide else []
+    try:
+        img = ImageGrab.grab(all_screens=False)
+    finally:
+        restore_windows(hidden)
+    img.thumbnail((1920, 1920))
     path = os.path.join(config.SCREENSHOT_DIR, time.strftime("screen_%Y%m%d_%H%M%S.png"))
     img.save(path)
     return path
+
+
+ERROR_Q = re.compile(r"\b(error|bug|exception|traceback|wrong|fix|not working|issue|problem|galat|crash)\b", re.I)
+
+
+def screen_prompt(question: str) -> str:
+    q = (question or "").strip()
+    base = ("This is a screenshot of the user's Windows PC. Be accurate: describe only what you can actually "
+            "see, read visible text exactly, and never guess what isn't visible.\n")
+    if ERROR_Q.search(q):
+        return (base + f"User's question: \"{q}\"\n"
+                "Find the error that is visible on screen. Quote the exact error message (and the file/line if "
+                "shown), then explain the most likely cause and fix in 2-4 short sentences. Only treat text as an "
+                "error if it is clearly an error message (e.g. 'Error', 'Exception', 'Traceback', 'failed', "
+                "a red underline). Log lines like '200 OK' are successes. If there is no error, say so plainly.")
+    if q and not re.search(r"\b(what'?s|what is)\b.*\bscreen\b|^screen", q, re.I):
+        return base + f"Answer the user's question about the screen in 2-5 sentences: \"{q}\""
+    return (base + "In 2-4 sentences: which app/window is in front, what it shows (main content, any title or "
+            "headline, key text), and what the user seems to be doing. Mention other visible windows briefly.")
 
 
 @tool("describe_screen", "Take a screenshot and look at the user's screen to answer a question "
@@ -112,9 +140,7 @@ def describe_screen(args, ctx):
     if not ctx.llm.has_model(config.VISION_MODEL):         # don't capture the screen for nothing
         return ToolResult(False, f"I can't see your screen yet — the vision model '{config.VISION_MODEL}' isn't "
                                  f"installed. Run:  ollama pull {config.VISION_MODEL}")
-    path = grab_screen()
-    q = args.get("question") or "Describe what is on this screen and what the user seems to be doing."
-    prompt = (f"{q}\nIf there is code or an error message visible, quote the exact error line and explain "
-              f"the likely fix in 2-4 sentences.")
     ctx.event("status", "Looking at your screen…")
-    return ToolResult(True, ctx.llm.vision(prompt, [path]), {"path": path})
+    path = grab_screen()
+    answer = ctx.llm.vision(screen_prompt(args.get("question", "")), [path])
+    return ToolResult(True, answer or "I looked, but the vision model gave no answer.", {"path": path})

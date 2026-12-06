@@ -19,8 +19,10 @@ import time
 import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import config
 from tools.base import tool, ToolResult, SAFE
-from tools.winapi import IS_WINDOWS, CREATE_NO_WINDOW, focus_window, close_windows, run_ps
+from tools.winapi import (IS_WINDOWS, CREATE_NO_WINDOW, focus_window, close_windows, run_ps,
+                          window_snapshot, focus_later)
 
 # alias → (launch target, process image for closing)
 APPS = {
@@ -85,7 +87,64 @@ WEBSITES = {
     "twitter": "https://x.com", "x": "https://x.com", "wikipedia": "https://www.wikipedia.org",
 }
 
+BROWSERS = {"chrome": "chrome", "google chrome": "chrome", "brave": "brave", "edge": "msedge",
+            "microsoft edge": "msedge", "firefox": "firefox", "opera": "opera"}
+BROWSER_RX = r"(google chrome|chrome|brave|microsoft edge|edge|firefox|opera)"
+# words that appear in each app's window title (used to bring it to the front)
+WINDOW_HINTS = {"chrome": "chrome", "msedge": "edge", "brave": "brave", "firefox": "firefox", "opera": "opera",
+                "notepad": "notepad", "code": "visual studio code", "calc": "calculator", "winword": "word",
+                "excel": "excel", "powerpnt": "powerpoint", "spotify:": "spotify", "whatsapp:": "whatsapp",
+                "ms-settings:": "settings", "explorer": "file explorer", "taskmgr": "task manager",
+                "mspaint": "paint", "cmd": "cmd.exe", "powershell": "powershell", "wt": "terminal",
+                "discord:": "discord", "telegram:": "telegram", "vlc": "vlc", "obs64": "obs"}
+
 _start_apps = None
+
+
+def browser_exe(name: str):
+    """Path to an installed browser's exe ('brave' → C:\\…\\brave.exe), or None."""
+    target = BROWSERS.get((name or "").lower().strip())
+    if not target or not IS_WINDOWS:
+        return None
+    path = _app_path(target) or shutil.which(target)
+    if path:
+        return path
+    sub = {"chrome": r"Google\Chrome\Application\chrome.exe",
+           "brave": r"BraveSoftware\Brave-Browser\Application\brave.exe",
+           "msedge": r"Microsoft\Edge\Application\msedge.exe",
+           "firefox": r"Mozilla Firefox\firefox.exe", "opera": r"Opera\opera.exe"}.get(target)
+    for base in (os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(X86)", ""),
+                 os.environ.get("LOCALAPPDATA", "")):
+        cand = os.path.join(base, sub) if base and sub else ""
+        if cand and os.path.exists(cand):
+            return cand
+    return None
+
+
+def preferred_browser(ctx=None, explicit: str = None) -> str:
+    """The browser the user named now, or the one they used last in this session, or ''."""
+    b = (explicit or "").lower().strip()
+    pipe = getattr(ctx, "pipeline", None)
+    if b in BROWSERS:
+        if pipe is not None:
+            pipe.browser = b                     # remember for the rest of the session
+        return b
+    return (getattr(pipe, "browser", "") or config.DEFAULT_BROWSER or "").lower()
+
+
+def open_url(url: str, browser: str = "") -> str:
+    """Open a URL in the named browser (or the default one). Returns the browser label used."""
+    exe = browser_exe(browser) if browser else None
+    before = window_snapshot()
+    if exe:
+        subprocess.Popen([exe, url], creationflags=CREATE_NO_WINDOW)
+        label = browser.title()
+        focus_later([WINDOW_HINTS.get(BROWSERS[browser.lower()], browser)], before)
+    else:
+        webbrowser.open(url)
+        label = "your browser"
+        focus_later(["chrome", "edge", "brave", "firefox", "opera"], before)
+    return label
 
 
 def _is_url(s: str) -> bool:
@@ -167,40 +226,56 @@ def resolve_alias(name: str):
     return match[0] if match else None
 
 
-def open_target(name: str) -> ToolResult:
+def open_target(name: str, browser: str = "") -> ToolResult:
     name = (name or "").strip().strip('"').strip("'")
     if not name:
         return ToolResult(False, "Which app should I open?")
     low = name.lower()
+    if re.match(r"^my\s+", low) and IS_WINDOWS:   # "my games" → prefer a folder with (almost) that exact name
+        from tools.files import find_folders, open_path
+        mine = find_folders(low, min_score=0.97)
+        if mine:
+            return open_path(mine[0])
+    low = re.sub(r"^(?:the|my)\s+", "", low)
 
     if low in WEBSITES:
-        webbrowser.open(WEBSITES[low])
-        return ToolResult(True, f"Opened {name.title()} in your browser.")
+        where = open_url(WEBSITES[low], browser)
+        return ToolResult(True, f"Opened {low.title()} in {where}.")
     if _is_url(low) or re.match(r"^[a-z][\w+.-]*:", low) and not re.match(r"^[a-z]:\\", low):
         url = name if re.match(r"^[a-z][\w+.-]*:", low) else "https://" + name
+        if url.startswith("http"):
+            where = open_url(url, browser)
+            return ToolResult(True, f"Opened {name} in {where}.")
         if IS_WINDOWS:
-            if not url.startswith("http") and not scheme_registered(url):
+            if not scheme_registered(url):
                 return ToolResult(False, f"No app on this PC can open '{name}'.")
             os.startfile(url)
-        else:
-            webbrowser.open(url)
-        return ToolResult(True, f"Opened {name}.")
+            return ToolResult(True, f"Opened {name}.")
+        return ToolResult(False, "Opening apps only works on Windows.")
+    if browser:                                   # "open cricket score in brave" → search it there
+        import urllib.parse
+        where = open_url("https://www.google.com/search?q=" + urllib.parse.quote_plus(name), browser)
+        return ToolResult(True, f"Searched Google for '{name}' in {where}.")
 
     if not IS_WINDOWS:
         return ToolResult(False, "Opening desktop apps only works on Windows.")
 
+    before = window_snapshot()
     alias = resolve_alias(low)
     if alias:
         target = APPS[alias][0]
+        hint = WINDOW_HINTS.get(target, alias)
         try:
             if target.endswith(":") or "://" in target:
                 if scheme_registered(target):
                     os.startfile(target)
+                    focus_later([hint], before)
                     return ToolResult(True, f"Opening {alias.title()}.")
             else:
                 path = _app_path(target) or shutil.which(target)
                 if path:
                     os.startfile(path)          # no console flash for .cmd launchers (VS Code), detached from AKASHA
+                    focus_later([hint], before)
                     return ToolResult(True, f"Opening {alias.title()}.")
         except Exception:
             pass
@@ -209,16 +284,24 @@ def open_target(name: str) -> ToolResult:
     app = _best_start_app(low) or (_best_start_app(low) if start_menu_apps(refresh=True) else None)
     if app:
         subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app['AppID']}"])
+        focus_later([app["Name"].lower().split()[0]], before)
         return ToolResult(True, f"Opening {app['Name']}.")
-    return ToolResult(False, f"I couldn't find an app called '{name}' on this PC. Is it installed?")
+
+    # Not an app — maybe it's a folder ("open my games", "open AKASHA_Repo")
+    from tools.files import find_folders, open_path
+    folders = find_folders(name)
+    if folders:
+        return open_path(folders[0], before)
+    return ToolResult(False, f"I couldn't find an app or folder called '{name}' on this PC. Is it installed?")
 
 
 @tool("open_app", "Open an application, website or URL on the user's PC. Examples: 'chrome', 'notepad', "
       "'spotify', 'youtube', 'https://www.youtube.com/results?search_query=lofi'.",
-      params={"app_name": ("string", "App name, website name or full URL")},
-      summary=lambda a: f"open {a.get('app_name')}")
+      params={"app_name": ("string", "App name, website name or full URL"),
+              "browser": ("string", "Optional browser to use for websites: chrome, brave, edge, firefox")},
+      required=["app_name"], summary=lambda a: f"open {a.get('app_name')}")
 def open_app(args, ctx):
-    return open_target(args.get("app_name", ""))
+    return open_target(args.get("app_name", ""), preferred_browser(ctx, args.get("browser")))
 
 
 def _running(image: str) -> bool:
@@ -305,33 +388,44 @@ def focus_app(args, ctx):
 
 @tool("search_in_browser", "Open a Google or YouTube search in the browser (when the user wants to SEE results).",
       params={"query": ("string", "What to search"),
-              "site": ("string", "google or youtube", ["google", "youtube"])},
+              "site": ("string", "google or youtube", ["google", "youtube"]),
+              "browser": ("string", "Optional browser: chrome, brave, edge, firefox")},
       required=["query"], summary=lambda a: f"search {a.get('site', 'google')} for {a.get('query')}")
 def search_in_browser(args, ctx):
     import urllib.parse
-    q = urllib.parse.quote_plus(args.get("query", ""))
+    query = (args.get("query") or "").strip()
+    q = urllib.parse.quote_plus(query)
     site = (args.get("site") or "google").lower()
     url = (f"https://www.youtube.com/results?search_query={q}" if site == "youtube"
            else f"https://www.google.com/search?q={q}")
-    webbrowser.open(url)
-    return ToolResult(True, f"Searching {site.title()} for '{args.get('query')}'.")
+    where = open_url(url, preferred_browser(ctx, args.get("browser")))
+    return ToolResult(True, f"Searching {site.title()} for '{query}' in {where}.")
+
+
+def youtube_top_video(q: str):
+    import urllib.parse
+    import urllib.request
+    req = urllib.request.Request("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q),
+                                 headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9"})
+    html = urllib.request.urlopen(req, timeout=6).read().decode("utf-8", "ignore")
+    m = re.search(r'"videoRenderer":\{"videoId":"([\w-]{11})"', html) or re.search(r'"videoId":"([\w-]{11})"', html)
+    return m.group(1) if m else None
 
 
 @tool("play_youtube", "Play the top YouTube video for a query (e.g. 'play kesariya song').",
-      params={"query": ("string", "Song or video to play")}, summary=lambda a: f"play {a.get('query')} on YouTube")
+      params={"query": ("string", "Song or video to play"),
+              "browser": ("string", "Optional browser: chrome, brave, edge, firefox")},
+      required=["query"], summary=lambda a: f"play {a.get('query')} on YouTube")
 def play_youtube(args, ctx):
     import urllib.parse
-    import urllib.request
     q = args.get("query", "")
+    browser = preferred_browser(ctx, args.get("browser"))
     try:
-        req = urllib.request.Request("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q),
-                                     headers={"User-Agent": "Mozilla/5.0"})
-        html = urllib.request.urlopen(req, timeout=6).read().decode("utf-8", "ignore")
-        m = re.search(r'"videoId":"([\w-]{11})"', html)
-        if m:
-            webbrowser.open(f"https://www.youtube.com/watch?v={m.group(1)}")
-            return ToolResult(True, f"Playing '{q}' on YouTube.")
+        vid = youtube_top_video(q)
+        if vid:
+            where = open_url(f"https://www.youtube.com/watch?v={vid}", browser)
+            return ToolResult(True, f"Playing '{q}' on YouTube in {where}.")
     except Exception:
         pass
-    webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q))
-    return ToolResult(True, f"Couldn't grab the top video directly, so I opened YouTube results for '{q}'.")
+    where = open_url("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(q), browser)
+    return ToolResult(True, f"Couldn't grab the top video directly, so I opened YouTube results for '{q}' in {where}.")

@@ -26,14 +26,15 @@ CORE_TOOLS = ["search_web", "remember_fact", "open_app"]
 
 TOOL_GROUPS = [
     (r"\b(open|launch|start|close|quit|kill|app|kholo|khol|band|switch|window|chrome|notepad|spotify|vs ?code)\b",
-     ["open_app", "close_app", "focus_app"]),
+     ["open_app", "close_app", "focus_app", "open_folder"]),
     (r"\b(file|folder|pdf|ppt|doc|docx|document|resume|notes|read|save|write|find|where|delete|desktop|downloads|"
      r"documents|summar|likho|dhundo|create)\b",
-     ["find_file", "open_file", "read_file", "save_file", "list_folder", "create_folder", "delete_file",
-      "summarize_file"]),
+     ["find_file", "open_file", "open_folder", "read_file", "save_file", "list_folder", "create_folder",
+      "delete_file", "summarize_file"]),
     (r"\b(photo|image|picture|pic|selfie|jpg|png)\b", ["describe_image", "find_file"]),
     (r"\b(screen|error|bug|this code|dekho|look at)\b", ["describe_screen"]),
-    (r"\b(youtube|song|gaana|music|video|play|watch)\b", ["play_youtube", "search_in_browser", "media_control"]),
+    (r"\b(youtube|song|gaana|music|video|play|watch|brave|chrome|edge|firefox|browser)\b",
+     ["play_youtube", "search_in_browser", "media_control"]),
     (r"\b(search|google|look up|browse|website)\b", ["search_in_browser"]),
     (r"\b(weather|mausam|rain|barish|temperature in)\b", ["get_weather"]),
     (r"\b(cpu|ram|gpu|battery|stats|temp|storage|disk|specs|performance|slow)\b", ["get_system_stats"]),
@@ -49,13 +50,17 @@ TOOL_GROUPS = [
     (r"\b(notif|notification|alert)\b", ["send_notification", "read_notifications"]),
     (r"\b(whatsapp|message|msg|text|bhej|contact)\b", ["send_whatsapp", "add_contact"]),
     (r"\b(email|mail|gmail)\b", ["send_email"]),
-    (r"\b(remind|reminder|yaad|timer|alarm|minutes|baje)\b", ["set_reminder"]),
+    (r"\b(remind|reminder|yaad|timer|alarm|alarem|minutes|baje|wake me)\b", ["set_reminder", "list_reminders"]),
     (r"\b(clipboard|copied|paste)\b", ["get_clipboard"]),
     (r"\b(recycle)\b", ["empty_recycle_bin"]),
     (r"\b(desktop|minimi[sz]e)\b", ["minimize_all"]),
     (r"\b(remember|yaad rakh|note that|don't forget)\b", ["remember_fact"]),
 ]
 
+# Two claim detectors work together:
+#  • CLAIM_RE (broad wording, incl. Hinglish) — any action claim at all when NO tool ran this turn;
+#  • unbacked_claims() (below) — each claim must be backed by the matching tool ("Saved to Desktop"
+#    needs save_file), so it also catches false claims when some other tool did run.
 # "I've opened…", "Moved your Desktop…", "Notepad is now closed", "maine khol diya" — action claims
 # that need a tool behind them. (Live-tested on Windows: the 7B model says things like
 # "Moved Desktop folder to the Recycle Bin." without calling any tool.)
@@ -111,6 +116,63 @@ def strip_unverified_sources(text: str) -> str:
     return (t[:1].upper() + t[1:]) if t else t
 
 
+# Action claims → the tools that must have run (successfully, this turn) for the claim to be true.
+# "generic" verbs only count as a claim in the first person ("I opened…", "maine khol diya") or at the start
+# of a sentence ("Opening Notepad…", "Saved to Desktop.") — so normal prose like "Messi played for
+# Barcelona" is never flagged. "specific" phrases are about the PC itself and always count.
+OPEN_TOOLS = {"open_app", "open_file", "open_folder", "search_in_browser", "play_youtube", "focus_app"}
+CLAIMS = [
+    ("generic", r"\b(opened|opening|launched|launching|khol (?:diya|di|raha|rahi|deti))\b", OPEN_TOOLS),
+    ("specific", r"\b(?:is|are|has been|have been) (?:now )?(?:open|opened|launched)\b", OPEN_TOOLS),
+    ("generic", r"\b(saved|saving|save kar (?:diya|di))\b", {"save_file", "create_folder"}),
+    ("specific", r"\b(?:saved|written|stored)\b(?: it| the file| your \w+)? (?:to|on|in|at) (?:your |the )?"
+                 r"(?:desktop|documents|downloads|folder|pc|computer)\b|\bcreated (?:the |a )?(?:file|folder)\b",
+     {"save_file", "create_folder"}),
+    ("generic", r"\b(sent|sending|bhej (?:diya|di))\b", {"send_whatsapp", "send_email", "send_notification"}),
+    ("specific", r"\b(?:setting up|set up|scheduled|i'?ve set|i have set|i set)\b.{0,30}\b(?:alarm|reminder|timer)s?\b|"
+                 r"\b(?:alarm|reminder|timer)s?\b\s+(?:is\s+|has been\s+)?(?:set|scheduled|laga (?:diya|di))\b",
+     {"set_reminder"}),
+    ("generic", r"\b(typed|typing it|wrote it|written it)\b", {"type_text"}),
+    ("generic", r"\b(searching|searched|playing|played)\b", {"search_in_browser", "play_youtube", "search_web"}),
+    ("generic", r"\b(closed|closing|band kar (?:diya|di))\b", {"close_app"}),
+    ("generic", r"\b(deleted|moved .{0,30}recycle bin)\b", {"delete_file"}),
+    ("generic", r"\b(locked)\b", {"lock_pc"}),
+    ("generic", r"\b(muted|unmuted)\b", {"set_volume"}),
+]
+FIRST_PERSON = re.compile(r"\b(i|i'?ve|i'?m|i'?ll|i have|i am|we|we'?ve|maine|main|mai|humne)\b", re.IGNORECASE)
+NEGATION = re.compile(r"(?:\bnot\b|n't\b|\bnever\b|\bunable\b|\bcannot\b|\bnahi\b|\bnahin\b|\bfailed\b|"
+                      r"\bcouldn'?t\b|\bwithout\b|\bbefore\b|\bif\b|\bwhen\b|\bshould i\b|\bwant me\b|"
+                      r"\bdo you\b|\bcan\b|\bwill\b|\bcould\b|\bwould\b|\bto be\b)", re.IGNORECASE)
+LEAD_IN = re.compile(r"^(?:(?:ok(?:ay)?|got it|sure|alright|done|great|arre|haan|theek hai|chalo|bhidu|boss)[\s,.!-]*)*",
+                     re.IGNORECASE)
+
+
+def unbacked_claims(text: str, actions: list) -> list:
+    """Action claims in `text` ("Saved to Desktop", "alarm set", "is open") with no successful matching tool."""
+    done = {a.get("tool") for a in actions if a.get("ok")}
+    bad = []
+    for sentence in re.split(r"(?<=[.!?।])\s+|\n+|\.\.\.\s*", text or ""):
+        st = sentence.strip().strip("*_\"' ")
+        if not st or st.endswith("?"):
+            continue
+        body = LEAD_IN.sub("", st)
+        offset = len(st) - len(body)
+        for kind, rx, needed in CLAIMS:
+            if done & needed:
+                continue
+            for m in re.finditer(rx, st, re.IGNORECASE):
+                before = st[max(0, m.start() - 35):m.start()]
+                if NEGATION.search(before):
+                    continue
+                if kind == "generic" and not (FIRST_PERSON.search(before) or m.start() <= offset + 1):
+                    continue
+                bad.append(m.group(0))
+                break
+    if re.fullmatch(r"\W*(done|ho gaya|ho gya)\W*", (text or "").strip(), re.IGNORECASE) and not done:
+        bad.append("done")
+    return bad
+
+
 @dataclass
 class AgentResult:
     text: str
@@ -119,36 +181,62 @@ class AgentResult:
     model: str = ""
 
 
-def select_tools(message: str) -> list:
+def select_tools(message: str, context: str = "") -> list:
+    """Tools relevant to this message. Short follow-ups ('bbs gta6') also get the tools of the previous turn."""
     low = message.lower()
     names = list(CORE_TOOLS)
-    for rx, group in TOOL_GROUPS:
-        if re.search(rx, low):
-            for n in group:
-                if n not in names:
-                    names.append(n)
+
+    def add(text):
+        for rx, group in TOOL_GROUPS:
+            if re.search(rx, text):
+                for n in group:
+                    if n not in names:
+                        names.append(n)
+    add(low)
+    if context and len(low.split()) <= 6:
+        add(context.lower())
     return [n for n in names if n in tools.REGISTRY and tools.REGISTRY[n].llm_visible][:14]
 
 
-def _extract_text_tool_calls(content: str) -> list:
-    """Qwen sometimes writes the call as text: <tool_call>{"name":…,"arguments":…}</tool_call>."""
+def _extract_text_tool_calls(content: str):
+    """
+    Qwen sometimes writes the call as text instead of a real tool call:
+      <tool_call>{"name":…}</tool_call>,  ```json {"name": …, "arguments": …} ```,  or a bare JSON object.
+    Returns (calls, content_without_the_json).
+    """
     if not content:
-        return []
-    calls = []
-    blocks = re.findall(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", content, re.DOTALL)
-    if not blocks:
-        m = re.search(r"^\s*(?:```(?:json)?\s*)?(\{\s*\"name\"\s*:.*\})\s*(?:```)?\s*$", content, re.DOTALL)
-        if m:
-            blocks = [m.group(1)]
-    for b in blocks:
-        try:
-            obj = json.loads(b)
-            if obj.get("name") in tools.REGISTRY:
-                calls.append({"function": {"name": obj["name"],
-                                           "arguments": obj.get("arguments") or obj.get("parameters") or {}}})
-        except Exception:
+        return [], content
+    calls, spans = [], []
+    dec = json.JSONDecoder()
+    for m in re.finditer(r'\{\s*"(?:name|function)"\s*:', content):
+        if any(a <= m.start() < b for a, b in spans):
             continue
-    return calls
+        try:
+            obj, end = dec.raw_decode(content[m.start():])
+        except ValueError:
+            continue
+        fn = obj.get("function") if isinstance(obj.get("function"), dict) else obj
+        name = fn.get("name")
+        if name in tools.REGISTRY:
+            args = fn.get("arguments") or fn.get("parameters") or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {}
+            calls.append({"function": {"name": name, "arguments": args}})
+            spans.append((m.start(), m.start() + end))
+    cleaned = content
+    for a, b in sorted(spans, reverse=True):
+        cleaned = cleaned[:a] + cleaned[b:]
+    cleaned = re.sub(r"<tool_call>\s*</tool_call>|```(?:json)?\s*```", "", cleaned)
+    cleaned = re.sub(r"(?:here we go|let me (?:do|search|check) (?:that|it))[:\s]*$", "", cleaned.strip(), flags=re.I).strip()
+    return calls, cleaned
+
+
+HONEST_FALLBACK = ("Honest answer: I didn't actually do that — I never ran the action, so nothing changed on your PC. "
+                   "Say it as a direct command (e.g. 'open notepad', 'save it on desktop', 'set alarm at 9:57 pm') "
+                   "and I'll do it for real.")
 
 
 class Agent:
@@ -173,10 +261,13 @@ class Agent:
             except LLMError as e:
                 return AgentResult(f"⚠️ {e}", actions, model=llm.model)
 
-            calls = reply.get("tool_calls") or _extract_text_tool_calls(reply.get("content", ""))
             content = (reply.get("content") or "").strip()
+            calls = reply.get("tool_calls")
+            if not calls:
+                calls, content = _extract_text_tool_calls(content)
 
             if not calls:
+                content = re.sub(r"<tool_call>.*?</tool_call>", "", content, flags=re.DOTALL).strip()
                 searched = any(a.get("tool") == "search_web" for a in actions)
                 if not searched and not source_guard_used and FAKE_SOURCE_RE.search(content) \
                         and "search_web" in tool_names:
@@ -198,19 +289,24 @@ class Agent:
                                      "user to confirm, or block it, automatically. If no tool fits, say plainly what "
                                      "you can't do. Do not ask (yes / no)." + SAME_LANG})
                     continue
-                if not actions and not guard_used and CLAIM_RE.search(content):
+                bad = unbacked_claims(content, actions)
+                broad = None if actions else CLAIM_RE.search(content)
+                if (bad or broad) and not guard_used:
                     guard_used = True
-                    print("  [Honesty] Model claimed an action without a tool call — challenging it.")
+                    said = bad[0] if bad else broad.group(0).strip()
+                    print(f"  [Honesty] Claim without a matching tool call ({said}) — challenging it.")
                     messages.append({"role": "assistant", "content": content})
                     messages.append({"role": "user", "content":
-                                     "[SYSTEM CHECK] You claimed to have done something, but you did not call any "
-                                     "tool, so nothing actually happened. Either call the correct tool now, or tell "
-                                     "the user plainly that you haven't done it. Do not pretend." + SAME_LANG})
+                                     f"[SYSTEM CHECK] You said \"{said}\", but no tool for that ran successfully "
+                                     "in this turn, so it did NOT happen. Either call the correct tool now, or tell "
+                                     "the user plainly what you did not do. Do not pretend." + SAME_LANG})
                     continue
-                content = re.sub(r"<tool_call>.*?</tool_call>", "", content, flags=re.DOTALL).strip()
-                if not actions and guard_used and CLAIM_RE.search(content):
-                    # Challenged once and it STILL claims an action it never performed: never let
-                    # that reach the user unmarked.
+                if bad:
+                    # Challenged once and it STILL claims a specific action that never ran → replace the reply.
+                    print(f"  [Honesty] Still claiming without a tool ({', '.join(bad[:3])}) — replacing the reply.")
+                    content = HONEST_FALLBACK
+                elif broad and guard_used:
+                    # Only the broad detector still fires: keep the answer but never let it go out unmarked.
                     print("  [Honesty] Model repeated an unbacked claim — adding an honesty note.")
                     content += HONEST_NOTE
                 elif not actions and confirm_guard_used and FAKE_CONFIRM_RE.search(content):
@@ -258,7 +354,8 @@ class Agent:
                         if tool.risk != "safe" or name in ("run_command", "execute_python"):
                             audit("tool_executed", user=self.p.user_id, detail=name, ok=res.ok,
                                   args=json.dumps(args, ensure_ascii=False)[:200])
-                        actions.append({"tool": name, "ok": res.ok, "ms": int((time.time() - t0) * 1000)})
+                        actions.append({"tool": name, "ok": res.ok, "ms": int((time.time() - t0) * 1000),
+                                        "args": args, "data": res.data or {}})
                         output = ("OK: " if res.ok else "FAILED: ") + res.output
                 messages.append({"role": "tool", "content": output[:6000], "tool_name": name})
 
@@ -267,6 +364,9 @@ class Agent:
             messages.append({"role": "user", "content": "[SYSTEM] Stop calling tools. Give the user your final answer "
                                                         "now, based only on the tool results above."})
             reply = llm.chat(messages)
-            return AgentResult((reply.get("content") or "").strip() or "Done.", actions, model=llm.model)
+            text = (reply.get("content") or "").strip()
+            if unbacked_claims(text, actions):
+                text = HONEST_FALLBACK
+            return AgentResult(text or "Done.", actions, model=llm.model)
         except LLMError as e:
             return AgentResult(f"⚠️ {e}", actions, model=llm.model)
