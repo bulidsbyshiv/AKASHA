@@ -1,0 +1,29 @@
+{
+  "name": "akasha-website-prototype1",
+  "version": "1.0.0",
+  "description": "Official Startup Web Portal & Download Hub for AKASHA - Autonomous AI OS Personal Assistant",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "test": "node test_portal.js"
+  },
+  "keywords": [
+    "akasha",
+    "ai-agent",
+    "offline-ai",
+    "autonomous-os",
+    "startup"
+  ],
+  "author": "Shivansh & Team",
+  "license": "Proprietary",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

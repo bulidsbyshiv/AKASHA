@@ -15,6 +15,11 @@ data/live_test_report.txt
 *.db-shm
 *.db-wal
 
+# Website prototypes: local secrets, runtime data and share bundles
+.env
+Website/*/data/
+Website/*.zip
+
 # Logs & temp outputs
 akasha_backend.log
 *.log

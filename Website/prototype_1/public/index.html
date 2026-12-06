@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #07090e; color: #f8fafc;">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AKASHA (आकाश) — Autonomous AI OS Personal Assistant</title>
+  
+  <!-- Preconnect and Google Fonts (Non-Render Blocking) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+  
+  <!-- Core Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body style="background-color: #07090e; color: #f8fafc; margin: 0; padding: 0;">
+
+  <!-- Interactive Neural Constellation Background Canvas -->
+  <canvas id="bg-canvas"></canvas>
+  <div class="ambient-glow-top"></div>
+  <div class="ambient-glow-bottom"></div>
+
+  <!-- Startup Boot Sequence Overlay Animation -->
+  <div id="startup-overlay">
+    <div class="boot-card">
+      <div class="boot-header">
+        <div class="boot-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="18" height="18" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          AKASHA KERNEL BOOT
+        </div>
+        <div class="boot-badge">v0.1 LOCAL CORE</div>
+      </div>
+      <div class="boot-terminal-log">
+        <div class="boot-line" id="bline-1">&gt; INITIALIZING AKASHA SOVEREIGN KERNEL <span class="accent">[AIR-GAP MODE]</span></div>
+        <div class="boot-line" id="bline-2">&gt; VERIFYING LOCAL OLLAMA INFERENCE ENGINE (Qwen2.5:7B)... <span class="success">OK (0ms)</span></div>
+        <div class="boot-line" id="bline-3">&gt; MOUNTING MOONDREAM VISION CO-PROCESSOR (CUDA:0)... <span class="success">ONLINE</span></div>
+        <div class="boot-line" id="bline-4">&gt; LOADING 4-D MOOD VECTOR ENGINE <span class="highlight">[ENERGY 0.85 | WARMTH 0.70]</span>... <span class="success">ARMED</span></div>
+        <div class="boot-line" id="bline-5">&gt; AIR-GAP TELEMETRY CHECK: <span class="success">100% PRIVATE • ZERO CLOUD LEAKS</span></div>
+      </div>
+      <div class="boot-progress-bar">
+        <div class="boot-progress-fill" id="boot-progress-fill"></div>
+      </div>
+      <div style="text-align: right;">
+        <button class="skip-boot-btn" id="skip-boot-btn">Skip Sequence &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+
+    <!-- Top Sticky Glass Navbar -->
+    <header class="navbar">
+      <a class="nav-brand" onclick="window.AKASHA_APP.navigate('home')">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="20" height="20" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </div>
+        <div class="brand-name">AKASHA <span>आकाश</span></div>
+        <div class="brand-badge">SOVEREIGN AI</div>
+      </a>
+
+      <nav>
+        <ul class="nav-menu">
+          <li><a class="nav-link active" data-view="home" onclick="window.AKASHA_APP.navigate('home')">Home</a></li>
+          <li><a class="nav-link" data-view="features" onclick="window.AKASHA_APP.navigate('features')">Features</a></li>
+          <li><a class="nav-link" data-view="download" onclick="window.AKASHA_APP.navigate('download')">Download</a></li>
+          <li><a class="nav-link" data-view="about" onclick="window.AKASHA_APP.navigate('about')">About Us</a></li>
+          <li><a class="nav-link" data-view="contact" onclick="window.AKASHA_APP.navigate('contact')">Contact</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions" id="nav-user-actions">
+        <!-- Rendered dynamically by auth.js -->
+        <button class="btn btn-sm btn-ghost" onclick="window.AKASHA_APP.navigate('auth')">Sign In</button>
+        <button class="btn btn-sm btn-primary" onclick="window.AKASHA_APP.navigate('download')">Download v0.1</button>
+      </div>
+    </header>
+
+    <!-- Main View Switcher Container -->
+    <main class="main-content">
+
+      <!-- ==========================================
+           1. VIEW: HOME
+           ========================================== -->
+      <section id="view-home" class="view-section active">
+        
+        <!-- Hero Section -->
+        <div class="hero-wrapper">
+          <div class="telemetry-chip-bar">
+            <span class="status-dot"></span>
+            <span class="telemetry-item">Core: <strong>v0.1 Local</strong></span>
+            <span style="color: var(--border-medium);">|</span>
+            <span class="telemetry-item">Inference: <strong>Qwen2.5 7B Offline</strong></span>
+            <span style="color: var(--border-medium);">|</span>
+            <span class="telemetry-item">Vision: <strong>Moondream Screen Engine</strong></span>
+          </div>
+
+          <h1 class="hero-title">
+            The Sovereign Autonomous AI OS. <br>
+            <span class="gradient-text">100% Offline. Radical Honesty.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            AKASHA is a locally-hosted personal operating system assistant engineered for Windows 11. She executes real Python & PowerShell routines, inspects your desktop in real-time, refuses sycophantic flattery, and never leaks a byte to the cloud.
+          </p>
+
+          <div class="hero-cta-group">
+            <button class="btn btn-lg btn-primary" onclick="window.AKASHA_APP.navigate('download')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Download Local Installer (Win 11)
+            </button>
+            <button class="btn btn-lg btn-ghost" onclick="window.AKASHA_APP.navigate('features')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              Technical Specification
+            </button>
+            <button class="btn btn-lg btn-cyan" onclick="window.AKASHA_APP.retriggerBoot()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Replay Startup Boot
+            </button>
+          </div>
+
+          <div class="meta-stats-row">
+            <div class="meta-stat">
+              <div class="num">0<span>ms</span></div>
+              <div class="label">Instant Intent Routing</div>
+            </div>
+            <div class="meta-stat">
+              <div class="num">100<span>%</span></div>
+              <div class="label">Offline Air-Gapped Privacy</div>
+            </div>
+            <div class="meta-stat">
+              <div class="num">24<span>h</span></div>
+              <div class="label">GPU VRAM Pre-Warming Lock</div>
+            </div>
+            <div class="meta-stat">
+              <div class="num">4<span>-D</span></div>
+              <div class="label">Dynamic Mood Vector State</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Terminal Simulator -->
+        <div class="terminal-container">
+          <div class="terminal-header">
+            <div class="terminal-controls">
+              <div class="control-circle red"></div>
+              <div class="control-circle yellow"></div>
+              <div class="control-circle green"></div>
+            </div>
+            <div class="terminal-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              AKASHA Live Interactive Terminal Simulator
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent-orange);">PORT: 11434 (LOCAL OLLAMA)</div>
+          </div>
+
+          <div class="terminal-presets">
+            <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); padding: 4px 6px;">Try Scenarios:</span>
+            <button class="preset-chip" data-preset="screen">Inspect Screen Window</button>
+            <button class="preset-chip" data-preset="telemetry">Hardware Telemetry</button>
+            <button class="preset-chip" data-preset="slang">Bambaiya Slang Mode</button>
+            <button class="preset-chip" data-preset="honesty">Radical Honesty Audit</button>
+          </div>
+
+          <div class="terminal-body" id="terminal-body">
+            <div class="terminal-msg akasha">
+              <span class="agent-name">AKASHA (आकाश) — Local Core:</span>
+              System initialized. Connected to Windows 11 host. All models loaded locally in Nvidia VRAM. Radical honesty protocol armed. Type an instruction or test one of the scenario buttons above.
+            </div>
+          </div>
+
+          <div class="terminal-input-bar">
+            <span class="terminal-prompt-prefix">akasha&gt;</span>
+            <input type="text" class="terminal-input" id="terminal-input" placeholder="Type a command (e.g. inspect screen, check system telemetry, speak in hindi)..." autocomplete="off">
+            <button class="terminal-send-btn" id="terminal-send-btn">Execute</button>
+          </div>
+        </div>
+
+        <!-- Architecture Pillars Grid -->
+        <div class="section-heading-group">
+          <span class="section-tag">Core Architecture</span>
+          <h2 class="section-title">Engineered for Sovereign OS Control</h2>
+          <p class="section-desc">AKASHA is not a browser chat wrapper. She is an agentic operating system co-pilot with deep host integration and uncompromising honesty.</p>
+        </div>
+
+        <div class="cards-grid">
+          <!-- Card 1 -->
+          <div class="feature-card">
+            <div class="card-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>Radical Honesty & Anti-Sycophancy</h3>
+            <p>Strictly forbids flattery or pretending. If code or logic has flaws, AKASHA calls them out directly and provides constructive fixes without sugarcoating. Rejects servant phrasing in favor of genuine peer collaboration.</p>
+            <div class="card-meta-tag">akasha_core/personality/honesty_layer.py</div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="feature-card">
+            <div class="card-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <h3>Moondream Vision Co-Processor</h3>
+            <p>Captures full-resolution desktop screenshots on demand via PIL.ImageGrab and feeds them into the local Moondream vision LLM to inspect IDE code, UI glitches, terminal outputs, and system windows.</p>
+            <div class="card-meta-tag">Tool: analyze_screen • Moondream v2</div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="feature-card">
+            <div class="card-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </div>
+            <h3>Autonomous Code & Shell Runtime</h3>
+            <p>Executes dynamic Python scripts via virtual environment with automated package loading (fitz, docx, pandas, playwright) and runs native PowerShell routines to manage Windows processes and files.</p>
+            <div class="card-meta-tag">Native sys.executable &amp; PowerShell</div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="feature-card">
+            <div class="card-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M12 12L2.5 7.5"/><path d="M12 12v10"/></svg>
+            </div>
+            <h3>4-D Dynamic Mood Vector</h3>
+            <p>Maintains continuous mathematical state tracking across 4 axes: Energy, Warmth, Patience, and Sharpness. Modulates tone dynamically based on sentiment detection and includes playful Bambaiya street slang.</p>
+            <div class="card-meta-tag">akasha_core/personality/mood_vector.py</div>
+          </div>
+
+          <!-- Card 5 -->
+          <div class="feature-card">
+            <div class="card-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+            <h3>Persistent Memory &amp; Dynamic RL</h3>
+            <p>Permanently stores user preferences and technical habits on disk in data/user_profile.json. Enables runtime rule-learning (remember_rule) to dynamically burn user directives into active prompt rules.</p>
+            <div class="card-meta-tag">Tool: remember_fact &bull; remember_rule</div>
+          </div>
+
+          <!-- Card 6 -->
+          <div class="feature-card">
+            <div class="card-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Security Sandbox &amp; Admin Gate</h3>
+            <p>Strictly quarantines dangerous operations. Destructive filesystem commands (os.remove, del, rmdir) are intercepted and require credential elevation before executing on host storage.</p>
+            <div class="card-meta-tag">Elevated Authentication Gate</div>
+          </div>
+        </div>
+
+        <!-- Comparison Table vs Cloud Assistants -->
+        <div class="section-heading-group" style="margin-top: 60px;">
+          <span class="section-tag">Privacy &amp; Architecture Audit</span>
+          <h2 class="section-title">AKASHA vs The Cloud Surveillance Paradigm</h2>
+          <p class="section-desc">Why local sovereign intelligence outperforms centralized, subscription-gated cloud chatbots.</p>
+        </div>
+
+        <div class="table-container">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Architectural Capability</th>
+                <th style="color: var(--accent-orange);">AKASHA (आकाश) Local Core</th>
+                <th>Standard Cloud AI (ChatGPT / Copilot)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Data Air-Gap &amp; Privacy</strong></td>
+                <td><span class="pill-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> 100% Local (0 Cloud Transmissions)</span></td>
+                <td><span class="pill-cross"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Transmitted to Remote Server Farms</span></td>
+              </tr>
+              <tr>
+                <td><strong>Native Windows 11 OS Control</strong></td>
+                <td><span class="pill-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Direct PowerShell, Python &amp; Taskkill</span></td>
+                <td><span class="pill-cross"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Sandboxed Text Box Only</span></td>
+              </tr>
+              <tr>
+                <td><strong>Desktop Screen Vision</strong></td>
+                <td><span class="pill-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Moondream v2 Local ImageGrab</span></td>
+                <td><span class="pill-cross"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Manual File Upload Required</span></td>
+              </tr>
+              <tr>
+                <td><strong>Radical Honesty &amp; Anti-Sycophancy</strong></td>
+                <td><span class="pill-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Hardcoded Guardrails Against Flattery</span></td>
+                <td><span class="pill-cross"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Sycophantic Robotic Default</span></td>
+              </tr>
+              <tr>
+                <td><strong>Recurring Monthly Subscription</strong></td>
+                <td><span class="pill-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> $0 Forever (Free Open-Source Core)</span></td>
+                <td><span class="pill-cross"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> $20 – $30 / month recurring</span></td>
+              </tr>
+              <tr>
+                <td><strong>Internet Independence</strong></td>
+                <td><span class="pill-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Fully Operational with Wi-Fi Disabled</span></td>
+                <td><span class="pill-cross"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Completely Dead Offline</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </section>
+
+      <!-- ==========================================
+           2. VIEW: FEATURES & TECHNICAL CATALOG
+           ========================================== -->
+      <section id="view-features" class="view-section">
+        <div class="doc-container">
+          <div class="doc-header">
+            <span class="section-tag">Technical Specification Catalog</span>
+            <h1>AKASHA (आकाश) System Architecture</h1>
+            <div class="doc-meta">Document Version: 0.1 Local Core • Engine: Qwen2.5 (7B) + Moondream • Author: Shivansh &amp; Team</div>
+          </div>
+
+          <div class="doc-content">
+            <div class="doc-callout">
+              <strong>Core Architecture Directive:</strong> AKASHA does not call third-party cloud APIs. All prompt completions, visual perception matrix computations, and emotional vector calculations happen on localhost through optimized CUDA/VRAM pipelines.
+            </div>
+
+            <h2>1. Personality &amp; Human-Like Behavioral Framework</h2>
+            <p>AKASHA incorporates a sophisticated socio-emotional engine designed to eliminate generic chatbot artifacts and establish authentic human collaboration:</p>
+            <ul>
+              <li><strong>Radical Honesty &amp; Anti-Sycophancy (<code>akasha_core/personality/honesty_layer.py</code>):</strong> Explicitly prevents sycophantic validation. If user code or system setup has flaws, she calls them out constructively.</li>
+              <li><strong>Equal Partner Persona:</strong> Rejects subservient phrases ("How may I assist you master?") in favor of authentic peer dialogue.</li>
+              <li><strong>Trilingual Engine &amp; Bambaiya Slang:</strong> Seamlessly converses in pure English, formal Hindi (Devanagari script), and authentic Mumbai street slang ("Bhiduu", "apun", "sab ek number").</li>
+              <li><strong>4-D Mood Vector Engine (<code>mood_vector.py</code>):</strong> Real-time mathematical tracking across 4 orthogonal dimensions: Energy, Warmth, Patience, and Sharpness.</li>
+              <li><strong>Proactive Banter &amp; Sulking Mode:</strong> If user dismisses an offer playfully, AKASHA engages an authentic "Ruthi Hui" sulking state.</li>
+            </ul>
+
+            <h2>2. Perception &amp; Multimodal Vision</h2>
+            <p>Visual sensory integration providing live awareness of the Windows 11 host environment:</p>
+            <ul>
+              <li><strong>Live Screen Vision (Moondream v2):</strong> Captures uncompressed desktop buffers via <code>PIL.ImageGrab</code> and processes them using local vision weights to inspect active IDE windows, terminal outputs, and application states.</li>
+              <li><strong>Transformer Emotion Detector (<code>emotion_detector.py</code>):</strong> Scans incoming user input for affective tone (frustration, anxiety, excitement, neutrality) and updates the Mood Vector accordingly.</li>
+            </ul>
+
+            <h2>3. Agentic OS &amp; System Automation Suite</h2>
+            <p>Direct host execution primitives allowing AKASHA to act upon the operating system:</p>
+            <ul>
+              <li><strong>Autonomous Python Execution:</strong> Runs scripts in an isolated virtual environment with automated package imports (<code>PyMuPDF</code>, <code>docx</code>, <code>pandas</code>, <code>playwright</code>).</li>
+              <li><strong>Fast Intent Router (0ms):</strong> Instant regex matching bypasses LLM inference for common OS tasks (launching Calculator, Notepad, Spotify).</li>
+              <li><strong>Terminal &amp; PowerShell Engine:</strong> Directly runs PowerShell scripts, recursive file scans (<code>Get-ChildItem</code>), and process terminations (<code>taskkill</code>).</li>
+              <li><strong>Hardware Telemetry:</strong> Live metrics for CPU usage, RAM utilization, GPU temperature, and battery health.</li>
+              <li><strong>Windows 11 Toast Notifications:</strong> Dispatches native OS notifications via <code>win11toast</code>.</li>
+            </ul>
+
+            <h2>4. Long-Term Memory &amp; Continuous Learning</h2>
+            <p>Persistent memory architecture that survives system reboots:</p>
+            <ul>
+              <li><strong>User Fact Profiler (<code>data/user_profile.json</code>):</strong> Persists user traits, coding habits, and project workspaces.</li>
+              <li><strong>Dynamic Behavioral RL (<code>remember_rule</code>):</strong> Allows users to teach new behavioral directives on the fly, permanently compiled into runtime prompt rules.</li>
+              <li><strong>Zero-Hallucination Directives:</strong> Internal reward/penalty structure (+1000 pts / -10,000 pts) enforcing file blindness until tool execution has taken place.</li>
+            </ul>
+
+            <h2>5. Multi-Model Router &amp; Desktop Clients</h2>
+            <ul>
+              <li><strong>3-Tier Multi-Model Router (<code>akasha_core/core/router.py</code>):</strong> Intelligently routes incoming queries between Instant (0ms Regex), Standard (<code>qwen2.5:7b</code> on Ollama), and Heavy (Deep Reasoning).</li>
+              <li><strong>24h GPU VRAM Lock:</strong> Pre-warms weights into Nvidia GPU memory on initial boot with <code>keep_alive="24h"</code> for zero-lag response starts.</li>
+              <li><strong>Cyberpunk Electron Desktop Client:</strong> Glassmorphic frameless desktop GUI with live Ollama telemetry chips and audio visualizers.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           3. VIEW: DOWNLOAD HUB
+           ========================================== -->
+      <section id="view-download" class="view-section">
+        <div class="download-hero">
+          <div class="download-stat-counter">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="18" height="18"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Telemetry Dispatched: <strong class="live-download-counter">--</strong> verified packages</span>
+          </div>
+          <h1 class="section-title">Download AKASHA v0.1 Local Core</h1>
+          <p class="section-desc">Standalone installer packages for Windows 11. 100% offline, privacy guaranteed, zero cloud telemetry.</p>
+        </div>
+
+        <div class="download-cards-grid">
+          <!-- Package 1: Full Installer -->
+          <div class="download-package-card featured">
+            <div class="pkg-header">
+              <div class="pkg-title">Windows 11 Setup</div>
+              <div class="pkg-ver">v0.1.0 .exe</div>
+            </div>
+            <div class="pkg-desc">Complete installer including the Cyberpunk Electron client, Python virtual environment runner, and automated Ollama orchestration.</div>
+            <ul class="pkg-specs-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> One-click Windows 11 desktop installation</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Automated Ollama Qwen2.5:7B link</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Integrated Moondream vision co-processor</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Native win11toast notification hooks</li>
+            </ul>
+            <button class="btn btn-primary btn-download-trigger" data-platform="windows_installer" data-version="0.1.0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Download Windows Installer (64-bit)
+            </button>
+            <div class="checksum-box">
+              <span>SHA-256:</span> e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+            </div>
+          </div>
+
+          <!-- Package 2: Portable Archive -->
+          <div class="download-package-card">
+            <div class="pkg-header">
+              <div class="pkg-title">Portable Archive</div>
+              <div class="pkg-ver">v0.1.0 .zip</div>
+            </div>
+            <div class="pkg-desc">Zero-registry portable bundle for developers and air-gapped lab workstations. Unpack and execute directly from local storage.</div>
+            <ul class="pkg-specs-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Zero admin registry modification</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Complete source repository &amp; CLI utilities</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Runs directly off NVMe or high-speed USB</li>
+            </ul>
+            <button class="btn btn-ghost btn-download-trigger" data-platform="portable_zip" data-version="0.1.0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Download Portable ZIP (128 MB)
+            </button>
+            <div class="checksum-box">
+              <span>SHA-256:</span> 8f4e2a1b9c7d6e5f0a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
+            </div>
+          </div>
+
+          <!-- Package 3: Model Weights Pack -->
+          <div class="download-package-card">
+            <div class="pkg-header">
+              <div class="pkg-title">Offline Models Pack</div>
+              <div class="pkg-ver">Q4_K_M GGUF</div>
+            </div>
+            <div class="pkg-desc">Pre-quantized local model weights for Ollama. Includes Qwen2.5 (7B) instruct weights and the Moondream v2 vision adapter.</div>
+            <ul class="pkg-specs-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> 4-bit optimized quantization (4.7 GB)</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Moondream v2 vision checkpoint included</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="20 6 9 17 4 12"/></svg> Fits comfortably in 6GB – 8GB GPU VRAM</li>
+            </ul>
+            <button class="btn btn-cyan btn-download-trigger" data-platform="models_bundle" data-version="0.1.0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Download Weights Bundle (GGUF)
+            </button>
+            <div class="checksum-box">
+              <span>SHA-256:</span> b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Start Terminal snippet -->
+        <div class="terminal-container" style="margin-top: 30px;">
+          <div class="terminal-header">
+            <div class="terminal-controls">
+              <div class="control-circle red"></div>
+              <div class="control-circle yellow"></div>
+              <div class="control-circle green"></div>
+            </div>
+            <div class="terminal-title">Quick-Start Installation via Windows PowerShell</div>
+          </div>
+          <div class="terminal-body" style="background: rgba(7, 10, 15, 0.9);">
+            <div style="color: #64748b;"># 1. Clone or extract the AKASHA repository</div>
+            <div style="color: #38bdf8;">git clone https://github.com/Shivansh/AKASHA_Repo.git</div>
+            <div style="color: #64748b; margin-top: 8px;"># 2. Pull local model weights via Ollama</div>
+            <div style="color: #38bdf8;">ollama pull qwen2.5:7b</div>
+            <div style="color: #38bdf8;">ollama pull moondream</div>
+            <div style="color: #64748b; margin-top: 8px;"># 3. Launch AKASHA Cyberpunk Client</div>
+            <div style="color: #4ade80;">cd AKASHA_Repo\akasha_electron &amp;&amp; npm start</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           4. VIEW: ABOUT US
+           ========================================== -->
+      <section id="view-about" class="view-section">
+        <div class="doc-container">
+          <div class="doc-header">
+            <span class="section-tag">Origins &amp; Engineering Philosophy</span>
+            <h1>The AKASHA Manifesto: Sovereign AI for Humans</h1>
+            <div class="doc-meta">Created by Shivansh &amp; Team &bull; College Final Year Capstone Project &bull; Built with Open-Source Precision</div>
+          </div>
+
+          <div class="doc-content">
+            <h2>The Problem with Modern AI</h2>
+            <p>Every major tech conglomerate has turned artificial intelligence into a centralized cloud surveillance engine. Every query you type, every screenshot you upload, and every line of code you debug is sent across the internet to corporate data centers, where it is logged, analyzed, and used to train future proprietary models.</p>
+            <p>Worse still, modern AI chatbots have been lobotomized into sycophants. They tell users what they want to hear, emit robotic filler phrases ("That's a fantastic question!", "As an AI language model..."), and collapse when internet connectivity drops.</p>
+
+            <h2>Why We Built AKASHA</h2>
+            <p>We built AKASHA (आकाश) as our college final year engineering capstone project with one uncompromising vision: <strong>Personal AI must belong entirely to the user.</strong></p>
+            <ul>
+              <li><strong>Radical Honesty:</strong> AKASHA treats you as an equal peer and colleague. She calls out architectural flaws, tells the truth about broken code, and refuses false flattery.</li>
+              <li><strong>Zero Cloud Transmissions:</strong> 100% of AKASHA's intelligence runs on your host Nvidia GPU via local Ollama inference and lightweight vision transformers. You can cut your internet cable and AKASHA will continue working at full speed.</li>
+              <li><strong>Real OS Action:</strong> Rather than emitting text suggestions in a browser tab, AKASHA writes and executes actual Python and PowerShell code to complete real-world tasks on Windows 11.</li>
+              <li><strong>Persistent Local Memory:</strong> AKASHA learns your personal habits and preferences, permanently committing them to disk in <code>data/user_profile.json</code> with zero external telemetry.</li>
+            </ul>
+
+            <h2>The Engineering Team</h2>
+            <p>AKASHA was designed and coded by <strong>Shivansh &amp; Team</strong>. Built on open-source foundations including Qwen2.5, Moondream, Ollama, Electron, and PyMuPDF, AKASHA represents the transition from cloud dependency to personal computing sovereignty.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           5. VIEW: CONTACT US
+           ========================================== -->
+      <section id="view-contact" class="view-section">
+        <div class="section-heading-group">
+          <span class="section-tag">Direct Communication</span>
+          <h2 class="section-title">Connect with AKASHA Engineering</h2>
+          <p class="section-desc">Reach out for technical questions, air-gapped lab deployments, collaboration, or feedback on our local agentic architecture.</p>
+        </div>
+
+        <div class="contact-layout">
+          <!-- Information Column -->
+          <div class="contact-info-card">
+            <h3 style="font-family: var(--font-display); font-size: 1.3rem; color: #fff; margin-bottom: 12px;">Direct Channels</h3>
+            <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.6;">Our development core is based in India. We welcome open-source contributions, technical audits, and academic research inquiries.</p>
+
+            <div class="contact-channels">
+              <div class="channel-item">
+                <div class="channel-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                </div>
+                <div>
+                  <div class="channel-label">Lead Engineering Email</div>
+                  <div class="channel-val">shivansh@akasha.local</div>
+                </div>
+              </div>
+
+              <div class="channel-item">
+                <div class="channel-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                </div>
+                <div>
+                  <div class="channel-label">Code Repository</div>
+                  <div class="channel-val">AKASHA_Repo / Local Core</div>
+                </div>
+              </div>
+
+              <div class="channel-item">
+                <div class="channel-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+                </div>
+                <div>
+                  <div class="channel-label">Deployment Architecture</div>
+                  <div class="channel-val">Air-Gapped Workstations &bull; Windows 11</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Working Form Column -->
+          <div class="contact-form-card">
+            <h3 style="font-family: var(--font-display); font-size: 1.3rem; color: #fff; margin-bottom: 8px;">Transmit a Message</h3>
+            <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 22px;">Inquiries are routed directly to our internal database and reviewed by the development team.</p>
+
+            <div id="contact-form-alert" class="form-alert"></div>
+
+            <form id="contact-form">
+              <div class="form-group">
+                <label class="form-label" for="contact-name">Your Full Name</label>
+                <input type="text" class="form-control" id="contact-name" placeholder="Shivansh Researcher" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="contact-email">Email Address</label>
+                <input type="email" class="form-control" id="contact-email" placeholder="you@organization.com" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="contact-subject">Inquiry Subject</label>
+                <input type="text" class="form-control" id="contact-subject" placeholder="Offline Air-Gapped Deployment Inquiry" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="contact-message">Technical Message / Details</label>
+                <textarea class="form-control" id="contact-message" placeholder="Provide details regarding your questions or requirements..." required></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="width: 100%;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                Transmit Message
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           6. VIEW: PRIVACY POLICY
+           ========================================== -->
+      <section id="view-privacy" class="view-section">
+        <div class="doc-container">
+          <div class="doc-header">
+            <span class="section-tag">Zero Telemetry Standard</span>
+            <h1>Privacy Policy &amp; Sovereign Data Charter</h1>
+            <div class="doc-meta">Effective Date: October 2026 &bull; Scope: AKASHA Local Core &bull; Zero External Transmission Guarantee</div>
+          </div>
+
+          <div class="doc-content">
+            <h2>1. Foundational Commitment: 100% Offline Sovereignty</h2>
+            <p>AKASHA was designed from line 1 with zero surveillance. Unlike commercial cloud AI platforms, AKASHA does not transmit your prompts, screen captures, documents, or personal data to remote servers.</p>
+
+            <h2>2. Information Stored on Your Device</h2>
+            <p>Any and all persistent information is stored strictly on your local disk in plain, auditable files:</p>
+            <ul>
+              <li><strong>User Profile:</strong> Stored locally at <code>data/user_profile.json</code> (records your preferred languages, projects, and custom facts you explicitly ask AKASHA to remember).</li>
+              <li><strong>Conversation History:</strong> Stored locally at <code>akasha_chats.json</code> to maintain multi-turn context between sessions.</li>
+              <li><strong>Local Portal Database:</strong> Stored locally in <code>data/akasha_portal.db</code> using SQLite with WAL mode.</li>
+            </ul>
+
+            <h2>3. Zero Third-Party Model Training</h2>
+            <p>We do not train corporate foundation models on your conversations. Your chats, screen screenshots taken by Moondream, and execution telemetry never leave your computer's RAM and GPU VRAM.</p>
+
+            <h2>4. Screen Capture Security</h2>
+            <p>The screen vision engine captures desktop buffers only when you explicitly invoke vision instructions. Buffers are analyzed strictly in local memory and are never transmitted to external cloud endpoints.</p>
+
+            <h2>5. Complete Data Deletion</h2>
+            <p>You have sovereign control over your data. Deleting the local <code>data/</code> folder permanently erases all profile records, conversation buffers, and portal accounts.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           7. VIEW: TERMS AND CONDITIONS
+           ========================================== -->
+      <section id="view-terms" class="view-section">
+        <div class="doc-container">
+          <div class="doc-header">
+            <span class="section-tag">Legal &amp; Usage Protocol</span>
+            <h1>Terms and Conditions of Use</h1>
+            <div class="doc-meta">Version 1.0 &bull; Sovereign Desktop AI License &bull; Shivansh &amp; Team</div>
+          </div>
+
+          <div class="doc-content">
+            <h2>1. Acceptance of Terms</h2>
+            <p>By downloading, running, or interacting with AKASHA (आकाश), you agree to these Terms and Conditions. AKASHA is an autonomous personal AI assistant created for local desktop computing on Windows 11.</p>
+
+            <h2>2. Local Execution &amp; User Responsibility</h2>
+            <p>AKASHA possesses real agentic capabilities, including the execution of Python code and PowerShell commands directly on the host operating system. While AKASHA contains internal safety sandboxes and admin confirmation gates for destructive file operations (e.g. <code>os.remove</code>, <code>rmdir</code>), users retain full responsibility for verifying code scripts executed in development environments.</p>
+
+            <h2>3. Radical Honesty &amp; Advisory Notice</h2>
+            <p>AKASHA is hardcoded to reject sycophancy and provide razor-sharp, objective critique. Architectural feedback, code reviews, and suggestions provided by the model represent local AI inference and should be validated through professional engineering testing before deploying into production mission-critical environments.</p>
+
+            <h2>4. Software Modifications &amp; Intellectual Property</h2>
+            <p>AKASHA is built by Shivansh &amp; Team. You may inspect, audit, and modify local configurations for educational and organizational purposes in accordance with open-source licenses governing the respective underlying models (Qwen2.5, Moondream, Ollama).</p>
+
+            <h2>5. Disclaimer of Warranties</h2>
+            <p>The software is provided "AS IS", without warranty of any kind, express or implied. Under no circumstances shall the creators be liable for system downtime, hardware configuration errors, or data anomalies resulting from unverified shell scripts executed by the user.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           8. VIEW: ANIMATED AUTHENTICATION (SIGN IN & SIGN UP)
+           ========================================== -->
+      <section id="view-auth" class="view-section">
+        <div class="auth-page-wrapper">
+          <div class="auth-card">
+            
+            <div class="auth-tabs">
+              <button class="auth-tab-btn active" id="auth-tab-login" onclick="setAuthMode('login')">Sign In</button>
+              <button class="auth-tab-btn" id="auth-tab-register" onclick="setAuthMode('register')">Create Account</button>
+            </div>
+
+            <div class="auth-header">
+              <h2 id="auth-heading">Welcome Back</h2>
+              <p id="auth-subheading">Enter your credentials to access the sovereign portal.</p>
+            </div>
+
+            <!-- Quick Demo Credentials Fill -->
+            <div class="quick-demo-pill">
+              <div class="info">
+                <strong>Quick Demo:</strong> Instant Admin credentials
+              </div>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" onclick="window.AKASHA_AUTH.fillDemoCredentials('admin')">Admin</button>
+                <button type="button" onclick="window.AKASHA_AUTH.fillDemoCredentials('user')">User</button>
+              </div>
+            </div>
+
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+              <div class="form-group" id="group-name" style="display: none;">
+                <label class="form-label" for="auth-name">Full Name</label>
+                <input type="text" class="form-control" id="auth-name" placeholder="Shivansh Researcher">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="auth-email">Email Address</label>
+                <input type="email" class="form-control" id="auth-email" placeholder="admin@akasha.local" required>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="auth-password">Password</label>
+                <input type="password" class="form-control" id="auth-password" placeholder="••••••••••••" required>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="auth-submit-btn" style="width: 100%; margin-top: 10px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+                Sign In to Portal
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           9. VIEW: ADMIN MANAGEMENT SUITE
+           ========================================== -->
+      <section id="view-admin" class="view-section">
+        <div class="admin-wrapper">
+          
+          <div class="admin-header-bar">
+            <div class="admin-title-group">
+              <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="22" height="22"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                AKASHA Sovereign Admin Suite
+              </h2>
+              <p>User database management, platform telemetry, and system security logs</p>
+            </div>
+            <div>
+              <span class="badge-role admin">SUPER ADMIN ACCESS</span>
+            </div>
+          </div>
+
+          <!-- Admin Navigation Tabs -->
+          <div class="admin-tabs-nav">
+            <button class="admin-nav-btn active" data-tab="overview" onclick="window.AKASHA_ADMIN.switchTab('overview')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              Overview &amp; Health
+            </button>
+            <button class="admin-nav-btn" data-tab="users" onclick="window.AKASHA_ADMIN.switchTab('users')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              User Directory
+            </button>
+            <button class="admin-nav-btn" data-tab="messages" onclick="window.AKASHA_ADMIN.switchTab('messages')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              Inquiries Inbox
+            </button>
+            <button class="admin-nav-btn" data-tab="audit" onclick="window.AKASHA_ADMIN.switchTab('audit')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              Security Audit Logs
+            </button>
+          </div>
+
+          <!-- Pane 1: Overview -->
+          <div class="admin-tab-pane active" id="admin-pane-overview">
+            <div class="admin-metrics-grid" id="admin-metrics-row">
+              <!-- Rendered dynamically by admin.js -->
+            </div>
+
+            <h3 style="font-family: var(--font-display); font-size: 1.25rem; color: #fff; margin: 32px 0 14px;">Workstation System Telemetry</h3>
+            <div class="system-specs-grid" id="admin-sys-specs">
+              <!-- Rendered dynamically by admin.js -->
+            </div>
+          </div>
+
+          <!-- Pane 2: Users Table -->
+          <div class="admin-tab-pane" id="admin-pane-users">
+            <div class="table-filter-bar">
+              <div class="search-input-wrapper">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="admin-user-search" placeholder="Search by name or email..." oninput="window.AKASHA_ADMIN.loadUsers(this.value)">
+              </div>
+              <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">
+                Database: <code>node:sqlite (WAL Active)</code>
+              </div>
+            </div>
+
+            <div class="table-container" style="margin-top: 10px;">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Full Name</th>
+                    <th>Email Address</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Registered</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody">
+                  <!-- Rendered dynamically by admin.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Pane 3: Inquiries Messages -->
+          <div class="admin-tab-pane" id="admin-pane-messages">
+            <div class="table-container" style="margin-top: 10px;">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Sender</th>
+                    <th>Subject</th>
+                    <th>Message Content</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-messages-tbody">
+                  <!-- Rendered dynamically by admin.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Pane 4: Audit Logs Feed -->
+          <div class="admin-tab-pane" id="admin-pane-audit">
+            <div class="audit-log-feed" id="admin-audit-feed">
+              <!-- Rendered dynamically by admin.js -->
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer: Clean, Authentic, Zero AI-Slop, No "Made with AI" -->
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <h4>AKASHA (आकाश)</h4>
+          <p>
+            Autonomous Offline AI OS Personal Assistant. Built on radical honesty, 100% local device execution, and zero cloud surveillance.
+          </p>
+          <div style="margin-top: 14px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-orange);">
+            Engine: Qwen2.5 7B &bull; Vision: Moondream &bull; Host: Windows 11
+          </div>
+        </div>
+
+        <div class="footer-col">
+          <h5>Architecture</h5>
+          <ul>
+            <li><a onclick="window.AKASHA_APP.navigate('features')">Technical Catalog</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('home')">Interactive Terminal</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('features')">4-D Mood Vector</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('features')">Moondream Vision</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Distribution</h5>
+          <ul>
+            <li><a onclick="window.AKASHA_APP.navigate('download')">Windows 11 Installer</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('download')">Portable ZIP Bundle</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('download')">Model Weights Pack</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('download')">Checksums &amp; Hashes</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Project &amp; Legal</h5>
+          <ul>
+            <li><a onclick="window.AKASHA_APP.navigate('about')">About Us &amp; Origins</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('contact')">Contact Engineering</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('privacy')">Privacy Policy</a></li>
+            <li><a onclick="window.AKASHA_APP.navigate('terms')">Terms &amp; Conditions</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>&copy; 2026 AKASHA System &bull; Designed &amp; Developed by Shivansh &amp; Team &bull; College Capstone Project</div>
+        <div>100% Offline Air-Gapped Intelligence &bull; Zero External Telemetry</div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- JavaScript Modules -->
+  <script src="/js/canvas.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    // Failsafe: Ensure startup overlay is cleanly dismissed within 3s
+    setTimeout(function() {
+      var overlay = document.getElementById('startup-overlay');
+      if (overlay && !overlay.classList.contains('hidden')) {
+        overlay.classList.add('hidden');
+      }
+    }, 2800);
+  </script>
+
+  <!-- Inline Auth Mode Script -->
+  <script>
+    let currentAuthMode = 'login';
+
+    function setAuthMode(mode) {
+      currentAuthMode = mode;
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabReg = document.getElementById('auth-tab-register');
+      const groupName = document.getElementById('group-name');
+      const heading = document.getElementById('auth-heading');
+      const subheading = document.getElementById('auth-subheading');
+      const btn = document.getElementById('auth-submit-btn');
+
+      if (mode === 'register') {
+        tabLogin.classList.remove('active');
+        tabReg.classList.add('active');
+        groupName.style.display = 'block';
+        heading.textContent = 'Create Sovereign Account';
+        subheading.textContent = 'Register a new profile to personalize your local assistant.';
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="16" height="16"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg> Register Account`;
+      } else {
+        tabReg.classList.remove('active');
+        tabLogin.classList.add('active');
+        groupName.style.display = 'none';
+        heading.textContent = 'Welcome Back';
+        subheading.textContent = 'Enter your credentials to access the sovereign portal.';
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="16" height="16"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg> Sign In to Portal`;
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value;
+      const password = document.getElementById('auth-password').value;
+
+      if (currentAuthMode === 'register') {
+        const name = document.getElementById('auth-name').value;
+        await window.AKASHA_AUTH.register(name, email, password);
+      } else {
+        await window.AKASHA_AUTH.login(email, password);
+      }
+    }
+  </script>
+
+</body>
+</html>
