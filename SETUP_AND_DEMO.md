@@ -104,7 +104,7 @@ Key talking points:
 - **Security**: the admin password is never in code, only a salted PBKDF2 hash. 3 wrong tries lock admin for 5 min, and admin auto-locks after 30 min idle. Every risky action asks yes/no, destructive commands are blocked even for admin, and everything is written to `data/security_audit.log`. The API only listens on localhost.
 - **Speed**: common commands skip the LLM entirely (instant, and they work even if Ollama is down). The LLM only sees the 3–14 tools relevant to the message, not all 40.
 
-Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (36 tests, no Ollama needed).
+Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (37 tests, no Ollama needed).
 
 ## 5. Before the demo
 
@@ -114,7 +114,7 @@ Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v`
 
 ## 6. Honest limitations (say these before an examiner finds them)
 
-- **Internet needed for:** web search, weather, edge-tts voices (falls back to the offline Windows voice), YouTube. Chat, OS control, files, vision, image generation, memory and speech-to-text run fully offline once the models are downloaded.
+- **Internet needed for:** web search, weather, edge-tts voices (falls back to the offline Windows voice if the internet is down or takes more than ~5 s), YouTube. Chat, OS control, files, vision, image generation, memory and speech-to-text run fully offline once the models are downloaded.
 - **WhatsApp sending** opens the chat with the message pre-filled and presses Enter. It relies on WhatsApp Desktop being logged in, and AKASHA tells you to glance at it to confirm it went through.
 - **Reading notifications** uses Windows' local notification database. It only sees apps that show Windows notifications.
 - **Brightness** only works on laptop screens, not external monitors.

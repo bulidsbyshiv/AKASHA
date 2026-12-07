@@ -18,6 +18,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
@@ -125,18 +126,37 @@ def _sapi_wav(text: str) -> bytes:
             pass
 
 
+_edge_off_until = 0.0        # after a slow or failed online voice, skip it for a while (offline / slow Wi-Fi)
+
+
+def last_engine_note() -> str:
+    """Why the offline voice is being used right now ('' when the online voice is in use)."""
+    left = _edge_off_until - time.time()
+    return f"online voice paused for {left:.0f} s after it was slow or failed" if left > 0 else ""
+
+
 def synthesize(text: str, style: str = "neutral", voice: str = None):
     """Returns (audio_bytes, mime) or (None, None)."""
+    global _edge_off_until
     spoken = clean_for_speech(text)
     if not spoken:
         return None, None
     rate, pitch, volume = STYLES.get(style, STYLES["neutral"])
-    try:
-        data = _run_async(_edge(spoken, voice or pick_voice(spoken), rate, pitch, volume))
-        if data:
-            return data, "audio/mpeg"
-    except Exception as e:
-        print(f"[TTS] edge-tts failed ({e.__class__.__name__}: {e}) — using offline voice")
+    if time.time() >= _edge_off_until:
+        # Live 7 Dec: one edge-tts reply took 11.6 s on a slow connection (normally 1–3 s). A spoken reply that
+        # late feels broken, and the offline voice takes 0.2 s — so cap the wait.
+        limit = float(getattr(config, "TTS_EDGE_TIMEOUT", 5.0)) + len(spoken) / 100
+        try:
+            data = _run_async(asyncio.wait_for(_edge(spoken, voice or pick_voice(spoken), rate, pitch, volume),
+                                               timeout=limit))
+            if data:
+                return data, "audio/mpeg"
+        except (asyncio.TimeoutError, TimeoutError):
+            _edge_off_until = time.time() + float(getattr(config, "TTS_EDGE_RETRY_AFTER", 60))
+            print(f"[TTS] edge-tts took longer than {limit:.0f} s — using the offline voice for a while")
+        except Exception as e:
+            _edge_off_until = time.time() + float(getattr(config, "TTS_EDGE_RETRY_AFTER", 60))
+            print(f"[TTS] edge-tts failed ({e.__class__.__name__}: {e}) — using offline voice")
     try:
         return _sapi_wav(spoken), "audio/wav"
     except Exception as e:

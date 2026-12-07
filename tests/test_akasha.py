@@ -403,6 +403,35 @@ class TestImages(unittest.TestCase):
                          404)
 
 
+class TestVoice(unittest.TestCase):
+    def test_slow_online_voice_falls_back_to_offline_fast(self):
+        """Live 7 Dec: one edge-tts reply took 11.6 s on slow Wi-Fi. Never wait that long to speak."""
+        import asyncio
+        import time
+        from unittest import mock
+        from voice import tts
+
+        async def slow_edge(*a, **k):
+            await asyncio.sleep(3)
+            return b"mp3"
+        calls = []
+
+        def fake_sapi(text):
+            calls.append(text)
+            return b"RIFF" + b"\0" * 200
+        with mock.patch.object(tts, "_edge", slow_edge), mock.patch.object(tts, "_sapi_wav", fake_sapi), \
+                mock.patch.object(config, "TTS_EDGE_TIMEOUT", 0.2), mock.patch.object(tts, "_edge_off_until", 0.0):
+            t0 = time.time()
+            data, mime = tts.synthesize("It's 5:32 PM.")
+            self.assertEqual(mime, "audio/wav")
+            self.assertLess(time.time() - t0, 1.5)
+            self.assertTrue(tts.last_engine_note())               # the online voice is paused for a while
+            t0 = time.time()
+            self.assertEqual(tts.synthesize("Hello.")[1], "audio/wav")
+            self.assertLess(time.time() - t0, 0.5)                 # …so the next reply doesn't wait again
+        self.assertEqual(len(calls), 2)
+
+
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
 

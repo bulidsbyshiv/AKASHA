@@ -58,6 +58,8 @@ WHISPER_MODEL   = "small"           # tiny/base/small/medium. 'small' is the swe
 WHISPER_DEVICE  = "auto"            # auto → cuda if it works, else cpu
 TTS_VOICE_EN    = "en-IN-NeerjaNeural"   # Indian-English female (reads Hinglish well)
 TTS_VOICE_HI    = "hi-IN-SwaraNeural"    # Hindi female (for Devanagari text)
+TTS_EDGE_TIMEOUT = 5.0                   # s (+1 s per 100 chars) before the offline voice takes over (slow Wi-Fi)
+TTS_EDGE_RETRY_AFTER = 60                # after a slow/failed online voice, use the offline one for this many s
 WAKE_WORDS      = ["akasha", "aakasha", "akaasha", "akash", "aakash", "akasa", "akaasa", "okasha", "akashaa",
                    "aakaash", "akashi", "आकाश", "आकाशा", "अकाशा", "आकाषा"]
 FOLLOWUP_WINDOW = 10.0              # seconds you can keep talking without the wake word

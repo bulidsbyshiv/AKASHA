@@ -164,7 +164,10 @@ def main():
         t0 = time.time()
         data, mime = tts.synthesize("Voice test complete. I can hear you, and you can hear me.", "warm")
         engine = "edge-tts (online neural voice)" if mime == "audio/mpeg" else "offline Windows voice"
-        print(f" {OK} {engine}, {len(data) // 1024} KB in {time.time() - t0:.1f}s — playing it now…")
+        note = tts.last_engine_note()
+        print(f" {OK} {engine}, {len(data) // 1024} KB in {time.time() - t0:.1f}s — playing it now…"
+              + (f"\n    ({note}; the internet was slow — AKASHA never waits more than "
+                 f"~{config.TTS_EDGE_TIMEOUT:.0f} s for it)" if note else ""))
         tts.speak("Voice test complete. I can hear you, and you can hear me.", "warm")
     except Exception as e:
         fail(f"Text-to-speech failed: {e}", "edge-tts needs internet; pyttsx3 is the offline fallback (pip install pyttsx3).")

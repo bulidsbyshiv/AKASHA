@@ -34,7 +34,7 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 36 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 37 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
@@ -77,6 +77,8 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   "mic is silent" warning only fires after 12 s of near-zero peak (the Realtek mic's noise gate zeroes quiet rooms).
   On this PC Whisper runs on the CPU (the GPU lacks `cublas64_12.dll`). The mic's echo cancellation removes the
   laptop's own speaker output, so test Akashvani with a real voice, not by playing TTS at it.
+  edge-tts is capped at `TTS_EDGE_TIMEOUT` (5 s + 1 s/100 chars; one reply took 11.6 s on slow Wi-Fi), then
+  the offline SAPI voice (0.2 s) is used for `TTS_EDGE_RETRY_AFTER` (60 s).
 - Pins: `huggingface-hub>=1.32,<2.0` (2.x breaks transformers/tokenizers). Downloads on this PC need
   `HF_HUB_DISABLE_XET=1` (set by `get_image_model.py`).
 
