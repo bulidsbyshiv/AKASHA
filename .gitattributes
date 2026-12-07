@@ -1,3 +1,8 @@
 # cmd.exe needs CRLF in batch files: with LF-only endings `goto`/`call :label` break and lines get split.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# Binary documents must never get line-ending conversion: a PDF with LF->CRLF rewriting has broken xref offsets.
+*.pdf binary
+*.docx binary
+*.pptx binary
+*.png binary
