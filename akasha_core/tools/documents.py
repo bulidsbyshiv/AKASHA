@@ -13,7 +13,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 from tools.base import tool, ToolResult
-from tools.files import resolve_path, extract_text, IMAGE_EXT
+from tools.files import resolve_path, extract_text, table_facts, IMAGE_EXT
 
 CHUNK = 7000
 MAX_CHUNKS = 12
@@ -54,8 +54,36 @@ def summarize_text(llm, text: str, title: str, focus: str = "") -> str:
         temperature=0.2)
 
 
-@tool("summarize_file", "Summarise a document (PDF, Word, PowerPoint, text, code) of any length, "
-      "optionally focusing on a question (e.g. 'what are the deadlines?').",
+QUESTION_RE = re.compile(r"^\s*(?:what|what's|whats|when|where|who|whom|whose|which|why|how|is|are|was|were|does|do|"
+                         r"did|can|list|tell me|give me|name|show me|find|count|calculate|kya|kab|kaun|kitna|kitne|"
+                         r"kitni)\b|\?\s*$", re.IGNORECASE)
+
+
+def answer_from_text(llm, text: str, title: str, question: str, facts: str = "") -> str:
+    """A direct question about a document ("when is my MCAD exam?") gets a direct answer from its text, not a summary."""
+    parts = _chunks(text)
+    if len(parts) > 1:
+        notes = []
+        for n, part in enumerate(parts, 1):
+            got = llm.complete(f"Question: {question}\nCopy, word for word, every sentence of this part ({n}/{len(parts)}) "
+                               f"of '{title}' that helps answer the question. If nothing does, reply NONE.\n\n---\n{part}",
+                               temperature=0.0).strip()
+            if got and not got.upper().startswith("NONE"):
+                notes.append(got)
+        context = "\n".join(notes) or "(no part of the document mentions this)"
+    else:
+        context = parts[0]
+    facts_block = f"\n\n{facts}" if facts else ""
+    return llm.complete(
+        "Answer the question using ONLY this document. Name the exact value, date or line you used. If the "
+        "document does not contain the answer, say \"The document doesn't say.\" Numbers under EXACT FIGURES are "
+        "already computed by a program: use them as they are, never add things up yourself. Answer in 1-3 short "
+        f"sentences.\n\nDocument '{title}':\n---\n{context}{facts_block}\n---\n\nQuestion: {question}",
+        temperature=0.0).strip()
+
+
+@tool("summarize_file", "Summarise a document (PDF, Word, PowerPoint, text, code, CSV) of any length, or answer a "
+      "question about what it says (put the question in focus, e.g. 'when is the MCAD exam?').",
       params={"filepath": ("string", "Path, file name or result number"),
               "focus": ("string", "Optional question or topic to focus on")},
       required=["filepath"], summary=lambda a: f"summarise {a.get('filepath')}")
@@ -67,12 +95,20 @@ def summarize_file(args, ctx):
         return describe_image({"filepath": path}, ctx)
     if not ctx.llm:
         return ToolResult(False, "The language model isn't available to summarise.")
-    text = extract_text(path)
+    try:
+        text = extract_text(path)
+    except ValueError as e:
+        return ToolResult(False, str(e))
     if not text.strip():
         return ToolResult(False, f"{os.path.basename(path)} has no readable text.")
+    facts, focus = table_facts(path), (args.get("focus") or "").strip()
     ctx.event("status", f"Reading {os.path.basename(path)} ({len(text):,} characters)…")
-    summary = summarize_text(ctx.llm, text, os.path.basename(path), args.get("focus", ""))
-    return ToolResult(True, f"Summary of {os.path.basename(path)}:\n{summary}", {"path": path})
+    if focus and QUESTION_RE.search(focus):
+        answer = answer_from_text(ctx.llm, text, os.path.basename(path), focus, facts)
+        return ToolResult(bool(answer), f"From {os.path.basename(path)}: {answer}", {"path": path})
+    summary = summarize_text(ctx.llm, text + (f"\n\n{facts}" if facts else ""), os.path.basename(path), focus)
+    return ToolResult(True, f"Summary of {os.path.basename(path)}:\n{summary}" + (f"\n\n{facts}" if facts else ""),
+                      {"path": path})
 
 
 @tool("describe_image", "Look at a photo/image file and describe or caption it, or answer a question about it "

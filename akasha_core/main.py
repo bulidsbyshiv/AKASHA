@@ -62,6 +62,9 @@ TOOL_RULES = """TOOL RULES (strict — breaking these is lying to the user):
   happened: never say "done", "saved", "opened", "sent", "set" or "is open" unless a tool result says OK.
 - Never invent search results, video titles, links, news, prices, file names or numbers. To get them, call a
   tool (search_web, search_in_browser, play_youtube, find_file, get_system_stats). Otherwise say you don't know.
+- Questions about what a file says (a total, a date, a name, "which item…", "his CGPA") need the file's text
+  from a tool in THIS conversation: call summarize_file with the question as focus (or read_file). Never invent
+  file contents or numbers. For CSV numbers, use the EXACT FIGURES lines; never add numbers up yourself.
 - If a tool FAILED, say so in one line with the reason it gave. Don't retry the same failing call.
 - A short message right after you asked a question (e.g. a search term after "what should I search?") is the
   answer to that question — act on it with the matching tool.
@@ -190,6 +193,7 @@ class AKASHAPipeline:
         self.last_files = []                   # results of the last find/list for "open 2"
         self.last_image = ""                   # image shared/made last → "make it look like…", "describe this image"
         self.last_image_turn = -99             # len(conversation_history) when last_image was set
+        self.last_doc, self.last_doc_turn = "", -99   # the document last summarised/read, for "what is his CGPA?"
         self.last_action = None                # {"tool", "args"} or {"fn"} — for "again"
         self.last_written = ""                 # text AKASHA last typed into an app
         self.last_written_app = ""
@@ -412,8 +416,14 @@ class AKASHAPipeline:
                              "slot": "phone", "ts": time.time()}
         img = data.get("image") or (data.get("path") if name in ("describe_image", "detect_objects", "open_file")
                                     else "")
+        if name == "detect_objects" and data.get("source"):
+            # Live 7 Dec: "find the squares" after "how many circles" ran on the copy with the circle boxes drawn on it
+            # (and named it *_objects_objects.png). "This image" stays the original photo.
+            img = data["source"]
         if ok and img and os.path.splitext(img)[1].lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
             self.set_last_image(img)
+        if ok and name in ("summarize_file", "read_file") and data.get("path"):
+            self.last_doc, self.last_doc_turn = data["path"], len(self.conversation_history)
 
     def set_last_image(self, path: str):
         """'it' / 'this image' now means this picture (generated, restyled, uploaded or looked at)."""

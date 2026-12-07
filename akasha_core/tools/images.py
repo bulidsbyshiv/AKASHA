@@ -221,6 +221,54 @@ def _draw_boxes(img, items: list):
     return img
 
 
+_NUM_WORDS = {"zero": 0, "no": 0, "none": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+              "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+
+
+def _short_label(label: str, what: str = "") -> str:
+    """'every distinct object (people, …)' → 'object'. Keeps labels to a short name."""
+    lab = re.split(r"[(,;:…]|\.\.\.", (label or "").strip().lower())[0].strip(" .-\"'")
+    lab = re.sub(r"^(?:(?:a|an|the|every|each|all|distinct)\s+)+", "", lab)
+    if not lab or len(lab.split()) > 3 or len(lab) > 28:
+        return re.sub(r"s$", "", what) if what and len(what.split()) <= 3 else "object"
+    return lab
+
+
+def _singular(what: str) -> str:
+    """'circles' → 'circle', 'people' → 'person' ("Locate every circles" found fewer boxes than "every circle")."""
+    w = (what or "").strip()
+    irregular = {"people": "person", "men": "man", "women": "woman", "children": "child", "mice": "mouse",
+                 "feet": "foot", "teeth": "tooth", "geese": "goose", "knives": "knife", "leaves": "leaf"}
+    words = w.split()
+    if not words:
+        return w
+    last = words[-1]
+    if last in irregular:
+        last = irregular[last]
+    elif re.search(r"[^aeiou]ies$", last):
+        last = last[:-3] + "y"
+    elif re.search(r"(?:ss|x|ch|sh)es$", last):
+        last = last[:-2]
+    elif last.endswith("s") and not last.endswith(("ss", "us", "is")):
+        last = last[:-1]
+    return " ".join(words[:-1] + [last])
+
+
+def _vision_count(ctx, image_path: str, what: str):
+    """A plain 'how many X?' question to the vision model, as a cross-check for the boxes. None if unclear."""
+    from core.llm import LLMError
+    try:
+        ans = ctx.llm.vision(f"How many {what} are in this image? Count carefully. Reply with only the number.",
+                             [image_path], temperature=0.0, shrink=False, options={"num_predict": 10})
+    except LLMError:
+        return None
+    m = re.search(r"\d+", ans or "")
+    if m:
+        return int(m.group())
+    w = re.search(r"\b(" + "|".join(_NUM_WORDS) + r")\b", (ans or "").lower())
+    return _NUM_WORDS[w.group(1)] if w else None
+
+
 @tool("detect_objects", "Find and count objects in a photo/image and draw labelled boxes on a copy "
       "(object detection). Leave filepath empty to use the image the user just shared or made.",
       params={"filepath": ("string", "Image path or name; empty = the last image in this chat"),
@@ -244,32 +292,50 @@ def detect_objects(args, ctx):
     small = img.resize((sw, sh))
     tmp = os.path.join(config.UPLOAD_DIR, "_detect_input.png")
     small.save(tmp)
-    target = f"every {what}" if what else ("every distinct object (people, animals, vehicles, furniture, devices, "
-                                          "food, plants, signs, …)")
-    prompt = (f"Locate {target} in this image. Output a JSON list of "
-              '{"bbox_2d": [x1, y1, x2, y2], "label": "..."} with short English labels. If there is none, output [].')
-    raw = ""
+    # Live 7 Dec (test pack): our own JSON-format prompt + repeat_penalty found 2 of 3 circles and 1 desk object
+    # labelled "distinct" — the penalty punishes the repeated boxes/labels a count needs. Qwen2.5-VL's own grounding
+    # prompts with no penalty found 3/3 circles, 2/2 squares, 4/4 plants. The penalty is only a retry for loops.
+    one = _singular(what)
+    base = (f"Locate every {one} in this image and output the bbox coordinates in JSON format." if what else
+            "Detect all objects in this image and output their bbox coordinates and labels in JSON format.")
     from core.llm import LLMError
-    for penalty in (1.15, 1.35):      # without a repeat penalty the 3B model can loop on one box until Ollama aborts
-        try:
-            raw = ctx.llm.vision(prompt, [tmp], temperature=0.0, shrink=False,      # boxes are in tmp's pixels
-                                 options={"num_predict": 700, "repeat_penalty": penalty})
-            break
-        except LLMError as e:
-            if "repeat" not in str(e).lower():
-                return ToolResult(False, f"The vision model failed: {e}", {"path": path})
-    items = parse_boxes(raw)
-    sx, sy = W / sw, H / sh
-    clean = []
-    for it in items:
-        x1, y1, x2, y2 = it["box"]
-        x1, x2 = sorted((max(0.0, min(sw, x1)) * sx, max(0.0, min(sw, x2)) * sx))
-        y1, y2 = sorted((max(0.0, min(sh, y1)) * sy, max(0.0, min(sh, y2)) * sy))
-        if (x2 - x1) >= 4 and (y2 - y1) >= 4:
-            clean.append({"label": it["label"], "box": [round(x1), round(y1), round(x2), round(y2)]})
-    clean = clean[:40]
+
+    def locate(prompt):
+        raw = ""
+        for opts in ({}, {"repeat_penalty": 1.15}, {"repeat_penalty": 1.35}):
+            try:
+                raw = ctx.llm.vision(prompt, [tmp], temperature=0.0, shrink=False,     # boxes are in tmp's pixels
+                                     options={"num_predict": 900, **opts})
+                break
+            except LLMError as e:     # "token repeat limit": the 3B model looped on one box until Ollama aborted
+                if "repeat" not in str(e).lower():
+                    raise
+        sx, sy = W / sw, H / sh
+        found = []
+        for it in parse_boxes(raw):
+            x1, y1, x2, y2 = it["box"]
+            x1, x2 = sorted((max(0.0, min(sw, x1)) * sx, max(0.0, min(sw, x2)) * sx))
+            y1, y2 = sorted((max(0.0, min(sh, y1)) * sy, max(0.0, min(sh, y2)) * sy))
+            box = [round(x1), round(y1), round(x2), round(y2)]
+            if (x2 - x1) >= 4 and (y2 - y1) >= 4 and all(box != f["box"] for f in found):
+                found.append({"label": _short_label(it["label"], what), "box": box})
+        return found[:40], raw
+
+    try:
+        clean, raw = locate(base)
+        expected = _vision_count(ctx, tmp, what) if what else None
+        # Live 7 Dec: boxes found 2 of the 3 circles while a plain "how many" question said 3. When the two
+        # disagree, look again knowing the number; keep whichever answer has a box for each object.
+        if expected is not None and expected != len(clean) and 0 < expected <= 40:
+            again, raw2 = locate(f"There are {expected} {what} in this image. Locate each {one} and output the bbox "
+                                 "coordinates in JSON format.")
+            if abs(len(again) - expected) < abs(len(clean) - expected):
+                clean, raw = again, raw2
+    except LLMError as e:
+        return ToolResult(False, f"The vision model failed: {e}", {"path": path})
     if not clean:
-        if items or "[]" in (raw or "").replace(" ", ""):
+        if parse_boxes(raw) or "[]" in (raw or "").replace(" ", "") or expected == 0 \
+                or re.search(r"\b(?:there (?:is|are) no|no \w+ (?:is|are) (?:visible|present)|none)\b", (raw or "").lower()):
             return ToolResult(True, f"I looked carefully and didn't find {what or 'any clear objects'} in "
                                     f"{os.path.basename(path)}.", {"path": path, "objects": []})
         return ToolResult(False, "The vision model didn't return any object positions I could use. Try "

@@ -1,0 +1,60 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1773 >>
+stream
+BT /F2 20 Tf 50 777 Td (AARAV MEHTA) Tj ET
+BT /F1 9.5 Tf 50 762.5 Td (Ahmedabad, Gujarat  |  aarav.mehta@example.com  |  +91 90000 12345) Tj ET
+BT /F2 13 Tf 50 732.5 Td (OBJECTIVE) Tj ET
+BT /F1 10.5 Tf 50 715.0 Td (Final-year Diploma in Computer Engineering student looking for an internship in machine learning or IoT.) Tj ET
+BT /F2 13 Tf 50 687.0 Td (EDUCATION) Tj ET
+BT /F1 10.5 Tf 50 669.5 Td (Diploma in Computer Engineering - Sabarmati Institute of Technology, Ahmedabad \(2024 - 2027\)) Tj ET
+BT /F1 10.5 Tf 50 654.0 Td (CGPA: 8.6 / 10 \(up to semester 5\)) Tj ET
+BT /F1 10.5 Tf 50 638.5 Td (SSC \(Class 10\) - 91.4% - 2024) Tj ET
+BT /F2 13 Tf 50 610.5 Td (SKILLS) Tj ET
+BT /F1 10.5 Tf 50 593.0 Td (Python, C, SQL, Git, Arduino, ESP32, MQTT, TensorFlow Lite, Android \(Java\)) Tj ET
+BT /F2 13 Tf 50 565.0 Td (PROJECTS) Tj ET
+BT /F1 10.5 Tf 50 547.5 Td (1. Smart Irrigation System - ESP32 + soil-moisture sensor, MQTT dashboard; cut water use by 30%.) Tj ET
+BT /F1 10.5 Tf 50 532.0 Td (2. Plant Disease Detector - TensorFlow Lite on Raspberry Pi; 92% accuracy on 5 leaf classes.) Tj ET
+BT /F1 10.5 Tf 50 516.5 Td (3. AKASHA voice assistant - team project \(Panchtantra AI\): wake word, offline AI, Windows control.) Tj ET
+BT /F2 13 Tf 50 488.5 Td (EXPERIENCE) Tj ET
+BT /F1 10.5 Tf 50 471.0 Td (Summer Intern, Narmada Robotics, Vadodara \(June - July 2026\): built a line-following robot and) Tj ET
+BT /F1 10.5 Tf 50 455.5 Td (wrote Python test scripts for its motor controller.) Tj ET
+BT /F2 13 Tf 50 427.5 Td (ACHIEVEMENTS) Tj ET
+BT /F1 10.5 Tf 50 410.0 Td (2nd place, Gujarat state-level hackathon 2025.  NPTEL 'Introduction to IoT' certificate \(Elite\).) Tj ET
+BT /F2 13 Tf 50 382.0 Td (LANGUAGES) Tj ET
+BT /F1 10.5 Tf 50 364.5 Td (English, Hindi, Gujarati) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+7 0 obj
+<< /Title (Aarav Mehta - Resume) /Author (AKASHA test pack) >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000002076 00000 n 
+0000002146 00000 n 
+0000002221 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 7 0 R >>
+startxref
+2299
+%%EOF

@@ -104,7 +104,7 @@ Key talking points:
 - **Security**: the admin password is never in code, only a salted PBKDF2 hash. 3 wrong tries lock admin for 5 min, and admin auto-locks after 30 min idle. Every risky action asks yes/no, destructive commands are blocked even for admin, and everything is written to `data/security_audit.log`. The API only listens on localhost.
 - **Speed**: common commands skip the LLM entirely (instant, and they work even if Ollama is down). The LLM only sees the 3–14 tools relevant to the message, not all 40.
 
-Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (41 tests, no Ollama needed).
+Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (48 tests, no Ollama needed). To check every feature by hand with files whose answers are known, follow `test_pack/TEST_CHECKLIST.md`.
 
 ## 5. Before the demo
 

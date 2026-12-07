@@ -342,6 +342,13 @@ def _image_intent(raw: str, low: str, pipeline) -> Optional[Intent]:
             return Intent("tool", "describe_image", {"filepath": path, "question":
                           "Write one catchy, accurate caption for this image (max 20 words). Output only the caption."},
                           name="caption_image")
+        # Any other question about the picture: "is there a coffee mug in this photo?", "what colour is the car in
+        # it?", "do you see a dog in the picture". Live 7 Dec: this went to the text-only chat model, which answered
+        # "There is no coffee mug" without looking (right by luck, from the earlier description).
+        if re.match(QUESTION_START, low_np) and re.search(r"\b(?:in|on|of|from)\s+(?:it|" + _THIS_IMG + r")\b"
+                                                          r"|\b" + _THIS_IMG + r"\b", low_np) \
+                and not re.search(r"\b(?:make|turn|convert|change|edit|draw|generate|create|save|delete|open|send)\b", low_np):
+            return Intent("tool", "describe_image", {"filepath": path, "question": raw.strip()}, name="ask_image")
     return None
 
 
@@ -361,6 +368,14 @@ def _ask_or_explain(p, tool_name: str, args: dict, slot: str, question: str) -> 
 FILE_WORDS =r"(?:file|folder|pdf|ppt|pptx|doc|docx|document|presentation|resume|notes|photo|image|picture|video|excel|sheet)"
 NUM_WORDS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "pehla": 1, "pehli": 1, "dusra": 2,
              "dusri": 2, "teesra": 3, "teesri": 3, "last": -1}
+
+
+DOC_EXT = r"txt|md|csv|tsv|json|log|pdf|docx|pptx|py"
+# "… according to akasha test notes", "… in my resume", "… from AKASHA_Test_Budget.csv"
+FILE_REF = (r"(?P<f>[\w\-. ]+?\.(?:" + DOC_EXT + r")|(?:[\w\-']+\s+){0,4}?(?:notes|resume|résumé|cv|pdf|document|doc|"
+            r"slides|ppt|presentation|sheet|spreadsheet|csv|report|budget|syllabus|assignment)(?:\s+file)?)")
+QUESTION_START = (r"(?:what|what's|whats|when|where|who|whom|whose|which|why|how|is|are|was|were|does|do|did|can|"
+                  r"list|tell me|give me|name|kya|kab|kaun|kitna|kitne|kitni)\b")
 
 
 def match(message: str, pipeline=None) -> Optional[Intent]:
@@ -404,6 +419,13 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         if before in ("", "open", "open the", "open file", "open folder", "open this", "kholo", "khol", "khol do",
                       "show", "show me", "launch", "start"):
             return Intent("tool", "open_file", {"filepath": pm.group(1).rstrip(". ,")}, name="open_path")
+    # "open AKASHA_Test_Slides.pptx" — a file name, not an app (it failed with "couldn't find an app or folder").
+    # open_file finds it by name and still asks before running a program or script.
+    ofm = re.match(r"^(?:open|khol|kholo|launch|show me|show)\s+(?:the\s+|my\s+|this\s+)?([\w\-. ]{1,80}?\.(?:pdf|docx?|"
+                   r"pptx?|xlsx?|csv|txt|md|py|json|log|html|png|jpe?g|gif|bmp|webp|mp3|wav|mp4|mkv|zip))"
+                   r"(?:\s+file)?(?:\s+(?:kholo|khol do))?$", low)
+    if ofm:
+        return Intent("tool", "open_file", {"filepath": ofm.group(1).strip()}, name="open_file")
 
     # ── Explicit destructive requests ("format C: using command", "delete system32") → straight to the
     # security policy, which BLOCKS + audits them. Never let the LLM improvise its own "are you sure?".
@@ -460,6 +482,16 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     m = _math(low)
     if m:
         return Intent("reply", text=m, name="math")
+
+    # ── "remember that my favourite subject is IoT" (live 7 Dec: the LLM replied "Remembered: …" without calling
+    # remember_fact, so nothing reached long-term memory). "remember to …" is a task, left to the reminder intents.
+    rmf = re.match(r"^(?:please\s+)?(?:remember|note down|make a note|don'?t forget|do not forget|yaad rakh(?:na|o|iyo)?)"
+                   r"(?:\s+(?:that|this|ki))?[\s:,]+(.{4,})$", t, re.IGNORECASE)
+    if rmf and not re.match(r"(?:to|me|it|this|that|what|when|where|who|how|my name\??)\b", rmf.group(1).lower()) \
+            and not re.search(r"\b(?:remind|alarm|timer|in \d+ (?:min|minute|hour)s?|at \d{1,2}(?::\d\d)?\s*(?:am|pm)?)\b",
+                              rmf.group(1).lower()):
+        fact = re.sub(r"\s+(?:yaad rakhna|yaad rakho)$", "", rmf.group(1).strip(), flags=re.I)
+        return Intent("tool", "remember_fact", {"fact": fact[0].upper() + fact[1:]}, name="remember")
 
     # ── Weather (before stats, since 'temperature' overlaps)
     wm = re.search(r"\b(weather|mausam|forecast|temperature (?:in|of|at)|barish)\b", low)
@@ -591,10 +623,13 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     rm = re.fullmatch(r"remind me (?:at|by)\s+" + TIME_RX + r"(?:\s+today)?", low)
     if rm:
         return Intent("tool", "set_reminder", {"message": "Reminder", "at_time": rm.group(1)}, name="reminder")
-    rm = re.search(r"(\d+)\s*(minute|min|ghante|ghanta|hour)\s*(?:baad|me|mein)\s+(?:mujhe\s+)?(.+?)\s*(?:yaad dilana|yaad dila dena|remind karna)", low)
+    rm = re.search(r"(\d+)\s*(minute|min|ghante|ghanta|hour)s?\s*(?:baad|me|mein)\s+(?:mujhe\s+)?(.+?)\s*(?:yaad dilana|yaad dila dena|remind karna)", low) \
+        or re.search(r"(\d+)\s*(minute|min|ghante|ghanta|hour)s?\s*(?:baad|me|mein)\s+(?:mujhe\s+)?(?:yaad dilana|yaad dila dena|"
+                     r"remind karna)\s+(?:ki\s+)?(.+)$", low)       # "5 minute baad yaad dilana paani peena"
     if rm:
         mins = float(rm.group(1)) * (60 if rm.group(2).startswith(("g", "h")) else 1)
-        return Intent("tool", "set_reminder", {"message": rm.group(3), "minutes": mins}, name="reminder")
+        what = re.sub(r"\s+(?:hai|he)$", "", rm.group(3).strip())
+        return Intent("tool", "set_reminder", {"message": what, "minutes": mins}, name="reminder")
 
     # ── Contacts / WhatsApp
     cm = re.search(r"\b(?:add|save)\s+contact\s+([a-z][a-z ]{0,30}?)\s+(?:as\s+|number\s+)?(\+?[\d\s\-]{10,16})$", low) \
@@ -689,14 +724,47 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     if re.fullmatch(r"(?:yes\s+)?(?:open it|open that|open this|khol do|kholo|open kar do|use kholo|isse kholo)", low) and last_files:
         return Intent("tool", "open_file", {"filepath": last_files[0]}, name="open_result")
 
+    # ── Questions about a document (live 7 Dec: "when is my MCAD exam according to akasha test notes?" went to the
+    # LLM, which answered without opening the file). The file is read and the question answered from its text.
+    ask = re.match(r"^(?P<q>.+?)[\s,]+(?:according to|as per|based on|from|in)\s+(?:the\s+|my\s+|this\s+)?" + FILE_REF + r"$", low)
+    if ask and re.match(QUESTION_START, ask.group("q")):
+        return Intent("tool", "summarize_file", {"filepath": ask.group("f").strip(), "focus": t},
+                      name="ask_file")
+    fx = re.search(r"(?<![\w\-.])([\w\-]+\.(?:" + DOC_EXT + r"))\b", low)
+    rd_and = re.match(r"^(?:read|open|check|look at|go through|padho)\s+(?:the\s+|my\s+)?[\w\-]+\.\w+\s+and\s+"
+                      r"((?:tell|find|give|list|show|say|count|calculate|what|which|who|when|how)\b.*)$", t, re.I)
+    if fx and not re.match(r"^(?:where|wheres|find|locate|show me|open)\b", low) \
+            and (re.match(QUESTION_START, low) or rd_and):
+        return Intent("tool", "summarize_file", {"filepath": fx.group(1), "focus": rd_and.group(1) if rd_and else t},
+                      name="ask_file")
+    # Follow-up about the document just read: "what is his CGPA and where did he do his internship?" (live 7 Dec:
+    # the chat model answered from its own truncated summary and gave the internship year as 2023 instead of 2026).
+    last_doc = getattr(pipeline, "last_doc", "") or ""
+    if last_doc and os.path.splitext(last_doc)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif") \
+            and len(getattr(pipeline, "conversation_history", []) or []) - getattr(pipeline, "last_doc_turn", -99) <= 3 \
+            and re.match(QUESTION_START, low) \
+            and re.search(r"\b(?:he|his|him|she|her|they|their|it|its|this|that|the (?:document|doc|file|pdf|"
+                          r"resume|résumé|cv|notes|slides|presentation|csv|sheet|budget|report|candidate|author))\b", low) \
+            and not re.search(r"\b(?:screen|photo|image|picture|weather|mausam|time|date|battery|you|your)\b", low):
+        return Intent("tool", "summarize_file", {"filepath": last_doc, "focus": t}, name="ask_file")
+
     # ── Summarise / read / describe files
     sm2 = re.search(r"\b(?:summari[sz]e|summary of|give me (?:a |the )?summary of|tl;?dr)\s+(?:the\s+|my\s+|this\s+)?(.+?)(?:\s+file)?$", low) \
         or re.search(r"^(.+?)\s+(?:ka|ki)\s+summary\s*(?:do|batao|de do|bana do)?$", low)
     if sm2:
-        target = sm2.group(1).strip()
+        target, focus = sm2.group(1).strip(), ""
+        # "summarize akasha test notes focusing on IoT" took the whole phrase as the file name (live 7 Dec).
+        fm2 = re.search(r"\s+(?:focusing on|focussing on|focus(?:ed)? on|with (?:a )?focus on|with emphasis on|"
+                        r"especially on|about|regarding)\s+(?:the\s+)?(.+)$", target)
+        if fm2 and not re.search(r"\.\w{2,4}$", fm2.group(1)):
+            target, focus = target[:fm2.start()].strip(), fm2.group(1).strip()
+            keep = re.search(re.escape(focus), t, re.IGNORECASE)          # keep the user's capitals ("IoT")
+            focus = keep.group(0) if keep else focus
+        target = re.sub(r"\s+file$", "", target)
         if target in ("it", "this", "that", "this file", "that file", "ise", "isko") and last_files:
             target = last_files[0]
-        return Intent("tool", "summarize_file", {"filepath": target}, name="summarize")
+        args = {"filepath": target, "focus": focus} if focus else {"filepath": target}
+        return Intent("tool", "summarize_file", args, name="summarize")
     dm = re.search(r"\b(?:describe|what'?s in|what is in|look at|analy[sz]e)\s+(?:this\s+|the\s+|my\s+)?(?:photo|image|picture|pic)\s+(.+)$", low)
     if dm:
         return Intent("tool", "describe_image", {"filepath": dm.group(1).strip()}, name="describe_image")

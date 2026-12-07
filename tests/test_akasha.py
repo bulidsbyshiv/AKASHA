@@ -455,6 +455,101 @@ class TestLiveFixes7Dec(unittest.TestCase):
         self.assertIsNone(intents.match("sorry, I was rude", p))
 
 
+class TestTestPack7Dec(unittest.TestCase):
+    """From the dry run of test_pack (7 Dec evening): file questions, CSV sums, remember, detection, weather."""
+
+    def _csv(self):
+        path = os.path.join(TMP, "budget_test.csv")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("date,item,category,amount_rupees\n2026-12-01,Bus pass,Travel,450\n2026-12-03,Lunch,Food,120\n"
+                    "2026-12-04,Arduino sensor kit,Study,1250\n2026-12-06,Lunch,Food,140\n")
+        return path
+
+    def test_csv_totals_are_computed_by_python(self):
+        from tools.files import table_facts
+        facts = table_facts(self._csv())                 # the 7B model added 8 numbers up to 4,564 (real: 2,784)
+        self.assertIn("total 1,960", facts)
+        self.assertIn("highest 1,250 (Arduino sensor kit)", facts)
+        self.assertIn("Food 260", facts)
+        self.assertNotIn("by date", facts)
+
+    def test_question_about_a_file_is_answered_from_the_file(self):
+        p = make("guest", ["The most expensive item is the Arduino sensor kit (1,250)."])
+        text, _ = p._run_tool("summarize_file", {"filepath": self._csv(), "focus": "which item was the most expensive?"})
+        self.assertIn("Arduino", text)
+        prompt = p.llm.calls[-1]["messages"][0]["content"]
+        self.assertIn("EXACT FIGURES", prompt)
+        self.assertIn("Question: which item", prompt)
+        self.assertEqual(p.last_doc, self._csv())
+        p.conversation_history.append({"user": "x", "akasha": text})
+        it = __import__("core.intents", fromlist=["match"]).match("what did he spend the most on?", p)
+        self.assertEqual((it.tool, it.args["filepath"]), ("summarize_file", self._csv()))
+
+    def test_file_question_routes(self):
+        from core import intents
+        p = make("guest")
+        it = intents.match("when is my MCAD exam according to akasha test notes?", p)
+        self.assertEqual((it.tool, it.args["filepath"]), ("summarize_file", "akasha test notes"))
+        it = intents.match("summarize akasha test notes focusing on IoT", p)
+        self.assertEqual((it.args["filepath"], it.args["focus"]), ("akasha test notes", "IoT"))
+        self.assertEqual(intents.match("which item in AKASHA_Test_Budget.csv was the most expensive?", p).args["filepath"],
+                         "akasha_test_budget.csv")
+        self.assertEqual(intents.match("where is AKASHA_Test_Resume.pdf", p).tool, "find_file")
+        self.assertEqual(intents.match("open AKASHA_Test_Slides.pptx", p).tool, "open_file")
+        self.assertEqual(intents.match("5 minute baad yaad dilana paani peena", p).args,
+                         {"message": "paani peena", "minutes": 5.0})
+
+    def test_remember_is_really_saved(self):
+        p = make("guest")
+        r = p.chat("remember that my favourite subject is IoT")
+        self.assertTrue(any(a["tool"] == "remember_fact" and a["ok"] for a in r["actions"]))
+        # A model that only *says* "Remembered" is challenged and then has to call the tool.
+        p2 = make("guest", ["Remembered: you like cricket.", ("tool", "remember_fact", {"fact": "Likes cricket"}),
+                            "Got it."])
+        r2 = p2.chat("btw I really like cricket, keep that in mind")
+        self.assertTrue(any(a["tool"] == "remember_fact" for a in r2["actions"]))
+
+    def test_detection_prompt_and_labels(self):
+        from tools.images import _short_label, _singular
+        self.assertEqual(_short_label("every distinct object (people, animals, …)"), "object")
+        self.assertEqual(_short_label("Laptop"), "laptop")
+        self.assertEqual([_singular(w) for w in ("circles", "people", "boxes", "glasses", "potted plants", "bus")],
+                         ["circle", "person", "box", "glass", "potted plant", "bus"])
+
+    def test_question_about_a_shared_photo_goes_to_the_vision_model(self):
+        from core import intents
+        p = make("guest")
+        img = os.path.join(TMP, "desk.png")
+        __import__("PIL.Image", fromlist=["Image"]).new("RGB", (64, 64), "white").save(img)
+        p.set_last_image(img)
+        it = intents.match("is there a coffee mug in this photo?", p)
+        self.assertEqual(it.tool, "describe_image")
+        self.assertIn("coffee mug", it.args["question"])
+
+    def test_weather_never_returns_a_web_page(self):
+        from unittest import mock
+        from tools import web
+
+        class R:
+            def __init__(self, body): self.body = body
+            def read(self): return self.body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def fake_urlopen(req, timeout=8):
+            url = req.full_url
+            if "wttr.in" in url:                                   # wttr.in sends HTML to browser User-Agents
+                return R(b"<!DOCTYPE html><html><body>weather</body></html>")
+            if "geocoding" in url:
+                return R(json.dumps({"results": [{"name": "Ahmedabad", "latitude": 23.0, "longitude": 72.6}]}).encode())
+            return R(json.dumps({"current": {"temperature_2m": 29.4, "apparent_temperature": 30.2, "weather_code": 0,
+                                             "relative_humidity_2m": 40, "wind_speed_10m": 4}}).encode())
+        with mock.patch.object(web.urllib.request, "urlopen", fake_urlopen):
+            res = web.get_weather({"city": "Ahmedabad"}, None)
+        self.assertTrue(res.ok)
+        self.assertEqual(res.output, "Ahmedabad: Clear sky, +29°C (feels +30°C), humidity 40%, wind 4 km/h")
+
+
 class TestVoice(unittest.TestCase):
     def test_slow_online_voice_falls_back_to_offline_fast(self):
         """Live 7 Dec: one edge-tts reply took 11.6 s on slow Wi-Fi. Never wait that long to speak."""

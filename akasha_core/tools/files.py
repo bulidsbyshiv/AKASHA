@@ -310,18 +310,89 @@ def extract_text(path: str, max_chars: int = 200_000) -> str:
         return f.read(max_chars)
 
 
-@tool("read_file", "Read the text content of a file (txt, code, csv, json, pdf, docx, pptx).",
+def _num(s):
+    s = re.sub(r"^(?:rs\.?|inr)|(?:rs\.?|inr|/-)$|[₹$€£,\s]", "", str(s or "").strip(), flags=re.I)
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _fmt(x: float) -> str:
+    return f"{x:,.0f}" if abs(x - round(x)) < 1e-9 else f"{x:,.2f}"
+
+
+def table_facts(path: str) -> str:
+    """Exact totals for a CSV/TSV (live 7 Dec: the 7B model added 8 numbers up to 4,564 instead of 2,784 and then
+    invented a 'most expensive item'). Python does the arithmetic; the model only reads the results."""
+    if os.path.splitext(path)[1].lower() not in (".csv", ".tsv"):
+        return ""
+    import csv
+    try:
+        with open(path, newline="", encoding="utf-8-sig", errors="replace") as f:
+            sample = f.read(4096)
+            f.seek(0)
+            try:
+                dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+            except csv.Error:
+                dialect = csv.excel_tab if path.lower().endswith(".tsv") else csv.excel
+            rows = [r for r in csv.reader(f, dialect) if any(c.strip() for c in r)]
+    except Exception:
+        return ""
+    if len(rows) < 2:
+        return ""
+    head, body = [h.strip() or f"column {i + 1}" for i, h in enumerate(rows[0])], rows[1:]
+    if len(body) > 20000:
+        return ""
+    width = len(head)
+    body = [r + [""] * (width - len(r)) for r in body]
+    numeric = [i for i in range(width) if sum(_num(r[i]) is not None for r in body) >= max(1, 0.8 * len(body))
+               and _num(head[i]) is None]
+    if not numeric:
+        return ""
+    dates = {i for i in range(width) if re.fullmatch(r"\d{4}-\d\d-\d\d.*|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}.*",
+                                                      body[0][i].strip())}
+    text_cols = [i for i in range(width) if i not in numeric and i not in dates]
+    label = next((i for i in text_cols if len({r[i] for r in body}) > len(body) * 0.6),
+                 text_cols[0] if text_cols else None)
+    groups = [i for i in text_cols if i != label and 1 < len({r[i].strip().lower() for r in body}) <= 12
+              and len({r[i] for r in body}) < len(body)]
+    out = [f"EXACT FIGURES computed by AKASHA from all {len(body)} data rows (use these numbers, do not add up yourself):"]
+    for c in numeric:
+        vals = [(_num(r[c]), r) for r in body if _num(r[c]) is not None]
+        total = sum(v for v, _ in vals)
+        name = lambda r: r[label].strip() if label is not None else f"row {body.index(r) + 1}"
+        hi, lo = max(vals, key=lambda t: t[0]), min(vals, key=lambda t: t[0])
+        out.append(f"- {head[c]}: total {_fmt(total)}, average {_fmt(total / len(vals))}, "
+                   f"highest {_fmt(hi[0])} ({name(hi[1])}), lowest {_fmt(lo[0])} ({name(lo[1])})")
+        for g in groups[:2]:
+            sums = {}
+            for v, r in vals:
+                key = r[g].strip() or "(blank)"
+                sums[key] = sums.get(key, 0) + v
+            parts = ", ".join(f"{k} {_fmt(v)}" for k, v in sorted(sums.items(), key=lambda kv: -kv[1]))
+            out.append(f"  {head[c]} by {head[g]}: {parts}")
+    return "\n".join(out)
+
+
+@tool("read_file", "Read the text content of a file (txt, code, csv, json, pdf, docx, pptx). For CSV files it "
+      "also gives exact totals, averages and the highest/lowest rows.",
       params={"filepath": ("string", "Path, file name or result number")},
       summary=lambda a: f"read {a.get('filepath')}")
 def read_file(args, ctx):
     path = resolve_path(args.get("filepath", ""), ctx)
     if not path or os.path.isdir(path):
         return ToolResult(False, f"Couldn't find a file called '{args.get('filepath')}'.")
-    text = extract_text(path)
+    try:
+        text = extract_text(path)
+    except ValueError as e:
+        return ToolResult(False, str(e))
     limit = 6000
     note = f"\n…[truncated — file has {len(text)} characters; use summarize_file for the whole thing]" \
         if len(text) > limit else ""
-    return ToolResult(True, f"Content of {os.path.basename(path)}:\n{text[:limit]}{note}", {"path": path})
+    facts = table_facts(path)
+    return ToolResult(True, f"Content of {os.path.basename(path)}:\n{text[:limit]}{note}"
+                            + (f"\n\n{facts}" if facts else ""), {"path": path})
 
 
 def _save_target(fp: str) -> str:

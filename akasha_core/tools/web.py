@@ -85,9 +85,40 @@ def search_web(args, ctx):
 @tool("get_weather", "Current weather for a city.", params={"city": ("string", "City name, e.g. Ahmedabad")},
       summary=lambda a: f"weather in {a.get('city')}")
 def get_weather(args, ctx):
-    city = args.get("city") or "Ahmedabad"
+    city = (args.get("city") or "Ahmedabad").strip()
+    # Live 7 Dec: wttr.in sends its HTML page to browser User-Agents, so the reply was raw HTML. Ask as a plain
+    # client, never pass HTML on, and fall back to Open-Meteo (free, no key).
     try:
-        txt = _get(f"https://wttr.in/{urllib.parse.quote(city)}?format=%l:+%C,+%t+(feels+%f),+humidity+%h,+wind+%w")
-        return ToolResult(True, txt.strip())
+        req = urllib.request.Request(f"https://wttr.in/{urllib.parse.quote(city)}?format=%l:+%C,+%t+(feels+%f),"
+                                     "+humidity+%h,+wind+%w", headers={"User-Agent": "curl/8.4.0"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            txt = r.read().decode("utf-8", errors="ignore").strip()
+        if txt and "<" not in txt and "unknown location" not in txt.lower() and len(txt) < 300:
+            return ToolResult(True, txt)
+    except Exception:
+        pass
+    try:
+        return ToolResult(True, _open_meteo(city))
+    except LookupError:
+        return ToolResult(False, f"I couldn't find a place called '{city}'.")
     except Exception as e:
-        return ToolResult(False, f"Couldn't fetch weather right now ({e.__class__.__name__}).")
+        return ToolResult(False, f"Couldn't fetch the weather right now ({e.__class__.__name__}) — check the internet.")
+
+
+WMO = {0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Light drizzle",
+       53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 71: "Light snow", 73: "Snow",
+       75: "Heavy snow", 80: "Rain showers", 81: "Rain showers", 82: "Violent rain showers", 95: "Thunderstorm",
+       96: "Thunderstorm with hail", 99: "Thunderstorm with hail"}
+
+
+def _open_meteo(city: str) -> str:
+    geo = json.loads(_get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + urllib.parse.quote(city)))
+    if not geo.get("results"):
+        raise LookupError(city)
+    g = geo["results"][0]
+    cur = json.loads(_get(f"https://api.open-meteo.com/v1/forecast?latitude={g['latitude']}&longitude={g['longitude']}"
+                          "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,"
+                          "wind_speed_10m&timezone=auto"))["current"]
+    return (f"{g['name']}: {WMO.get(cur.get('weather_code'), 'Weather code ' + str(cur.get('weather_code')))}, "
+            f"{cur['temperature_2m']:+.0f}°C (feels {cur['apparent_temperature']:+.0f}°C), humidity "
+            f"{cur['relative_humidity_2m']:.0f}%, wind {cur['wind_speed_10m']:.0f} km/h")

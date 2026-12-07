@@ -31,8 +31,9 @@ TOOL_GROUPS = [
      ["describe_image", "detect_objects", "generate_image", "edit_image", "find_file"]),
     (r"\b(open|launch|start|close|quit|kill|app|kholo|khol|band|switch|window|chrome|notepad|spotify|vs ?code)\b",
      ["open_app", "close_app", "focus_app", "open_folder"]),
-    (r"\b(file|folder|pdf|ppt|doc|docx|document|resume|notes|read|save|write|find|where|delete|desktop|downloads|"
-     r"documents|summar|likho|dhundo|create)\b",
+    (r"\b(file|folder|pdf|ppt|pptx|doc|docx|document|resume|notes|read|save|write|find|where|delete|desktop|downloads|"
+     r"documents|summar|likho|dhundo|create|csv|xlsx|txt|slides|presentation|spreadsheet|sheet|budget|report|"
+     r"according to)\b",
      ["find_file", "open_file", "open_folder", "read_file", "save_file", "list_folder", "create_folder",
       "delete_file", "summarize_file"]),
     (r"\b(screen|error|bug|this code|dekho|look at|looking at|window|monitor|display)\b", ["describe_screen"]),
@@ -142,6 +143,9 @@ CLAIMS = [
     ("generic", r"\b(closed|closing|band kar (?:diya|di))\b", {"close_app"}),
     ("generic", r"\b(deleted|moved .{0,30}recycle bin)\b", {"delete_file"}),
     ("generic", r"\b(locked)\b", {"lock_pc"}),
+    # Live 7 Dec: "Remembered: Your favorite subject is IoT." with no remember_fact call.
+    ("generic", r"\b(remembered|i'?ll remember|i will remember|(?:saved|stored|added) (?:it |that |this )?(?:to|in) "
+                r"(?:my |your |long-term )?memory|yaad rakh (?:liya|li|lunga|lungi))\b", {"remember_fact"}),
     ("generic", r"\b(muted|unmuted)\b", {"set_volume"}),
     # Images: only generate_image / edit_image make pixels (live-tested: the model claimed qwen2.5vl could
     # generate images, then said "there was an issue generating the image" without running anything).

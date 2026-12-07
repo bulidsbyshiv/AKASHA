@@ -34,7 +34,7 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 41 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 48 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
@@ -94,6 +94,29 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   without a tool are claims; code nobody asked for (`WANTS_CODE_RE`) is redirected to a real tool once.
 - Voice follow-ups: `main.clean_slot_answer` strips command words ("In YouTube, search BBS." → "BBS");
   `intents.CORRECTION_RE` turns "Sorry, I said search BBS in YouTube" back into the command.
+
+## v2.2.2 (7 Dec 2026, night): fixes from the test pack dry run
+- `test_pack/` holds files with known contents (résumé PDF, notes DOCX, slides PPTX, budget CSV, `buggy_code.py`,
+  shapes and desk pictures) and `TEST_CHECKLIST.md` (command → expected answer → failure signs).
+- Weather: wttr.in sends HTML to browser User-Agents, so it is now asked as `curl`, HTML is never passed on, and
+  Open-Meteo is the fallback.
+- Files:
+  - `files.table_facts` computes exact CSV totals, averages, highest/lowest rows and per-category sums.
+    The 7B model had added 8 numbers up to 4,564 instead of 2,784.
+  - `documents.answer_from_text` answers a question about a document directly ("The document doesn't say" if absent).
+  - Intents: "… according to <file>", "<question> … X.csv", "read X.csv and tell me …",
+    "summarize X focusing on/about Y", follow-ups about the last document ("what is his CGPA?",
+    `pipeline.last_doc`), "open X.pptx" → `open_file`, "remember that …" → `remember_fact`, and
+    "5 minute baad yaad dilana X".
+  - A TOOL_RULES line bans invented file contents.
+- Honesty: "Remembered…/I'll remember" without `remember_fact` is a claim.
+- Pictures:
+  - A question about a just-shared picture goes to `describe_image`.
+  - `detect_objects` uses Qwen2.5-VL's own grounding prompts ("Locate every circle … output the bbox coordinates
+    in JSON format") with **no repeat_penalty**. The penalty suppressed repeated boxes: it found 2 of 3 circles and
+    1 desk object labelled "distinct". The penalty is now only a retry for loops.
+  - Targeted counts are cross-checked with a plain "how many" question.
+  - After detection, "this image" stays the original, not the boxed copy.
 
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.
