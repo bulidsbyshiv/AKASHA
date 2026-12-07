@@ -195,8 +195,155 @@ def _whatsapp(t: str):
     return None
 
 
+# ── Images ───────────────────────────────────────────────────────────────────
+IMG_NOUN = (r"(?:image|images|picture|pictures|pic|pics|photo|photos|photograph|drawing|painting|portrait|sketch|"
+            r"wallpaper|logo|illustration|artwork|art|poster|cartoon|avatar|tasveer)")
+_NOUN_KEEP = {"drawing", "painting", "portrait", "sketch", "wallpaper", "logo", "illustration", "artwork", "poster",
+              "cartoon", "avatar", "photo", "photograph"}
+_IMG_PATH = re.compile(r'([a-zA-Z]:\\[^"<>|?*\n]+?\.(?:png|jpe?g|webp|bmp|gif))', re.IGNORECASE)
+_THIS_IMG = r"(?:this|the|my|that|last|above|same)\s+(?:photo|image|picture|pic|one)"
+
+
+def _recent_image(pipeline) -> bool:
+    """An image was shared/made in the last couple of turns, so 'it' / 'this' means that image."""
+    if not getattr(pipeline, "last_image", ""):
+        return False
+    turn = getattr(pipeline, "last_image_turn", -99)
+    return len(getattr(pipeline, "conversation_history", []) or []) - turn <= 2
+
+
+def _image_intent(raw: str, low: str, pipeline) -> Optional[Intent]:
+    path_m = _IMG_PATH.search(raw)
+    path = path_m.group(1) if path_m and os.path.exists(path_m.group(1)) else ""
+    low_np = low if not path_m else low.replace(path_m.group(1).lower(), " the image ").strip()
+
+    # Honest capability questions ("what else can qwen2.5vl do", "can you generate images?") — checked on the raw
+    # text, because normalize() strips the leading "can you".
+    rl = raw.lower()
+    if (re.search(r"\b(?:vision model|qwen\s*2?\.?5?\s*-?\s*vl\w*|qwen\S*vl\S*|image model)\b", rl)
+            and re.search(r"\b(?:do|can|capabilit\w*|features?|functions?|abilit\w*|use|support)\b", rl)) \
+            or re.search(r"\b(?:can|could|do) (?:you|u|akasha)\s+(?:also\s+|even\s+)?(?:generate|create|make|draw|paint|"
+                         r"edit|restyle)\s+(?:an?\s+|any\s+)?" + IMG_NOUN + r"(?:\s+(?:too|also|as well|now|"
+                         r"for me|offline|locally))?\s*[?.!]*$", rl) \
+            or re.search(r"\bwhat (?:else )?can you do with (?:images?|photos?|pictures?)\b", rl):
+        return Intent("custom", fn=_capabilities, name="image_capabilities")
+
+    # Bare requests: "image generation", "generate an image", "style transfer", "object detection"
+    if re.fullmatch(r"(?:ai\s+)?(?:image generation|generate (?:an? )?(?:image|picture)|create (?:an? )?(?:image|picture)|"
+                    r"make (?:an? )?(?:image|picture)|draw something|text to image|image banao|photo banao|"
+                    r"(?:ek\s+)?(?:image|photo|tasveer) bana(?:o| do))", low):
+        return Intent("custom", fn=lambda p: _ask_or_explain(p, "generate_image", {}, "prompt",
+                      "What should I draw? Describe it — e.g. 'a portrait of a dog in watercolour' or 'a futuristic "
+                      "city at night'."), name="generate_ask")
+    if re.fullmatch(r"(?:image\s+)?(?:style transfer|restyle|image editing|edit (?:the |this |my )?(?:image|photo))", low):
+        if not getattr(pipeline, "last_image", ""):
+            return Intent("reply", text="Which picture? Drop or paste an image into the chat (📎) — then tell me the "
+                                        "style, e.g. 'make it look like a pencil sketch'.", name="edit_ask")
+        return Intent("custom", fn=lambda p: _ask_or_explain(p, "edit_image", {"filepath": p.last_image},
+                      "instruction", "Which style? e.g. 'watercolour painting', 'anime style', 'pencil sketch', "
+                      "'oil painting like Van Gogh'."), name="edit_ask")
+    if re.fullmatch(r"(?:object detection|detect objects|find objects|count objects)", low):
+        return Intent("tool", "detect_objects", {"filepath": path}, name="detect_objects")
+
+    # Restyle / edit an image (checked BEFORE generate, so "make it look like a painting" isn't a new picture):
+    # "make it look like a watercolour painting", "turn this photo into a cartoon", "convert the image to anime
+    # style", "make it a pencil sketch", "apply van gogh style to this photo"
+    names_image = bool(path) or re.search(r"\b(?:photo|image|picture|pic)\b", low_np)
+    if names_image or _recent_image(pipeline):
+        em = re.match(r"^(?:make|turn|convert|change|transform|restyle|redraw|edit|render)\s+(?:it|this|that|the|my|last)?\s*"
+                      r"(?:photo|image|picture|pic|one)?\s*(?:look\s+)?(?:like|into|to|in(?:to)?\s+the\s+style\s+of|"
+                      r"in(?:to)?|as)\s+(.+)$", low_np) \
+            or re.match(r"^(?:make|turn)\s+(?:it|this|that)\s*(?:photo|image|picture|pic)?\s+(?:an?\s+)(.+)$", low_np) \
+            or re.match(r"^(?:make|turn)\s+(?:it|this|that|the|my)\s*(?:photo|image|picture|pic)?\s+((?:look\s+)?"
+                        r"(?:more\s+)?(?:night(?:\s*time)?|dark(?:er)?|black and white|vintage|retro|sunset|winter[a-z]*|"
+                        r"snowy|rainy|autumn[a-z]*|spooky|futuristic|cyberpunk|colou?rful)\b.*)$", low_np)
+        am = re.match(r"^apply\s+(?:a\s+|an\s+|the\s+)?(.+?)\s+(style|filter|effect|look)\s+(?:to|on)\s+"
+                      r"(?:it|this|that|the|my)\s*(?:photo|image|picture|pic)?$", low_np)
+        instruction = em.group(1).strip() if em else (f"{am.group(1)} {am.group(2)}" if am else "")
+        if instruction and not re.search(r"\b(?:pdf|word|docx|text|file|folder|shorter|longer|formal|professional)\b",
+                                         instruction):
+            return Intent("tool", "edit_image", {"filepath": path, "instruction": instruction}, name="edit_image")
+
+    # Generate: "generate an image of a dog", "create a portrait of a dog", "draw a cat", "make a dog picture",
+    # "ek kutte ki photo banao". Never for "make it/this/that …" (that's about something that already exists).
+    not_pron = r"(?!(?:it|this|that|them|these|those)\b)"
+    gm = re.match(r"^(?:generate|create|make|draw|paint|design|render|produce|sketch|bana(?:o)?)\s+(?:me\s+|us\s+)?"
+                  r"(?:a\s+|an\s+|one\s+|some\s+|ek\s+)?(?:new\s+|cool\s+|nice\s+|beautiful\s+)?(?:ai\s+)?(" + IMG_NOUN +
+                  r")\s+(?:of|showing|with|about|for|depicting|that shows|where)\s+(.+)$", low)
+    if gm:
+        noun, subject = gm.group(1), gm.group(2).strip()
+        noun = noun.rstrip("s") if noun.endswith("s") and noun[:-1] in _NOUN_KEEP else noun
+        prompt = f"{noun} of {subject}" if noun in _NOUN_KEEP else subject
+        return Intent("tool", "generate_image", {"prompt": prompt}, name="generate_image")
+    gm = re.match(r"^(?:generate|create|make|draw|paint|design)\s+(?:me\s+)?" + not_pron + r"(?:a\s+|an\s+|ek\s+)?(.+?)\s+("
+                  + IMG_NOUN + r")$", low)
+    if gm and not re.search(r"\b(?:folder|file|copy|backup|list|note|presentation|document|my|your|profile)\b",
+                            gm.group(1)):
+        noun = gm.group(2)
+        prompt = f"{gm.group(1)} {noun}" if noun in _NOUN_KEEP else gm.group(1)
+        return Intent("tool", "generate_image", {"prompt": prompt}, name="generate_image")
+    gm = re.match(r"^(?:draw|paint|sketch)\s+(?:me\s+|us\s+)?" + not_pron + r"(?:a\s+|an\s+|the\s+|some\s+)?(.{3,})$", low)
+    if gm and not re.search(r"\b(?:on|in)\s+(?:my\s+|the\s+)?(?:screen|notepad|paint|excel|word|whiteboard)\b|"
+                            r"\b(?:curtains?|conclusions?|attention|money|water|line\s+under)\b", low):
+        return Intent("tool", "generate_image", {"prompt": gm.group(1).strip()}, name="generate_image")
+    gm = re.match(r"^(?:ek\s+)?(.+?)\s+(?:ki|ka|ke|wali|wala)\s+(?:image|photo|picture|tasveer|drawing|painting|pic)\s+"
+                  r"(?:banao|bana do|banado|bana ke do|generate karo|generate kar do|draw karo|bana dena)$", low)
+    if gm:
+        return Intent("tool", "generate_image", {"prompt": gm.group(1).strip()}, name="generate_image")
+    # Mid-sentence asks (live-tested — the LLM faked these): "I need a nice wallpaper idea, can you actually make
+    # me one with a lighthouse at night?" and "hey could you please make me a poster for our tech fest".
+    if not re.search(_THIS_IMG, low):
+        verb = r"\b(?:generate|create|make|draw|paint|design)\s+(?:me\s+|us\s+)?"
+        tail = r"\s+(?:of|showing|with|about|for|depicting|where)\s+(.{3,}?)[\s?.!]*$"
+        om = re.search(verb + r"one" + tail, low)
+        nm = re.search(r"\b(" + IMG_NOUN + r")\b", low[:om.start()]) if om else None
+        bm = re.search(r"\b(?:can|could|would|will|please|pls|plz)\b.{0,30}?" + verb +
+                       r"(?:a\s+|an\s+)(?:new\s+|cool\s+|nice\s+|beautiful\s+|little\s+)?(?:ai\s+)?(" + IMG_NOUN + r")"
+                       + tail, low)
+        noun, subject = (nm.group(1), om.group(1)) if (om and nm) else ((bm.group(1), bm.group(2)) if bm else ("", ""))
+        if noun and subject:
+            noun = noun.rstrip("s") if noun.endswith("s") and noun[:-1] in _NOUN_KEEP else noun
+            subject = subject.strip()
+            return Intent("tool", "generate_image",
+                          {"prompt": f"{noun} of {subject}" if noun in _NOUN_KEEP else subject}, name="generate_image")
+
+    # Find / count objects: "find the objects in this photo", "detect cars in the image", "how many people are
+    # in this picture", "count the dogs in C:\…\x.jpg"
+    if names_image or _recent_image(pipeline):
+        dm = re.search(r"\b(?:detect|find|count|locate|spot|mark|highlight|identify|box)\s+(?:all\s+)?(?:the\s+)?"
+                       r"(?:objects?|things|items|(.+?))\s+(?:in|on|inside)\s+(?:it|" + _THIS_IMG + r")\b", low_np) \
+            or re.search(r"\bhow many\s+(.+?)\s+(?:are\s+)?(?:there\s+)?(?:in|on)\s+(?:it|" + _THIS_IMG + r")\b", low_np) \
+            or re.search(r"\bwhat (?:objects|things|items) are (?:there )?(?:in|on) (?:it|" + _THIS_IMG + r")\b()", low_np)
+        if dm:
+            what = (dm.group(1) or "").strip()
+            return Intent("tool", "detect_objects", {"filepath": path, "objects": what}, name="detect_objects")
+
+        # Describe / caption: "describe this image", "what's in this photo", "caption it"
+        if re.fullmatch(r"(?:describe|explain|analy[sz]e|look at)\s+(?:it|" + _THIS_IMG + r")|what'?s in (?:it|" + _THIS_IMG +
+                        r")|what is in (?:it|" + _THIS_IMG + r")|what do you see(?: in (?:it|" + _THIS_IMG + r"))?", low_np):
+            return Intent("tool", "describe_image", {"filepath": path}, name="describe_image")
+        if re.fullmatch(r"(?:write |give me |make )?(?:a |an )?caption(?: (?:for|to))?(?: it| " + _THIS_IMG + r")?|"
+                        r"caption (?:it|" + _THIS_IMG + r")", low_np):
+            return Intent("tool", "describe_image", {"filepath": path, "question":
+                          "Write one catchy, accurate caption for this image (max 20 words). Output only the caption."},
+                          name="caption_image")
+    return None
+
+
+def _capabilities(p) -> str:
+    from tools.images import capabilities_text
+    return capabilities_text(getattr(p, "last_lang", "") == "hindi")
+
+
+def _ask_or_explain(p, tool_name: str, args: dict, slot: str, question: str) -> str:
+    from tools.images import image_model_ready, capabilities_text
+    if not image_model_ready():
+        return capabilities_text(getattr(p, "last_lang", "") == "hindi")
+    return p.ask_slot(tool_name, args, slot, question)
+
+
 # ── Main matcher ─────────────────────────────────────────────────────────────
-FILE_WORDS = r"(?:file|folder|pdf|ppt|pptx|doc|docx|document|presentation|resume|notes|photo|image|picture|video|excel|sheet)"
+FILE_WORDS =r"(?:file|folder|pdf|ppt|pptx|doc|docx|document|presentation|resume|notes|photo|image|picture|video|excel|sheet)"
 NUM_WORDS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "pehla": 1, "pehli": 1, "dusra": 2,
              "dusri": 2, "teesra": 3, "teesri": 3, "last": -1}
 
@@ -268,6 +415,10 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
             target = raw[i:i + len(target)]
         if target.lower() in ("it", "that", "this", "ise", "isko", "wo", "woh", "them", "these"):
             target = last_files[0] if last_files else ""      # nothing searched yet → let the LLM ask what to delete
+        elif re.fullmatch(r"(?:image|photo|picture|pic|file|folder)s?", target.lower()):
+            # "delete this image" = the picture just shared/made, never a search for anything named "image"
+            img = getattr(pipeline, "last_image", "") if re.match(r"(?:image|photo|picture|pic)", target.lower()) else ""
+            target = img or (last_files[0] if last_files else "")
         if target:
             from types import SimpleNamespace
             from tools.files import resolve_path
@@ -276,6 +427,11 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
             # is not) — the confirmation then shows the exact path that will be recycled.
             if path or re.search(r"\.\w{1,5}$", target):
                 return Intent("tool", "delete_file", {"filepath": path or target}, name="delete_file")
+
+    # ── Images: honest capabilities, generate, restyle, find objects, describe
+    img = _image_intent(raw, low, pipeline)
+    if img:
+        return img
 
     # ── Time / date
     if re.search(r"\b(what(?:'s| is)? (?:the )?time|time kya|kitne baje|time batao|current time|time now|samay)\b", low) \

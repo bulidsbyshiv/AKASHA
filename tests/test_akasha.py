@@ -304,6 +304,105 @@ class TestScreenshotBugs(unittest.TestCase):
         self.assertIn("play_youtube", names)
 
 
+class TestImages(unittest.TestCase):
+    """7 Dec: AKASHA claimed qwen2.5vl could generate images, then 'had an issue generating' without a tool."""
+
+    def test_vision_capability_question_is_honest_and_offline(self):
+        p = make("guest", ["qwen2.5vl can do image generation and style transfer!"])   # must NOT be used
+        r = p.chat("what else the vision model qwen2.5vl:3b can do")
+        self.assertIn("only *look*", r["response"])
+        self.assertEqual(r["tier"], "fast")
+        self.assertEqual(p.llm.calls, [])
+
+    def test_fake_image_attempt_is_challenged_then_replaced(self):
+        p = make("guest", ["It seems there was an issue generating the image. Let's try again.",
+                           "There was an issue generating the image."])
+        r = p.chat("tell me something about pictures of dogs")
+        self.assertNotIn("issue generating", r["response"])
+        self.assertTrue(any("SYSTEM CHECK" in m["content"] for m in p.llm.calls[-1]["messages"]
+                            if m["role"] == "user"))
+
+    def test_insisted_fake_picture_is_made_for_real(self):
+        """Live 7 Dec: even after the challenge qwen kept writing '![Happy Birthday Card](path_to_image)'."""
+        from unittest import mock
+        import tools as tools_pkg
+        from tools.base import ToolResult
+        seen = {}
+
+        def fake_generate(args, ctx):
+            seen.update(args)
+            return ToolResult(True, "Here's your picture of “birthday card with balloons” 🎨", {"image": ""})
+        p = make("guest", ["Here's your card! ![Happy Birthday Card](path_to_image)",
+                           "![Happy Birthday Card](path_to_image)",
+                           "birthday card with colourful balloons"])          # the prompt AKASHA asks for
+        with mock.patch.object(tools_pkg.REGISTRY["generate_image"], "handler", fake_generate):
+            r = p.chat("could you whip up a little card picture with balloons for my friend")
+        self.assertEqual(seen.get("prompt"), "birthday card with colourful balloons")
+        self.assertIn("Here's your picture", r["response"])
+        self.assertNotIn("![", r["response"])
+
+    def test_talk_about_pictures_is_never_turned_into_a_picture(self):
+        p = make("guest", ["Here's a picture of a dog: ![dog](dog.png)", "![dog](dog.png)"])
+        r = p.chat("tell me something interesting about dogs")
+        self.assertNotIn("![", r["response"])
+        self.assertFalse(any(a["tool"] == "generate_image" for a in r.get("actions", [])))
+
+    def test_empty_reply_is_retried_once(self):
+        p = make("guest", ["", "The capital of France is Paris."])
+        r = p.chat("what is the capital of france")
+        self.assertIn("Paris", r["response"])
+
+    def test_image_intents(self):
+        from core import intents
+
+        class P:
+            last_files, last_image, last_image_turn, conversation_history, last_lang = [], "", -99, [], "english"
+
+        class PImg(P):
+            last_image, last_image_turn, conversation_history = os.path.join(TMP, "dog.png"), 1, [1, 2]
+
+        cases = [("Create a portrait of a dog.", P, "generate_image", {"prompt": "portrait of a dog"}),
+                 ("draw a cat wearing sunglasses", P, "generate_image", {"prompt": "cat wearing sunglasses"}),
+                 ("make it look like a watercolour painting", PImg, "edit_image",
+                  {"instruction": "a watercolour painting"}),
+                 ("how many people are in this picture", PImg, "detect_objects", {"objects": "people"}),
+                 ("describe this image", PImg, "describe_image", {})]
+        for msg, pcls, tool, args in cases:
+            it = intents.match(msg, pcls())
+            self.assertIsNotNone(it, msg)
+            self.assertEqual(it.tool, tool, msg)
+            for k, v in args.items():
+                self.assertEqual(it.args.get(k), v, msg)
+        self.assertIsNone(intents.match("make it look professional", P()))       # no image → not an edit
+        self.assertNotEqual(getattr(intents.match("open paint", P()), "tool", ""), "generate_image")
+
+    def test_box_parsing_and_resize_rule(self):
+        from tools.images import parse_boxes, smart_size
+        b = parse_boxes('```json\n[{"bbox_2d": [10, 20, 110, 220], "label": "Dog"}]\n```')
+        self.assertEqual(b, [{"label": "dog", "box": [10.0, 20.0, 110.0, 220.0]}])
+        for w, h in ((512, 512), (1920, 1080), (300, 900)):
+            sw, sh = smart_size(w, h)
+            self.assertEqual((sw % 28, sh % 28), (0, 0))
+            self.assertTrue(28 * 28 * 1040 <= sw * sh <= 28 * 28 * 1240, (w, h, sw, sh))
+
+    def test_generated_images_go_to_test_dir_and_endpoint_serves_only_image_folders(self):
+        from tools.images import images_dir
+        self.assertTrue(images_dir().startswith(TMP))
+        from fastapi.testclient import TestClient
+        from api.main import app
+        c = TestClient(app)
+        img = os.path.join(images_dir(), "t.png")
+        from PIL import Image
+        Image.new("RGB", (8, 8), "red").save(img)
+        self.assertEqual(c.get("/image", params={"path": img}).status_code, 200)
+        self.assertEqual(c.get("/image", params={"path": config.ADMIN_FILE}).status_code, 404)
+        outside = os.path.join(TMP, "outside.png")
+        Image.new("RGB", (8, 8), "blue").save(outside)
+        self.assertEqual(c.get("/image", params={"path": outside}).status_code, 404)
+        self.assertEqual(c.get("/image", params={"path": os.path.join(images_dir(), "..", "outside.png")}).status_code,
+                         404)
+
+
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
 

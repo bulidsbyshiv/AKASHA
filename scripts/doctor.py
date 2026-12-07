@@ -77,6 +77,16 @@ check("all tools registered", lambda: f"{len(tools.REGISTRY)} tools" if not tool
       f"Errors: {tools.LOAD_ERRORS}")
 
 
+def image_model_test():
+    from tools.images import image_model_ready
+    return f"{config.IMAGE_GEN_MODEL} ready (offline)" if image_model_ready() else False
+
+
+check("image generation model", image_model_test,
+      "pip install torch diffusers \"huggingface-hub>=1.32,<2.0\"  then  python scripts\\get_image_model.py  (~2.6 GB, "
+      "needed for 'draw …' and 'make it look like …')")
+
+
 def edge_test():
     from voice import tts
     data, mime = tts.synthesize("Hello, I am AKASHA.", "cheerful")

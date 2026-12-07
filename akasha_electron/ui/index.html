@@ -498,6 +498,28 @@
       user-select: text;
     }
 
+    .bub img.akimg {
+      display: block;
+      max-width: min(360px, 100%);
+      max-height: 360px;
+      margin-top: 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      cursor: zoom-in;
+    }
+
+    #chat.dragover {
+      outline: 2px dashed rgba(224, 90, 0, .6);
+      outline-offset: -8px;
+    }
+
+    #imgview {
+      position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, .85); cursor: zoom-out;
+    }
+    #imgview.on { display: flex; }
+    #imgview img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
+
     .mmeta {
       font-size: .58rem;
       color: var(--muted);
@@ -1017,6 +1039,7 @@
       <div class="chip" onclick="useChip(this)">What's on my screen?</div>
       <div class="chip" onclick="useChip(this)">Read my notifications</div>
       <div class="chip" onclick="useChip(this)">Battery kitni hai?</div>
+      <div class="chip" onclick="useChip(this)">Draw a sunset over the mountains</div>
       <div class="chip" onclick="useChip(this)">Who are you?</div>
       <div class="chip" onclick="useChip(this)">Tell me a story</div>
     </div>
@@ -1025,8 +1048,12 @@
       <div class="irow">
         <textarea id="minput" rows="1" placeholder="Talk to AKASHA in Hindi or English…" oninput="ar(this)"
           onkeydown="hk(event)"></textarea>
+        <input type="file" id="imgfile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" style="display:none"
+          onchange="if (this.files[0]) uploadImage(this.files[0]); this.value='';">
+        <button class="ibtn" id="battach" onclick="document.getElementById('imgfile').click()"
+          title="Attach a picture (or drag / paste it) — then ask me to describe it, find objects or restyle it">📎</button>
         <button class="ibtn" id="bspeak" onclick="toggleSpeak()" title="Speak replies out loud">🔇</button>
-        <button class="ibtn" id="bhands" onclick="toggleHandsFree()" title="Hands-free: just say 'Akasha …'">🎙️</button>
+        <button class="ibtn" id="bhands" onclick="toggleHandsFree()" title="Akashvani mode — hands-free: just say 'Akasha …'">🎙️</button>
         <button class="ibtn" id="bvoice" onclick="tv()" title="Hold a voice message">🎤</button>
         <button class="ibtn" id="bsend" onclick="send()" title="Send">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -1162,6 +1189,50 @@
       return div;
     }
 
+    // ── Pictures: show the ones AKASHA made, attach your own (📎 / drag / paste) ──
+    function imgUrl(path) { return API + '/image?path=' + encodeURIComponent(path) + '&t=' + Date.now(); }
+    function addImages(div, paths) {
+      if (!div || !paths || !paths.length) return;
+      const bub = div.querySelector('.bub');
+      for (const p of paths) {
+        const im = document.createElement('img');
+        im.className = 'akimg'; im.src = imgUrl(p); im.alt = p; im.title = p;
+        im.onload = () => { const c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; };
+        im.onclick = () => { const v = document.getElementById('imgview'); v.querySelector('img').src = im.src; v.classList.add('on'); };
+        bub.appendChild(im);
+      }
+    }
+    async function uploadImage(file) {
+      if (!file || !file.type.startsWith('image/')) { addMsg('ak', 'That isn\'t an image file.', 'neutral', 'error'); return; }
+      const form = new FormData();
+      form.append('file', file, file.name || 'pasted.png');
+      try {
+        const r = await fetch(API + '/upload/image?user_id=' + currentUserId, { method: 'POST', body: form });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || 'upload failed');
+        const div = addMsg('u', '📎 ' + d.name);
+        addImages(div, [d.path]);
+        addMsg('ak', 'Got the picture. Ask me to describe it, caption it, find the objects in it, or restyle it — e.g. "make it look like a pencil sketch".', 'neutral', 'system');
+        const inp = document.getElementById('minput');
+        if (!inp.value.trim()) { inp.value = 'Describe this image'; inp.select(); }
+        inp.focus();
+      } catch (e) { addMsg('ak', 'Could not attach the picture: ' + e.message, 'neutral', 'error'); }
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      const chat = document.getElementById('chat');
+      const view = document.createElement('div');
+      view.id = 'imgview'; view.innerHTML = '<img alt="">'; view.onclick = () => view.classList.remove('on');
+      document.body.appendChild(view);
+      ['dragenter', 'dragover'].forEach(ev => chat.addEventListener(ev, e => { e.preventDefault(); chat.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach(ev => chat.addEventListener(ev, e => { e.preventDefault(); chat.classList.remove('dragover'); }));
+      chat.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) uploadImage(f); });
+      document.getElementById('minput').addEventListener('paste', e => {
+        for (const it of (e.clipboardData && e.clipboardData.items) || []) {
+          if (it.type && it.type.startsWith('image/')) { e.preventDefault(); uploadImage(it.getAsFile()); return; }
+        }
+      });
+    });
+
     function showTyping() {
       const chat = document.getElementById('chat');
       const div = document.createElement('div');
@@ -1225,7 +1296,7 @@
         const el = document.getElementById('vstate');
         if (d.error && !d.running) {
           el.textContent = '⚠️ mic off';
-          addMsg('ak', 'Hands-free stopped: ' + d.error + '\nRun scripts\\voice_test.py to see which step fails.', 'neutral', 'error');
+          addMsg('ak', 'Akashvani mode stopped: ' + d.error + '\nRun scripts\\voice_test.py to see which step fails.', 'neutral', 'error');
           setHandsFree(false); return;
         }
         if (!el.dataset.sticky || Date.now() - el.dataset.sticky > 4000) {
@@ -1248,8 +1319,8 @@
         const d = await r.json();
         if (!r.ok) throw new Error(d.detail || 'failed');
         setHandsFree(!!d.running);
-        addMsg('ak', handsFree ? 'Hands-free mode on. Say "Akasha" and then your command — e.g. "Akasha, what\'s the time?" 🎙️\nThe bars next to the mood show your mic level.' : 'Hands-free mode off.', 'neutral', 'system');
-      } catch (e) { addMsg('ak', 'Could not start hands-free mode: ' + e.message, 'neutral', 'error'); setHandsFree(false); }
+        addMsg('ak', handsFree ? 'Akashvani mode on (आकाशवाणी — the voice from the sky). Say "Akasha" and then your command — e.g. "Akasha, what\'s the time?" 🎙️\nFor 10 seconds after I answer you can keep talking without the wake word. Say "Akasha, stop listening" to pause.\nThe bars next to the mood show your mic level.' : 'Akashvani mode off.', 'neutral', 'system');
+      } catch (e) { addMsg('ak', 'Could not start Akashvani mode: ' + e.message, 'neutral', 'error'); setHandsFree(false); }
     }
 
     let lastEventTs = Date.now() / 1000;
@@ -1259,7 +1330,7 @@
         const d = await r.json();
         for (const e of d.events || []) {
           lastEventTs = Math.max(lastEventTs, e.ts);
-          if (e.kind === 'voice') { addMsg('u', '🎙️ ' + e.user); addMsg('ak', e.text, e.emotion, 'voice', true); }
+          if (e.kind === 'voice') { addMsg('u', '🎙️ ' + e.user); addImages(addMsg('ak', e.text, e.emotion, 'akashvani', true), e.images); }
           else if (e.kind === 'voice_state' || e.kind === 'status') { const el = document.getElementById('vstate'); el.textContent = e.text; el.dataset.sticky = Date.now(); }
           else if (e.kind === 'error') { addMsg('ak', e.text, 'neutral', 'error', true); }
           else { addMsg('ak', e.text, 'neutral', e.kind, true);
@@ -1294,7 +1365,7 @@
         rmTyping();
         const tierLabel = d.tier || '';
         const modelLabel = d.model + (tierLabel ? ' <span class="tier-badge ' + tierLabel + '">' + tierLabel + '</span>' : '');
-        addMsg('ak', d.response, d.emotion, modelLabel, true);
+        addImages(addMsg('ak', d.response, d.emotion, modelLabel, true), d.images);
         upMood(d.mood);
         playAudio(d);
         if (d.pending) addConfirm();
@@ -1360,7 +1431,7 @@
           if (msgs.length) msgs[msgs.length - 1].querySelector('.bub').textContent = '🎤 ' + d.transcribed_text;
         }
         if (!r.ok) throw new Error(d.detail || 'voice failed');
-        addMsg('ak', d.response, d.emotion, d.model, true);
+        addImages(addMsg('ak', d.response, d.emotion, d.model, true), d.images);
         upMood(d.mood);
         playAudio(d);
         if (d.pending) addConfirm();

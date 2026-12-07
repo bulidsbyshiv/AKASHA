@@ -7,7 +7,8 @@ AKASHA is a Windows voice/text assistant ("like Jarvis") by team Panchtantra AI,
 - Python 3 + FastAPI backend (`akasha_core/api/main.py`, port 8000, localhost only)
 - Ollama: chat model `qwen2.5:7b`, vision model `qwen2.5vl:3b` (REST client in `akasha_core/core/llm.py`)
 - ChromaDB memory (`core/memory_system.py`, falls back to RAM if chromadb fails)
-- Voice: edge-tts (falls back to pyttsx3) + faster-whisper, wake word "Akasha" (`akasha_core/voice/`)
+- Voice: edge-tts (falls back to pyttsx3) + faster-whisper, wake word "Akasha" (`akasha_core/voice/`); hands-free = **Akashvani mode**
+- Images: Stable Diffusion `stabilityai/sd-turbo` via `diffusers` on the CPU (`tools/images.py`; one-time download `scripts/get_image_model.py`)
 - Electron UI: `akasha_electron/ui/index.html`
 - Launcher: `scripts/launch_akasha.bat`
 
@@ -16,7 +17,7 @@ Request flow in `akasha_core/main.py` → `AKASHAPipeline.chat(message, source)`
 admin password step → admin login/logout → pending yes/no confirmation → emotion detection + mood update →
 special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LLM) → **LLM agent** (`core/agent.py`, Ollama tool calling).
 
-- **Tools:** `akasha_core/tools/`. Register a tool with the `@tool(...)` decorator in `tools/base.py`. The fast intents and the LLM agent share one registry of 40 tools. `core/agent.py::select_tools` sends the LLM only the 3–14 tools relevant to each message.
+- **Tools:** `akasha_core/tools/`. Register a tool with the `@tool(...)` decorator in `tools/base.py`. The fast intents and the LLM agent share one registry of 45 tools. `core/agent.py::select_tools` sends the LLM only the 3–14 tools relevant to each message.
 - **Security:** `akasha_core/security/`. `policy.decide()` returns allow / confirm / deny (tiers SAFE / CONFIRM / ADMIN / BLOCKED). The admin password is stored as a PBKDF2 hash in `data/admin_auth.json` (set with `scripts/set_admin_password.py`). Every action goes to the audit log at `data/security_audit.log`.
 - **Honesty guard:** if the LLM claims it did something without calling a tool, it is challenged (`CLAIM_RE` in `core/agent.py`). Tools must report what really happened, never fake success.
 - **Emotion/mood:** `core/emotion_detector.py` (offline rules: negation, intensifiers, sarcasm, Hinglish) and `personality/mood_vector.py` (PAD-model mood vector per user; decays toward a baseline; apologies restore warmth and patience).
@@ -33,7 +34,8 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 28 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 36 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
 ## v2.1 (6 Dec 2026), fixes from the first real-PC run
@@ -52,16 +54,45 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   window), `open_file` refusing to run programs without confirmation, the Devanagari→Roman rewrite and the
   hidden-Ollama launcher.
 
+## v2.2 (7 Dec 2026): images, Akashvani mode, picture honesty
+- `tools/images.py`: `detect_objects` (Qwen2.5-VL grounding → boxes drawn on a copy), `generate_image` and
+  `edit_image` (sd-turbo txt2img / img2img, 512 px, 2 steps, Hinglish prompts translated, NSFW prompts blocked,
+  never overwrites the original); `describe_image` now defaults to the last image. Pictures go to `Pictures\AKASHA`
+  (`IMAGES_DIR`, `data/images` under `AKASHA_DATA_DIR`). `pipeline.last_image` = the last picture made/uploaded.
+- Ollama rescales images for Qwen2.5-VL, and the box coordinates are in that space, so `smart_size` pre-resizes
+  (multiples of 28, ~0.8–1 MP) and boxes are scaled back. Use `repeat_penalty` ("token repeat limit" errors otherwise).
+- sd-turbo img2img (2–3 steps) mostly copies the input's look, so `_prep_for_style` pre-shapes the input per style
+  (greyscale+edges for sketch, posterize for anime, blur+paper white for watercolour, median for oil, darken+blue
+  for night, greyscale for black and white) with a tuned strength and extra prompt words; "colour" → "color".
+- API: `ChatResponse.images`, `GET /image?path=` (serves only image files inside the images/uploads/screenshots
+  dirs), `POST /upload/image`. UI: inline pictures, click to zoom, 📎 / drag-drop / paste upload.
+- Honesty: `tools.images.model_facts()` goes into the system prompt (the chat model is text-only, the vision model
+  only looks). Capability questions are answered by a fast intent. `CLAIMS` in `core/agent.py` also catches
+  "generated/drew", "here's your wallpaper", markdown `![…](…)` embeds (always stripped from replies), fake
+  "issue generating" attempts and "I'll generate the image now" promises. If the model still insists after the
+  challenge and the user asked to make a picture (`WANTS_PICTURE_RE`), `Agent._make_picture` runs `generate_image`
+  for real. If other tools did succeed, the fallback reports their real results instead of "I didn't do that".
+  An empty LLM reply is retried once.
+- Voice: hands-free renamed **Akashvani mode** (आकाशवाणी). A 0.5 s pre-roll so the wake word isn't clipped; the
+  "mic is silent" warning only fires after 12 s of near-zero peak (the Realtek mic's noise gate zeroes quiet rooms).
+  On this PC Whisper runs on the CPU (the GPU lacks `cublas64_12.dll`). The mic's echo cancellation removes the
+  laptop's own speaker output, so test Akashvani with a real voice, not by playing TTS at it.
+- Pins: `huggingface-hub>=1.32,<2.0` (2.x breaks transformers/tokenizers). Downloads on this PC need
+  `HF_HUB_DISABLE_XET=1` (set by `get_image_model.py`).
+
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.
 - **Confirmed working on the real PC (6 Dec):** reading notifications, system stats, locking, opening Notepad and typing, the vision model (after `ollama pull`), Ollama chat.
 - **After the v2.1 merge (6 Dec, real PC):** 28/28 unit tests; `live_test.py` 25/25 with the 5 Notepad scenarios
   skipped (the user's Notepad has unsaved tabs, so don't let tests drive or close Notepad); `describe_screen` with
   the vision model; every API endpoint the UI uses (`/tools` now lists 42); `launch_akasha.bat` start and clean shutdown.
-- **Not yet confirmed on Windows:** the v2.1 fixes, WhatsApp sending, edge-tts, Whisper/mic/wake word (hands-free didn't work; run `voice_test.py`), web search.
+- **v2.2 on the real PC (7 Dec):** 36/36 unit tests; real-model API check of every image feature (generate, restyle,
+  detect, upload, describe, count, `/image` path security, honest capability answers, LLM-path picture requests);
+  Akashvani STT → wake word → reply → follow-up → "stop listening" with synthetic speech.
+- **Not yet confirmed on Windows:** Akashvani with a real person speaking into the mic, WhatsApp sending, web search.
 - Next steps:
   1. `pip install -r requirements.txt`, then `ollama pull` both models.
   2. Run `doctor.py --full` and fix every ❌.
   3. Run `live_test.py`, read `data\live_test_report.txt` and fix the failing scenarios.
-  4. Run `voice_test.py`, then rehearse the 19-step demo in `SETUP_AND_DEMO.md` §3.
+  4. Run `voice_test.py` (speak yourself), then rehearse the 23-step demo in `SETUP_AND_DEMO.md` §3.
 - Don't send the admin password to the LLM or write it to logs. Destructive commands stay BLOCKED even for admin.

@@ -29,6 +29,7 @@ CHROMA_DIR     = os.path.join(DATA_DIR, "chroma_db")
 AUDIT_LOG      = os.path.join(DATA_DIR, "security_audit.log")
 SETTINGS_FILE  = os.path.join(DATA_DIR, "settings.json")
 SCREENSHOT_DIR = os.path.join(DATA_DIR, "screenshots")
+UPLOAD_DIR     = os.path.join(DATA_DIR, "uploads")       # images dropped/pasted into the chat window
 
 HOME = os.path.expanduser("~")
 
@@ -40,6 +41,17 @@ VISION_MODEL  = "qwen2.5vl:3b"      # screen / photo understanding (ollama pull 
 NUM_CTX       = 8192                # context window for the LLM
 KEEP_ALIVE    = "24h"
 LLM_TIMEOUT   = 120                 # seconds
+
+# ── Images ───────────────────────────────────────────────────────────────────
+# The vision model only LOOKS at images. Making / restyling pictures needs a separate diffusion model:
+# Stable Diffusion Turbo via the `diffusers` package, fully offline after a one-time ≈2.6 GB download
+# into the Hugging Face cache. It runs on the CPU (no VRAM fight with Ollama): ~5-15 s per image.
+IMAGE_GEN_MODEL  = "stabilityai/sd-turbo"
+IMAGE_GEN_SIZE   = 512              # sd-turbo is trained at 512×512
+IMAGE_GEN_STEPS  = 2                # 1-4; more = a little sharper, slower
+IMAGE_EDIT_STRENGTH = 0.65          # 0.3 keeps the photo close, 0.8 redraws it almost completely
+IMAGE_GEN_IDLE_UNLOAD = 600         # free the ~5 GB of RAM after this many idle seconds
+IMAGES_DIR       = ""               # where new pictures go; "" → Pictures\AKASHA (data/images in tests)
 
 # ── Voice ────────────────────────────────────────────────────────────────────
 WHISPER_MODEL   = "small"           # tiny/base/small/medium. 'small' is the sweet spot for Hindi
@@ -87,6 +99,7 @@ def _apply_overrides():
 
 _apply_overrides()
 os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # ── Emotion ──────────────────────────────────────────────────────────────────
 # Rules are fast, offline and tuned for Hinglish. The transformer blend needs a

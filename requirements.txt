@@ -22,6 +22,12 @@ python-docx
 python-pptx
 pillow
 
+# ── Image generation / restyling (offline Stable Diffusion Turbo on the CPU) ─
+# Then once:  python scripts/get_image_model.py   (≈2.4 GB model download)
+torch               # the CPU build is enough
+diffusers
+huggingface-hub>=1.32,<2.0   # 2.x breaks transformers / sentence-transformers (chromadb)
+
 # ── Windows automation ─────────────────────────────────────────────────────
 win11toast ; sys_platform == "win32"
 pycaw ; sys_platform == "win32"
@@ -36,6 +42,6 @@ pydirectinput
 
 # ── Optional / legacy (not needed by the v2 core) ──────────────────────────
 # ollama              # v2 talks to Ollama over HTTP directly
-# transformers torch  # only for EMOTION_USE_MODEL=True (≈2 GB)
+# transformers        # only for EMOTION_USE_MODEL=True
 # openai-whisper      # replaced by faster-whisper
 # streamlit gTTS      # old ui/app.py prototype

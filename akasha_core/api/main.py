@@ -121,10 +121,21 @@ class ChatResponse(BaseModel):
     signals: list = []
     intensity: float = 0.0
     lang: str = "english"
+    images: list = []          # local paths of pictures this turn made (shown in the chat via GET /image)
+
+
+def _turn_images(actions: list) -> list:
+    out = []
+    for a in actions or []:
+        p = (a.get("data") or {}).get("image")
+        if a.get("ok") and p and p not in out and os.path.isfile(p):
+            out.append(p)
+    return out
 
 
 def _to_response(result: dict, user_id: str, audio=(None, None)) -> ChatResponse:
     return ChatResponse(
+        images=_turn_images(result.get("actions", [])),
         response=clean_response(result["response"]), emotion=result["emotion"],
         confidence=result["confidence"], mood=result["mood"], model=result["model"], tier=result["tier"],
         user_id=user_id, timestamp=time.time(), audio_base64=audio[0], audio_mime=audio[1],
@@ -224,6 +235,63 @@ def list_tools():
     import tools
     return [{"name": t.name, "risk": t.risk, "always_confirm": t.always_confirm, "description": t.description}
             for t in tools.REGISTRY.values()]
+
+
+# ── Images ───────────────────────────────────────────────────────────────────
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+               ".bmp": "image/bmp", ".gif": "image/gif"}
+MAX_UPLOAD_MB = 20
+
+
+def _image_roots() -> list:
+    from tools.images import images_dir
+    return [os.path.realpath(d) for d in (images_dir(), config.UPLOAD_DIR, config.SCREENSHOT_DIR)]
+
+
+def _inside(path: str, roots: list) -> bool:
+    rp = os.path.realpath(path)
+    for r in roots:
+        try:
+            if os.path.commonpath([rp, r]) == r:
+                return True
+        except ValueError:                  # different drives
+            continue
+    return False
+
+
+@app.get("/image")
+def get_image(path: str):
+    """Serve a picture AKASHA made or was given — only from its own image folders, never any other file."""
+    from fastapi.responses import FileResponse
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in IMAGE_TYPES or not _inside(path, _image_roots()) or not os.path.isfile(path):
+        raise HTTPException(404, "Image not found.")
+    return FileResponse(os.path.realpath(path), media_type=IMAGE_TYPES[ext])
+
+
+@app.post("/upload/image")
+def upload_image(file: UploadFile = File(...), user_id: str = "guest"):
+    """An image dropped / pasted into the chat → saved under data/uploads and becomes 'this image'."""
+    import io
+    import re as _re
+    from PIL import Image
+    ext = os.path.splitext(file.filename or "")[1].lower() or ".png"
+    if ext not in IMAGE_TYPES:
+        raise HTTPException(400, "Only PNG, JPG, WEBP, BMP or GIF images.")
+    data = file.file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1)
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"That image is bigger than {MAX_UPLOAD_MB} MB.")
+    try:
+        Image.open(io.BytesIO(data)).verify()
+    except Exception:
+        raise HTTPException(400, "That file isn't a readable image.")
+    stem = _re.sub(r"[^A-Za-z0-9_-]+", "_", os.path.splitext(os.path.basename(file.filename or "image"))[0])[:40]
+    path = os.path.join(config.UPLOAD_DIR, f"{time.strftime('%Y%m%d_%H%M%S')}_{stem or 'image'}{ext}")
+    with open(path, "wb") as f:
+        f.write(data)
+    session = get_session(user_id)
+    session.set_last_image(path)
+    return {"path": path, "name": os.path.basename(path)}
 
 
 # ── Voice ────────────────────────────────────────────────────────────────────

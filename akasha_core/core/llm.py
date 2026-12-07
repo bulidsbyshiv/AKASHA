@@ -45,14 +45,14 @@ class LLM:
 
     # ── Chat ─────────────────────────────────────────────────────────────────
     def chat(self, messages: list, tools: list = None, model: str = None, temperature: float = 0.6,
-             num_ctx: int = None, timeout: int = None) -> dict:
+             num_ctx: int = None, timeout: int = None, options: dict = None) -> dict:
         """Returns the assistant message dict: {"role", "content", "tool_calls"?}."""
         body = {
             "model": model or self.model,
             "messages": messages,
             "stream": False,
             "keep_alive": config.KEEP_ALIVE,
-            "options": {"temperature": temperature, "num_ctx": num_ctx or config.NUM_CTX},
+            "options": {"temperature": temperature, "num_ctx": num_ctx or config.NUM_CTX, **(options or {})},
         }
         if tools:
             body["tools"] = tools
@@ -73,7 +73,8 @@ class LLM:
         msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
         return (self.chat(msgs, model=model, temperature=temperature, num_ctx=num_ctx).get("content") or "").strip()
 
-    def vision(self, prompt: str, images: list, model: str = None) -> str:
+    def vision(self, prompt: str, images: list, model: str = None, temperature: float = 0.2,
+               options: dict = None) -> str:
         """images: list of file paths or raw bytes."""
         model = model or config.VISION_MODEL
         if not self.has_model(model):
@@ -83,7 +84,8 @@ class LLM:
             data = img if isinstance(img, (bytes, bytearray)) else open(img, "rb").read()
             enc.append(base64.b64encode(data).decode("ascii"))
         msg = {"role": "user", "content": prompt, "images": enc}
-        return (self.chat([msg], model=model, temperature=0.2, timeout=180).get("content") or "").strip()
+        return (self.chat([msg], model=model, temperature=temperature, timeout=180,
+                          options=options).get("content") or "").strip()
 
     def warm_up(self):
         try:

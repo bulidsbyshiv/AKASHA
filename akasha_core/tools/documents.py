@@ -75,15 +75,17 @@ def summarize_file(args, ctx):
     return ToolResult(True, f"Summary of {os.path.basename(path)}:\n{summary}", {"path": path})
 
 
-@tool("describe_image", "Look at a photo/image file and describe it, or answer a question about it "
-      "(read text in it, identify objects, etc.).",
-      params={"filepath": ("string", "Image path, name or result number"),
+@tool("describe_image", "Look at a photo/image file and describe or caption it, or answer a question about it "
+      "(read text in it, identify objects, etc.). Leave filepath empty to use the image the user just shared or made.",
+      params={"filepath": ("string", "Image path, name or result number; empty = the last image in this chat"),
               "question": ("string", "Optional question about the image")},
-      required=["filepath"], summary=lambda a: f"look at {a.get('filepath')}")
+      required=[], summary=lambda a: f"look at {a.get('filepath') or 'the image'}")
 def describe_image(args, ctx):
-    path = resolve_path(args.get("filepath", ""), ctx)
-    if not path or not os.path.isfile(path):
-        return ToolResult(False, f"Couldn't find the image '{args.get('filepath')}'.")
+    from tools.images import image_arg, NO_IMAGE
+    path = image_arg(args, ctx)
+    if not path:
+        return ToolResult(False, NO_IMAGE if not args.get("filepath") else
+                          f"Couldn't find the image '{args.get('filepath')}'.")
     if not ctx.llm:
         return ToolResult(False, "The vision model isn't available.")
     if not ctx.llm.has_model(config.VISION_MODEL):
@@ -91,7 +93,8 @@ def describe_image(args, ctx):
                                  f"installed. Run:  ollama pull {config.VISION_MODEL}")
     q = args.get("question") or "Describe this image in detail: people, objects, setting, any text in it."
     ctx.event("status", f"Looking at {os.path.basename(path)}…")
-    return ToolResult(True, ctx.llm.vision(q, [path]), {"path": path})
+    answer = ctx.llm.vision(q, [path])
+    return ToolResult(bool(answer), answer or "I looked, but the vision model gave no answer.", {"path": path})
 
 
 def grab_screen(hide_self: bool = None) -> str:

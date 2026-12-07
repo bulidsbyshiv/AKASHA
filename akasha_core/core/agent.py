@@ -25,13 +25,16 @@ from core.llm import LLMError
 CORE_TOOLS = ["search_web", "remember_fact", "open_app"]
 
 TOOL_GROUPS = [
+    # Images first: "create a portrait of …" also matches the file group ("create"), and the list is capped at 14.
+    (r"\b(photo|photos|image|images|picture|pictures|pic|selfie|jpg|png|portrait|drawing|painting|draw|paint|"
+     r"sketch|wallpaper|logo|illustration|artwork|poster|cartoon|restyle|caption|tasveer|vision|qwen2?\.?5?vl)\b",
+     ["describe_image", "detect_objects", "generate_image", "edit_image", "find_file"]),
     (r"\b(open|launch|start|close|quit|kill|app|kholo|khol|band|switch|window|chrome|notepad|spotify|vs ?code)\b",
      ["open_app", "close_app", "focus_app", "open_folder"]),
     (r"\b(file|folder|pdf|ppt|doc|docx|document|resume|notes|read|save|write|find|where|delete|desktop|downloads|"
      r"documents|summar|likho|dhundo|create)\b",
      ["find_file", "open_file", "open_folder", "read_file", "save_file", "list_folder", "create_folder",
       "delete_file", "summarize_file"]),
-    (r"\b(photo|image|picture|pic|selfie|jpg|png)\b", ["describe_image", "find_file"]),
     (r"\b(screen|error|bug|this code|dekho|look at)\b", ["describe_screen"]),
     (r"\b(youtube|song|gaana|music|video|play|watch|brave|chrome|edge|firefox|browser)\b",
      ["play_youtube", "search_in_browser", "media_control"]),
@@ -89,6 +92,7 @@ HONEST_NOTE = "\n\n(Honesty check: I didn't actually run any action for this —
 FAKE_CONFIRM_RE = re.compile(
     r"\b(?:yes|haan)\s*/\s*(?:no|nahi)\b|\bare you sure you want (?:me )?to\b|"
     r"\bshould i (?:go ahead|proceed)\b|\bdo you want me to (?:proceed|go ahead|continue)\b|"
+    r"\bwould you like (?:me )?to (?:proceed|go ahead|continue)\b|\bshall i (?:proceed|go ahead|continue)\b|"
     r"\bconfirm (?:that )?you (?:really )?want\b|\bplease confirm\b|\bconfirming now\b", re.IGNORECASE)
 
 # A "Source: …" / link when no web search ran = an invented citation (live-tested: the model wrote
@@ -124,7 +128,8 @@ OPEN_TOOLS = {"open_app", "open_file", "open_folder", "search_in_browser", "play
 CLAIMS = [
     ("generic", r"\b(opened|opening|launched|launching|khol (?:diya|di|raha|rahi|deti))\b", OPEN_TOOLS),
     ("specific", r"\b(?:is|are|has been|have been) (?:now )?(?:open|opened|launched)\b", OPEN_TOOLS),
-    ("generic", r"\b(saved|saving|save kar (?:diya|di))\b", {"save_file", "create_folder"}),
+    ("generic", r"\b(saved|saving|save kar (?:diya|di))\b",
+     {"save_file", "create_folder", "generate_image", "edit_image", "detect_objects"}),   # image tools save a file
     ("specific", r"\b(?:saved|written|stored)\b(?: it| the file| your \w+)? (?:to|on|in|at) (?:your |the )?"
                  r"(?:desktop|documents|downloads|folder|pc|computer)\b|\bcreated (?:the |a )?(?:file|folder)\b",
      {"save_file", "create_folder"}),
@@ -138,6 +143,26 @@ CLAIMS = [
     ("generic", r"\b(deleted|moved .{0,30}recycle bin)\b", {"delete_file"}),
     ("generic", r"\b(locked)\b", {"lock_pc"}),
     ("generic", r"\b(muted|unmuted)\b", {"set_volume"}),
+    # Images: only generate_image / edit_image make pixels (live-tested: the model claimed qwen2.5vl could
+    # generate images, then said "there was an issue generating the image" without running anything).
+    ("generic", r"\b(generated|generating|drew|drawn|painted|rendered|restyled|redrew)\b",
+     {"generate_image", "edit_image"}),
+    ("specific", r"\bhere(?:'s| is| are) (?:your |the |a |an )?(?:new |nice |beautiful |cool )?(?:[\w-]+ )?"
+                 r"(?:image|picture|portrait|drawing|painting|wallpaper|logo|illustration|poster|artwork|sketch|photo)s?\b|"
+                 r"\b(?:image|picture|portrait|drawing|painting|wallpaper) (?:is ready|has been (?:created|generated|made))\b|"
+                 r"!\[[^\]]*\]\([^)]*\)",                                   # a markdown image embed = a made-up picture
+     {"generate_image", "edit_image"}),
+    # Claims of an ATTEMPT need the tool to have at least run (ok or not): "there was an issue generating…"
+    ("attempt", r"\b(?:issue|problem|error|trouble|failed|failure)\s+(?:while\s+|with\s+|in\s+)?"
+                r"(?:generating|creating|making|drawing|editing|restyling)\b", {"generate_image", "edit_image"}),
+    ("attempt", r"\b(?:issue|problem|error|trouble)\s+(?:while\s+|with\s+|in\s+)?(?:detecting|finding objects)\b",
+     {"detect_objects"}),
+    # A PROMISE to make a picture "now" that ends the turn without the tool (live-tested: "I will generate the
+    # image for you now." followed by an invented markdown picture).
+    ("promise", r"\b(?:i'?ll|i will|i am going to|i'?m going to|let me)\s+(?:now\s+|go ahead and\s+)?"
+                r"(?:generate|create|draw|make|paint|render|restyle|edit)\b.{0,40}?"
+                r"\b(?:image|picture|portrait|drawing|painting|wallpaper|logo|illustration|poster|artwork|sketch)\b",
+     {"generate_image", "edit_image"}),
 ]
 FIRST_PERSON = re.compile(r"\b(i|i'?ve|i'?m|i'?ll|i have|i am|we|we'?ve|maine|main|mai|humne)\b", re.IGNORECASE)
 NEGATION = re.compile(r"(?:\bnot\b|n't\b|\bnever\b|\bunable\b|\bcannot\b|\bnahi\b|\bnahin\b|\bfailed\b|"
@@ -149,7 +174,9 @@ LEAD_IN = re.compile(r"^(?:(?:ok(?:ay)?|got it|sure|alright|done|great|arre|haan
 
 def unbacked_claims(text: str, actions: list) -> list:
     """Action claims in `text` ("Saved to Desktop", "alarm set", "is open") with no successful matching tool."""
+    text = (text or "").replace("’", "'").replace("‘", "'")          # the model often writes curly apostrophes
     done = {a.get("tool") for a in actions if a.get("ok")}
+    attempted = {a.get("tool") for a in actions if not a.get("denied")}
     bad = []
     for sentence in re.split(r"(?<=[.!?।])\s+|\n+|\.\.\.\s*", text or ""):
         st = sentence.strip().strip("*_\"' ")
@@ -158,11 +185,11 @@ def unbacked_claims(text: str, actions: list) -> list:
         body = LEAD_IN.sub("", st)
         offset = len(st) - len(body)
         for kind, rx, needed in CLAIMS:
-            if done & needed:
+            if done & needed or (kind == "attempt" and attempted & needed):
                 continue
             for m in re.finditer(rx, st, re.IGNORECASE):
                 before = st[max(0, m.start() - 35):m.start()]
-                if NEGATION.search(before):
+                if kind != "promise" and NEGATION.search(before):
                     continue
                 if kind == "generic" and not (FIRST_PERSON.search(before) or m.start() <= offset + 1):
                     continue
@@ -237,6 +264,21 @@ def _extract_text_tool_calls(content: str):
 HONEST_FALLBACK = ("Honest answer: I didn't actually do that — I never ran the action, so nothing changed on your PC. "
                    "Say it as a direct command (e.g. 'open notepad', 'save it on desktop', 'set alarm at 9:57 pm') "
                    "and I'll do it for real.")
+IMAGE_FALLBACK = ("Honest answer: I didn't actually make that picture — no image was created. Say it as a direct "
+                  "command, e.g. 'draw a lighthouse at night' or 'generate a wallpaper of a lighthouse at night', and "
+                  "I'll create it for real.")
+# Unbacked claims that are about pictures (so the challenge can name generate_image and the fallback fits).
+IMAGE_CLAIM_RE = re.compile(r"image|picture|portrait|drawing|painting|wallpaper|logo|illustration|poster|artwork|"
+                            r"sketch|photo|!\[|generat|drew|drawn|painted|render|restyl|redrew", re.IGNORECASE)
+# The user's own message asks AKASHA to make a NEW picture (not to talk about pictures, not about one they have).
+WANTS_PICTURE_RE = re.compile(r"\b(?:draw|paint|sketch)\b|"
+                              r"\b(?:make|create|generate|design|render|produce|whip up|bana\w*)\b.{0,60}?"
+                              r"\b(?:picture|pic|image|photo|drawing|painting|portrait|wallpaper|poster|logo|"
+                              r"illustration|artwork|cartoon|card|tasveer)s?\b|"
+                              r"\b(?:picture|pic|image|photo|wallpaper|poster|logo|card|tasveer)s?\b.{0,40}?"
+                              r"\b(?:make|create|generate|design|bana\w*)\b", re.IGNORECASE)
+EXISTING_PICTURE_RE = re.compile(r"\b(?:this|my|the|that|last|above|same|uploaded)\s+(?:photo|image|picture|pic)\b|"
+                                 r"[a-z]:\\\S+\.(?:png|jpe?g|webp|bmp|gif)\b", re.IGNORECASE)
 
 
 class Agent:
@@ -254,6 +296,8 @@ class Agent:
         guard_used = False
         confirm_guard_used = False
         source_guard_used = False
+        empty_retry_used = False
+        results = []                     # what the successful tools really reported (for an honest fallback)
 
         for step in range(self.MAX_STEPS):
             try:
@@ -268,6 +312,16 @@ class Agent:
 
             if not calls:
                 content = re.sub(r"<tool_call>.*?</tool_call>", "", content, flags=re.DOTALL).strip()
+                if not content and not empty_retry_used:
+                    # Live-tested: after "yes" to its own "Would you like to proceed?" the model returned an
+                    # empty message and the user only saw "I didn't get an answer". Ask once more.
+                    empty_retry_used = True
+                    print("  [Agent] Empty reply — asking the model once more.")
+                    messages.append({"role": "user", "content":
+                                     "[SYSTEM] Your last reply was empty. Answer the user's last message now: call the "
+                                     "matching tool, or say plainly in one or two sentences what you can or can't do."
+                                     + SAME_LANG})
+                    continue
                 searched = any(a.get("tool") == "search_web" for a in actions)
                 if not searched and not source_guard_used and FAKE_SOURCE_RE.search(content) \
                         and "search_web" in tool_names:
@@ -291,20 +345,42 @@ class Agent:
                     continue
                 bad = unbacked_claims(content, actions)
                 broad = None if actions else CLAIM_RE.search(content)
+                about_image = any(IMAGE_CLAIM_RE.search(b) for b in bad)
                 if (bad or broad) and not guard_used:
                     guard_used = True
                     said = bad[0] if bad else broad.group(0).strip()
-                    print(f"  [Honesty] Claim without a matching tool call ({said}) — challenging it.")
+                    print(f"  [Honesty] Claim without a matching tool call ({said[:80]}) — challenging it.")
                     messages.append({"role": "assistant", "content": content})
-                    messages.append({"role": "user", "content":
-                                     f"[SYSTEM CHECK] You said \"{said}\", but no tool for that ran successfully "
-                                     "in this turn, so it did NOT happen. Either call the correct tool now, or tell "
-                                     "the user plainly what you did not do. Do not pretend." + SAME_LANG})
+                    if about_image and "generate_image" in tool_names:
+                        check = (f"[SYSTEM CHECK] You said \"{said[:80]}\", but you did NOT make any picture — only "
+                                 "the generate_image tool (or edit_image for an existing picture) can, and it did not "
+                                 "run. Call generate_image NOW with a short English prompt describing the picture the "
+                                 "user wants, e.g. {\"prompt\": \"wallpaper of a lighthouse at night\"}. Never write "
+                                 "image links, file names or markdown images yourself.")
+                    else:
+                        check = (f"[SYSTEM CHECK] You said \"{said}\", but no tool for that ran successfully "
+                                 "in this turn, so it did NOT happen. Either call the correct tool now, or tell "
+                                 "the user plainly what you did not do. Do not pretend.")
+                    messages.append({"role": "user", "content": check + SAME_LANG})
                     continue
                 if bad:
                     # Challenged once and it STILL claims a specific action that never ran → replace the reply.
-                    print(f"  [Honesty] Still claiming without a tool ({', '.join(bad[:3])}) — replacing the reply.")
-                    content = HONEST_FALLBACK
+                    print(f"  [Honesty] Still claiming without a tool ({', '.join(b[:60] for b in bad[:3])}) — "
+                          "replacing the reply.")
+                    made = None
+                    if about_image and "generate_image" in tool_names \
+                            and not {"generate_image", "edit_image"} & {a.get("tool") for a in actions} \
+                            and WANTS_PICTURE_RE.search(message) and not EXISTING_PICTURE_RE.search(message):
+                        # Live-tested: even after the challenge qwen kept writing "![Happy Birthday Card](path)".
+                        # The user really asked for a new picture, so make it for real instead of refusing.
+                        made = self._make_picture(message, actions, ctx)
+                    if made is not None:
+                        content = made.output if made.ok else \
+                            "Honest answer: I tried to make the picture, but it failed — " + made.output
+                    elif results:
+                        content = "Honest answer — here's what actually happened: " + " ".join(results[-3:])
+                    else:
+                        content = IMAGE_FALLBACK if about_image else HONEST_FALLBACK
                 elif broad and guard_used:
                     # Only the broad detector still fires: keep the answer but never let it go out unmarked.
                     print("  [Honesty] Model repeated an unbacked claim — adding an honesty note.")
@@ -315,6 +391,8 @@ class Agent:
                         "\n\n(Nothing has been done yet — if you want it, say exactly what to do.)"
                 if not searched and source_guard_used and FAKE_SOURCE_RE.search(content):
                     content = strip_unverified_sources(content) + UNVERIFIED_NOTE
+                # Pictures are shown by the app from real tool results — an embed in the text is always invented.
+                content = re.sub(r"\n?!\[[^\]]*\]\([^)]*\)\n?", "\n", content).strip()
                 if not content:
                     content = "Done." if actions else "Sorry — I didn't get an answer from my language model. Try again?"
                 return AgentResult(content, actions, model=llm.model)
@@ -357,6 +435,8 @@ class Agent:
                         actions.append({"tool": name, "ok": res.ok, "ms": int((time.time() - t0) * 1000),
                                         "args": args, "data": res.data or {}})
                         output = ("OK: " if res.ok else "FAILED: ") + res.output
+                        if res.ok and res.output:
+                            results.append(res.output.strip())
                 messages.append({"role": "tool", "content": output[:6000], "tool_name": name})
 
         # Ran out of steps — ask for a final answer without tools.
@@ -366,7 +446,31 @@ class Agent:
             reply = llm.chat(messages)
             text = (reply.get("content") or "").strip()
             if unbacked_claims(text, actions):
-                text = HONEST_FALLBACK
+                text = ("Honest answer — here's what actually happened: " + " ".join(results[-3:])) if results \
+                    else HONEST_FALLBACK
             return AgentResult(text or "Done.", actions, model=llm.model)
         except LLMError as e:
             return AgentResult(f"⚠️ {e}", actions, model=llm.model)
+
+    def _make_picture(self, message: str, actions: list, ctx):
+        """Run generate_image for real (through the security policy) with a prompt written from the user's words."""
+        prompt = ""
+        try:
+            r = self.p.llm.chat([{"role": "user", "content":
+                                  "Write ONE short English prompt (at most 25 words) for an image generator, describing "
+                                  "the picture this user wants. Reply with the prompt only, nothing else.\n\n"
+                                  f"User: {message}"}])
+            lines = [ln for ln in (r.get("content") or "").strip().splitlines() if ln.strip()]
+            prompt = lines[0].strip(" \"'`*") if lines else ""
+        except LLMError:
+            pass
+        args = {"prompt": (prompt or message)[:200]}
+        tool = tools.REGISTRY["generate_image"]
+        if policy.decide(tool, args, self.p.is_admin).action != "allow":
+            return None
+        print(f"  [Honesty] Making the picture for real → generate_image {args['prompt']!r}")
+        t0 = time.time()
+        res = tools.execute("generate_image", args, ctx)
+        actions.append({"tool": "generate_image", "ok": res.ok, "ms": int((time.time() - t0) * 1000),
+                        "args": args, "data": res.data or {}})
+        return res

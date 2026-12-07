@@ -1,5 +1,5 @@
 """
-AKASHA — Hands-free voice assistant ("Jarvis mode").
+AKASHA — Akashvani mode (आकाशवाणी, "the voice from the sky"): the hands-free voice assistant.
 
     "Akasha, open Chrome"          → does it, answers out loud
     "Akasha" … (beep) "what's the time?"
@@ -35,6 +35,10 @@ BLOCK = 480                 # 30 ms
 SILENCE_END = 0.75          # seconds of silence that ends a phrase
 MIN_PHRASE = 0.35
 MAX_PHRASE = 15.0
+PREROLL = 0.5               # seconds of audio kept from BEFORE the level crossed the threshold — the soft
+                            # start of "A-kasha" is below it (tested on this PC: without it Whisper heard only
+                            # "What's the time?" and the wake word was lost)
+SILENT_WARN_AFTER = 12.0    # no sound at all for this long → tell the user the mic may be muted
 SLEEP_WORDS = re.compile(r"\b(stop listening|go to sleep|so ja|bas karo|that's all|thats all|band karo sunna)\b|^bas$",
                          re.IGNORECASE)
 
@@ -177,13 +181,13 @@ class VoiceAssistant:
             levels.append(float(np.sqrt(np.mean(data ** 2))))
         noise = float(np.percentile(levels, 70)) if levels else 0.004
         self.threshold = max(config.MIC_MIN_THRESHOLD, noise * 2.5)
+        # A noise floor of 0 is normal on mics with a driver noise gate (this PC's Realtek array zeroes a quiet
+        # room) — so "muted?" is only reported later, if nothing at all is heard (see _run).
         print(f"[Voice] Noise floor {noise:.4f} → speech threshold {self.threshold:.4f}")
-        if noise < 0.0003:
-            self._emit("error", "🎙️ The microphone is sending silence — is it muted, or blocked in Windows "
-                                "Privacy settings? (Run scripts\\voice_test.py to check.)")
 
     def _run(self, gen: int):
         import numpy as np
+        from collections import deque
         threading.Thread(target=self._worker, args=(gen,), daemon=True).start()
         try:
             with self._open_stream() as stream:
@@ -191,15 +195,26 @@ class VoiceAssistant:
                 self.state = "listening"
                 print("[Voice] Listening for 'Akasha'…")
                 buf, voiced, silence = [], 0.0, 0.0
+                dt = BLOCK / SR
+                pre = deque(maxlen=max(1, int(PREROLL / dt)))
+                started, peak, warned = time.time(), 0.0, False
                 while self._alive(gen):
                     data = self._read(stream)
                     if self.speaking:
                         buf, voiced, silence = [], 0.0, 0.0
+                        pre.clear()                          # never prepend AKASHA's own voice
                         continue
                     level = float(np.sqrt(np.mean(data ** 2)))
                     self.level = 0.8 * self.level + 0.2 * level
-                    dt = BLOCK / SR
+                    peak = max(peak, level)
+                    if not warned and peak < 0.0015 and time.time() - started > SILENT_WARN_AFTER:
+                        warned = True
+                        self._emit("error", "🎙️ I haven't heard any sound from the microphone yet — is it muted "
+                                            "(mic key on the keyboard), or blocked in Windows Privacy settings? "
+                                            "(Run scripts\\voice_test.py to check.)")
                     if level > self.threshold:
+                        if not buf:
+                            buf.extend(pre)                  # the quiet start of the first word
                         buf.append(data.copy())
                         voiced += dt
                         silence = 0.0
@@ -210,12 +225,16 @@ class VoiceAssistant:
                             if voiced >= MIN_PHRASE:
                                 self._q.put(np.concatenate(buf).flatten())
                             buf, voiced, silence = [], 0.0, 0.0
+                            pre.clear()
                     else:
                         # slowly adapt to fan noise etc. so the threshold never sits below the room
                         self.threshold = max(config.MIC_MIN_THRESHOLD, 0.995 * self.threshold + 0.005 * level * 2.5)
+                    if not buf:
+                        pre.append(data.copy())
                     if voiced >= MAX_PHRASE:
                         self._q.put(np.concatenate(buf).flatten())
                         buf, voiced, silence = [], 0.0, 0.0
+                        pre.clear()
         except Exception as e:
             print(f"[Voice] Microphone error: {e}")
             if gen == self._gen:                     # a stopped/replaced loop must not overwrite the new one's state
@@ -289,7 +308,7 @@ def get_assistant(provider=None) -> VoiceAssistant:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="AKASHA hands-free voice mode")
+    ap = argparse.ArgumentParser(description="AKASHA Akashvani mode (hands-free voice)")
     ap.add_argument("--user", default="guest")
     args = ap.parse_args()
     from main import AKASHAPipeline

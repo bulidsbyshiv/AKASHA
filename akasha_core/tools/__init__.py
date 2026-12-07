@@ -7,7 +7,7 @@ import importlib
 
 LOAD_ERRORS = {}
 
-for _mod in ("apps", "web", "files", "documents", "system", "communication"):
+for _mod in ("apps", "web", "files", "documents", "images", "system", "communication"):
     try:
         importlib.import_module(f"tools.{_mod}")
     except Exception as e:                       # pragma: no cover

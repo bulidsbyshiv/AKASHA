@@ -160,6 +160,8 @@ class AKASHAPipeline:
         self.events = deque(maxlen=100)        # for the UI (voice turns, reminders, proactive pings)
         self.pending = None                    # PendingAction awaiting yes/no
         self.last_files = []                   # results of the last find/list for "open 2"
+        self.last_image = ""                   # image shared/made last → "make it look like…", "describe this image"
+        self.last_image_turn = -99             # len(conversation_history) when last_image was set
         self.last_action = None                # {"tool", "args"} or {"fn"} — for "again"
         self.last_written = ""                 # text AKASHA last typed into an app
         self.last_written_app = ""
@@ -305,7 +307,14 @@ class AKASHAPipeline:
         system_prompt = self.honesty_layer.build(
             emotion, self.memory.build_context(message), self.is_admin,
             user_id=self.user_id, input_is_hinglish=self.last_lang == "hindi", tool_names=tool_names)
-        system_prompt += "\n\n" + TOOL_RULES + "\n\n" + self.mood.describe()
+        from tools.images import model_facts
+        system_prompt += "\n\n" + TOOL_RULES + "\n\n" + model_facts() + "\n\n" + self.mood.describe()
+        if self.last_image and len(self.conversation_history) - self.last_image_turn <= 3:
+            # Live-tested: after an upload the model answered "please share the image" to "make the picture night time".
+            system_prompt += (f"\n\nCURRENT PICTURE: the user shared or made {os.path.basename(self.last_image)} a "
+                              "moment ago. For 'it' / 'this picture' / 'the image', call describe_image, detect_objects "
+                              "or edit_image with filepath empty: they use this picture. Never ask the user to share "
+                              "it again.")
         if emo.get("signals") and emotion != "neutral":
             system_prompt += f"\n- Detected user emotion: {emotion} ({confidence:.0%}). {emo['response_tone']}"
 
@@ -359,7 +368,7 @@ class AKASHAPipeline:
         if tool.risk != "safe" or name in ("run_command", "execute_python"):
             audit("tool_executed", user=self.user_id, detail=name, ok=res.ok)
         self._after_tool(name, args, res.ok, res.data)
-        return res.output, [{"tool": name, "ok": res.ok}]
+        return res.output, [{"tool": name, "ok": res.ok, "data": res.data or {}}]
 
     REPEATABLE_SKIP = {"lock_pc", "sleep_pc", "power", "wipe_memory", "delete_file", "empty_recycle_bin",
                        "get_clipboard", "read_notifications", "get_system_stats", "find_file", "list_folder"}
@@ -373,6 +382,16 @@ class AKASHAPipeline:
             self.awaiting = {"tool": "send_whatsapp", "args": {"contact": data["need_phone"],
                                                                "message": data.get("message", "")},
                              "slot": "phone", "ts": time.time()}
+        img = data.get("image") or (data.get("path") if name in ("describe_image", "detect_objects", "open_file")
+                                    else "")
+        if ok and img and os.path.splitext(img)[1].lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
+            self.set_last_image(img)
+
+    def set_last_image(self, path: str):
+        """'it' / 'this image' now means this picture (generated, restyled, uploaded or looked at)."""
+        self.last_image = path
+        self.last_image_turn = len(self.conversation_history)
+        self.last_files = [path]
 
     # ── Follow-up questions ("What should I search for?") ────────────────────
     def ask_slot(self, tool: str, args: dict, slot: str, question: str) -> str:
@@ -679,7 +698,8 @@ class AKASHAPipeline:
             self.memory.store(f"AKASHA replied: {text[:160]}", "conversation")
         self._save(user_msg, text, emotion, model, source)
         if source == "handsfree":       # typed/🎤 turns are already on screen; hands-free ones aren't
-            self.emit({"kind": "voice", "user": user_msg, "text": text, "emotion": emotion})
+            imgs = [a["data"]["image"] for a in (actions or []) if a.get("ok") and (a.get("data") or {}).get("image")]
+            self.emit({"kind": "voice", "user": user_msg, "text": text, "emotion": emotion, "images": imgs})
         print(f"\n  AKASHA: {text}\n{'─' * 55}\n")
         res = self._result(text, emotion, confidence, model, tier)
         res["actions"] = actions or []
