@@ -35,7 +35,7 @@ TOOL_GROUPS = [
      r"documents|summar|likho|dhundo|create)\b",
      ["find_file", "open_file", "open_folder", "read_file", "save_file", "list_folder", "create_folder",
       "delete_file", "summarize_file"]),
-    (r"\b(screen|error|bug|this code|dekho|look at)\b", ["describe_screen"]),
+    (r"\b(screen|error|bug|this code|dekho|look at|looking at|window|monitor|display)\b", ["describe_screen"]),
     (r"\b(youtube|song|gaana|music|video|play|watch|brave|chrome|edge|firefox|browser)\b",
      ["play_youtube", "search_in_browser", "media_control"]),
     (r"\b(search|google|look up|browse|website)\b", ["search_in_browser"]),
@@ -157,6 +157,15 @@ CLAIMS = [
                 r"(?:generating|creating|making|drawing|editing|restyling)\b", {"generate_image", "edit_image"}),
     ("attempt", r"\b(?:issue|problem|error|trouble)\s+(?:while\s+|with\s+|in\s+)?(?:detecting|finding objects)\b",
      {"detect_objects"}),
+    # Live 7 Dec: "Done, the active window title is: [Title of the active window will be displayed here]".
+    # A template placeholder is never a real result, whatever ran.
+    ("specific", r"\[[^\]\n]{0,80}\b(?:will be (?:displayed|shown|inserted|filled|added|here)|insert|placeholder|"
+                 r"goes here|to be filled)\b[^\]\n]{0,40}\]", set()),
+    # Claims of running code (past tense only — "Run the script with python x.py" is a fine instruction).
+    ("generic", r"\b(?:ran|executed|i'?ve run|i have run)\s+(?:the |this |that |a |your )?(?:script|code|command|"
+                r"program)\b", {"run_command", "execute_python"}),
+    ("promise", r"\b(?:i'?ll|i will|let me|i am going to|i'?m going to)\s+(?:now\s+)?(?:run|execute)\s+(?:the |this |"
+                r"that |a )?(?:script|code|command|program)\b", {"run_command", "execute_python"}),
     # A PROMISE to make a picture "now" that ends the turn without the tool (live-tested: "I will generate the
     # image for you now." followed by an invented markdown picture).
     ("promise", r"\b(?:i'?ll|i will|i am going to|i'?m going to|let me)\s+(?:now\s+|go ahead and\s+)?"
@@ -210,7 +219,8 @@ class AgentResult:
 
 def select_tools(message: str, context: str = "") -> list:
     """Tools relevant to this message. Short follow-ups ('bbs gta6') also get the tools of the previous turn."""
-    low = message.lower()
+    from core.intents import _fix_typos
+    low = _fix_typos(message).lower()                    # "screeen" → "screen", "notpad" → "notepad"
     names = list(CORE_TOOLS)
 
     def add(text):
@@ -277,6 +287,9 @@ WANTS_PICTURE_RE = re.compile(r"\b(?:draw|paint|sketch)\b|"
                               r"illustration|artwork|cartoon|card|tasveer)s?\b|"
                               r"\b(?:picture|pic|image|photo|wallpaper|poster|logo|card|tasveer)s?\b.{0,40}?"
                               r"\b(?:make|create|generate|design|bana\w*)\b", re.IGNORECASE)
+WANTS_CODE_RE = re.compile(r"\b(?:code|coding|script|program|programme|python|java|javascript|js|html|css|sql|c\+\+|"
+                           r"function|class|snippet|regex|bash|powershell|syntax|debug|algorithm|leetcode|api|json|"
+                           r"example|write|likh|bana)\b", re.IGNORECASE)
 EXISTING_PICTURE_RE = re.compile(r"\b(?:this|my|the|that|last|above|same|uploaded)\s+(?:photo|image|picture|pic)\b|"
                                  r"[a-z]:\\\S+\.(?:png|jpe?g|webp|bmp|gif)\b", re.IGNORECASE)
 
@@ -297,6 +310,7 @@ class Agent:
         confirm_guard_used = False
         source_guard_used = False
         empty_retry_used = False
+        code_guard_used = False
         results = []                     # what the successful tools really reported (for an honest fallback)
 
         for step in range(self.MAX_STEPS):
@@ -332,6 +346,17 @@ class Agent:
                                      "[SYSTEM CHECK] You cited a source, but you never called search_web, so that "
                                      "citation is made up. Call search_web now and answer from its results, or answer "
                                      "WITHOUT claiming any source and say you haven't verified it online." + SAME_LANG})
+                    continue
+                if not actions and not code_guard_used and "```" in content and not WANTS_CODE_RE.search(message):
+                    # Live 7 Dec: "what's on my screeen" → a pygetwindow script and "What do you think?". The user
+                    # didn't ask for code and can't run it from the chat — make the model use a real tool.
+                    code_guard_used = True
+                    print("  [Honesty] Model wrote code nobody asked for instead of using a tool — redirecting.")
+                    messages.append({"role": "assistant", "content": content})
+                    messages.append({"role": "user", "content":
+                                     "[SYSTEM CHECK] The user did not ask for code and can't run it. Don't write code. "
+                                     "Call the matching tool now (for example describe_screen to look at the screen), "
+                                     "or answer in plain words what you can or can't do." + SAME_LANG})
                     continue
                 if not actions and not confirm_guard_used and FAKE_CONFIRM_RE.search(content):
                     confirm_guard_used = True

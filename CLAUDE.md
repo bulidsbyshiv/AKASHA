@@ -34,7 +34,7 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 37 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 41 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
@@ -81,6 +81,19 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   the offline SAPI voice (0.2 s) is used for `TTS_EDGE_RETRY_AFTER` (60 s).
 - Pins: `huggingface-hub>=1.32,<2.0` (2.x breaks transformers/tokenizers). Downloads on this PC need
   `HF_HUB_DISABLE_XET=1` (set by `get_image_model.py`).
+
+## v2.2.1 (7 Dec 2026, evening): fixes from the real-PC run
+- **Vision safe mode** (`core/llm.py`): on the RTX 5050 the vision model, fully on the GPU, sometimes outputs
+  only "@@@@" (Ollama: "token repeat limit reached") for every image, while text is fine; unloading doesn't
+  help, and it's intermittent. `LLM.vision` detects it, retries with `num_gpu=VISION_SAFE_GPU_LAYERS` (image
+  encoder on the CPU, ~15 s; big images shrunk to ~1008 px, except `detect_objects` which passes
+  `shrink=False`) and remembers it in `data/vision_gpu_state.json` for `VISION_SAFE_HOURS`. `doctor.py` tests it.
+- Typos: letters typed 3+ times collapse ("screeen"), punctuation no longer hides a typo ("scren?").
+  `select_tools` uses the same fixes. "which window is open" / "what am I looking at" → `describe_screen`.
+- Honesty: template placeholders ("[Title … will be displayed here]") and "I ran/I'll run the script"
+  without a tool are claims; code nobody asked for (`WANTS_CODE_RE`) is redirected to a real tool once.
+- Voice follow-ups: `main.clean_slot_answer` strips command words ("In YouTube, search BBS." → "BBS");
+  `intents.CORRECTION_RE` turns "Sorry, I said search BBS in YouTube" back into the command.
 
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.

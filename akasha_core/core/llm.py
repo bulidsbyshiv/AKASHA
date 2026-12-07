@@ -4,8 +4,12 @@ pip package changes its object types between versions).
 """
 
 import base64
+import io
+import json
 import os
+import re
 import sys
+import time
 
 import requests
 
@@ -15,6 +19,59 @@ import config
 
 class LLMError(RuntimeError):
     pass
+
+
+# ── Vision "safe mode" (see VISION_SAFE_GPU_LAYERS in config.py) ─────────────────
+def _vision_state_path() -> str:
+    return os.path.join(config.DATA_DIR, "vision_gpu_state.json")
+
+
+def vision_safe_mode() -> bool:
+    """True when the vision model must run partly on the CPU (it gave garbage fully on the GPU recently)."""
+    if getattr(config, "VISION_NUM_GPU", None) is not None:
+        return True
+    try:
+        with open(_vision_state_path(), encoding="utf-8") as f:
+            since = float(json.load(f).get("broken_at", 0))
+    except (OSError, ValueError, TypeError):
+        return False
+    return time.time() - since < float(getattr(config, "VISION_SAFE_HOURS", 12)) * 3600
+
+
+def set_vision_safe_mode(on: bool, reason: str = ""):
+    try:
+        if on:
+            with open(_vision_state_path(), "w", encoding="utf-8") as f:
+                json.dump({"broken_at": time.time(), "reason": reason[:200]}, f)
+        elif os.path.exists(_vision_state_path()):
+            os.remove(_vision_state_path())
+    except OSError:
+        pass
+
+
+def looks_garbled(text: str) -> bool:
+    """'@@@@@@@@…' or one character repeated — what the broken GPU path returns."""
+    t = (text or "").strip()
+    return bool(re.fullmatch(r"(.)\1{11,}", t)) or "@@@@@@@@" in t
+
+
+def _shrink_image(img, max_w: int = 1008):
+    """Big screenshots/photos → ≤ ~0.65 MP (multiples of 28). In safe mode the image encoder runs on the CPU, and
+    a 1920×1200 screenshot takes ~45 s there vs ~15 s at 1008 px — with the same answer quality (tested 7 Dec)."""
+    from PIL import Image
+    data = img if isinstance(img, (bytes, bytearray)) else open(img, "rb").read()
+    try:
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+    except Exception:
+        return data
+    w, h = im.size
+    if w * h <= 700_000:
+        return data
+    scale = min(max_w / w, (700_000 / (w * h)) ** 0.5)
+    nw, nh = max(28, round(w * scale / 28) * 28), max(28, round(h * scale / 28) * 28)
+    buf = io.BytesIO()
+    im.resize((nw, nh), Image.LANCZOS).save(buf, "PNG")
+    return buf.getvalue()
 
 
 class LLM:
@@ -73,19 +130,51 @@ class LLM:
         msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
         return (self.chat(msgs, model=model, temperature=temperature, num_ctx=num_ctx).get("content") or "").strip()
 
-    def vision(self, prompt: str, images: list, model: str = None, temperature: float = 0.2,
-               options: dict = None) -> str:
-        """images: list of file paths or raw bytes."""
-        model = model or config.VISION_MODEL
-        if not self.has_model(model):
-            raise LLMError(f"The vision model '{model}' isn't installed. Run:  ollama pull {model}")
+    def _vision_call(self, prompt, images, model, temperature, options) -> str:
         enc = []
         for img in images:
             data = img if isinstance(img, (bytes, bytearray)) else open(img, "rb").read()
             enc.append(base64.b64encode(data).decode("ascii"))
         msg = {"role": "user", "content": prompt, "images": enc}
-        return (self.chat([msg], model=model, temperature=temperature, timeout=180,
+        return (self.chat([msg], model=model, temperature=temperature, timeout=240,
                           options=options).get("content") or "").strip()
+
+    def vision(self, prompt: str, images: list, model: str = None, temperature: float = 0.2,
+               options: dict = None, shrink: bool = True) -> str:
+        """
+        images: list of file paths or raw bytes. shrink=False keeps the exact pixels (detect_objects needs that,
+        because its box coordinates are in the sent image's pixel space).
+        """
+        model = model or config.VISION_MODEL
+        if not self.has_model(model):
+            raise LLMError(f"The vision model '{model}' isn't installed. Run:  ollama pull {model}")
+        if not vision_safe_mode():
+            try:
+                out = self._vision_call(prompt, images, model, temperature, options)
+                if not looks_garbled(out):
+                    return out
+                reason = "garbled output: " + out[:40]
+            except LLMError as e:
+                if "repeat" not in str(e).lower():
+                    raise
+                reason = str(e)
+            print(f"[LLM] The vision model gave garbage fully on the GPU ({reason[:80]}) — switching to safe mode "
+                  f"({config.VISION_SAFE_GPU_LAYERS} GPU layers, image encoder on the CPU).")
+            set_vision_safe_mode(True, reason)
+        layers = getattr(config, "VISION_NUM_GPU", None)
+        opts = {**(options or {}), "num_gpu": layers if layers is not None else config.VISION_SAFE_GPU_LAYERS}
+        imgs = [_shrink_image(i) for i in images] if shrink else images
+        try:
+            out = self._vision_call(prompt, imgs, model, temperature, opts)
+        except LLMError as e:
+            if "repeat" in str(e).lower():
+                raise LLMError("The vision model got stuck repeating itself on this picture. Try again, or ask a "
+                               "more specific question.")
+            raise
+        if looks_garbled(out):
+            raise LLMError("The vision model returned garbage. Restarting the PC usually fixes the GPU; until then "
+                           "try again in a moment.")
+        return out
 
     def warm_up(self):
         try:

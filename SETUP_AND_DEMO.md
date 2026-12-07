@@ -104,7 +104,7 @@ Key talking points:
 - **Security**: the admin password is never in code, only a salted PBKDF2 hash. 3 wrong tries lock admin for 5 min, and admin auto-locks after 30 min idle. Every risky action asks yes/no, destructive commands are blocked even for admin, and everything is written to `data/security_audit.log`. The API only listens on localhost.
 - **Speed**: common commands skip the LLM entirely (instant, and they work even if Ollama is down). The LLM only sees the 3–14 tools relevant to the message, not all 40.
 
-Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (37 tests, no Ollama needed).
+Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v` (41 tests, no Ollama needed).
 
 ## 5. Before the demo
 
@@ -122,4 +122,5 @@ Run the automated tests: `.venv\Scripts\python -m unittest tests.test_akasha -v`
 - **Reminders and alarms** live in memory, so they're lost if AKASHA is closed before they ring.
 - **Pictures** are 512×512 from a small fast model (sd-turbo): good for wallpapers, cards and portraits, weak at text inside images and hands. Restyling keeps the rough layout, not every detail. Object detection by the 3B vision model is approximate for small or crowded objects.
 - **Akashvani mode** needs a person speaking: the laptop's microphone cancels sound from its own speakers, so playing a recording at it doesn't work. Speech recognition runs on the CPU (Whisper small), so a reply takes ~2–4 s after you stop talking.
+- **Vision on this laptop's GPU** sometimes returns garbage. AKASHA notices, switches to a "safe mode" (part of the model on the CPU) and remembers it, so screen and photo answers take ~15 s instead of ~6 s. Restarting the PC usually brings the fast mode back; `doctor.py` shows which mode is active.
 - **Screen description** uses a small 3B vision model. It reads text and names apps well, but can miss details. AKASHA minimises its own window for half a second while it takes the screenshot.

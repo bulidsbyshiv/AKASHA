@@ -38,6 +38,12 @@ OLLAMA_URL    = "http://127.0.0.1:11434"
 CHAT_MODEL    = "qwen2.5:7b"        # main brain, supports tool calling
 FAST_MODEL    = "qwen2.5:7b"        # used for short background jobs (notifications)
 VISION_MODEL  = "qwen2.5vl:3b"      # screen / photo understanding (ollama pull qwen2.5vl:3b)
+# 7 Dec, RTX 5050: fully on the GPU the vision model sometimes outputs only "@@@@" (Ollama: "token repeat limit
+# reached") while text works. Keeping a few layers off the GPU runs the image encoder on the CPU: correct, ~15 s.
+# AKASHA switches to this "safe mode" by itself after the first garbage answer and remembers it for a while.
+VISION_SAFE_GPU_LAYERS = 34         # num_gpu in safe mode (the 3B model has 37)
+VISION_SAFE_HOURS = 12              # how long safe mode is remembered (data/vision_gpu_state.json)
+VISION_NUM_GPU = None               # set a number to always use it (e.g. 34), None = automatic
 NUM_CTX       = 8192                # context window for the LLM
 KEEP_ALIVE    = "24h"
 LLM_TIMEOUT   = 120                 # seconds

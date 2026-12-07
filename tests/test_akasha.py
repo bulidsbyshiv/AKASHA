@@ -403,6 +403,58 @@ class TestImages(unittest.TestCase):
                          404)
 
 
+class TestLiveFixes7Dec(unittest.TestCase):
+    """From the real-PC run on 7 Dec (screen description, typos, fake 'Done', voice follow-ups)."""
+
+    def test_vision_switches_to_safe_mode_after_gpu_garbage(self):
+        from unittest import mock
+        from core import llm as llm_mod
+        llm_mod.set_vision_safe_mode(False)
+        calls = []
+
+        def fake_call(self, prompt, images, model, temperature, options):
+            calls.append(dict(options or {}))
+            if len(calls) == 1:
+                raise llm_mod.LLMError('Ollama error 500: {"error":"prediction aborted, token repeat limit reached"}')
+            return "A desktop with a mountain wallpaper."
+        L = llm_mod.LLM()
+        with mock.patch.object(llm_mod.LLM, "_vision_call", fake_call), \
+                mock.patch.object(llm_mod.LLM, "has_model", lambda self, n: True):
+            self.assertIn("mountain", L.vision("what is on screen", [b"x"]))
+            self.assertTrue(llm_mod.vision_safe_mode())
+            self.assertEqual(calls[1]["num_gpu"], config.VISION_SAFE_GPU_LAYERS)
+            L.vision("again", [b"x"])                        # remembered: no failing GPU attempt first
+            self.assertEqual(len(calls), 3)
+            self.assertIn("num_gpu", calls[2])
+        llm_mod.set_vision_safe_mode(False)
+        self.assertTrue(llm_mod.looks_garbled("@@@@@@@@@@@@@@@@@@@@"))
+        self.assertFalse(llm_mod.looks_garbled("The screen shows VS Code."))
+
+    def test_placeholder_result_is_never_passed_off_as_real(self):
+        p = make("guest", ["Done, the active window title is: [Title of the active window will be displayed here].",
+                           "Done, the title is: [Title of the active window will be displayed here]."])
+        r = p.chat("tell me the title of the active window")
+        self.assertNotIn("will be displayed here", r["response"])
+
+    def test_unrequested_code_is_redirected_to_a_tool(self):
+        p = make("guest", ["```python\nimport pygetwindow as gw\nprint(gw.getActiveWindow())\n```\nWhat do you think?",
+                           "I can't check that right now."])
+        p.chat("hmm what am i even looking at right now")
+        self.assertTrue(any("did not ask for code" in m["content"] for m in p.llm.calls[-1]["messages"]
+                            if m["role"] == "user"))
+
+    def test_follow_up_answers_and_corrections(self):
+        from main import clean_slot_answer
+        from core import intents
+        self.assertEqual(clean_slot_answer("In YouTube, search BBS.", "query"), "BBS")
+        self.assertEqual(clean_slot_answer("bbs gta6", "query"), "bbs gta6")
+        p = make("guest")
+        it = intents.match("Sorry, I said search BBS in YouTube.", p)
+        self.assertEqual((it.tool, it.args.get("query")), ("search_in_browser", "bbs"))
+        self.assertEqual(intents.match("what's on my screeen", p).tool, "describe_screen")
+        self.assertIsNone(intents.match("sorry, I was rude", p))
+
+
 class TestVoice(unittest.TestCase):
     def test_slow_online_voice_falls_back_to_offline_fast(self):
         """Live 7 Dec: one edge-tts reply took 11.6 s on slow Wi-Fi. Never wait that long to speak."""

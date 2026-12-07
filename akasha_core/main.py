@@ -137,6 +137,34 @@ def is_hinglish_or_hindi(text: str) -> bool:
     return matched >= 2 or (matched >= 1 and len(tokens) <= 3)
 
 
+_SITES = r"(?:youtube|you tube|google|brave|chrome|edge|firefox|amazon|flipkart|spotify|wikipedia|it|there)"
+
+
+def clean_slot_answer(message: str, slot: str) -> str:
+    """
+    The answer to a follow-up question, without the command words around it. Live 7 Dec (voice):
+    "What should I search for?" → "In YouTube, search BBS." searched YouTube for that whole sentence.
+    """
+    t = (message or "").strip().strip('"').strip()
+    t = re.sub(r"[.!?।]+$", "", t).strip()
+    if slot not in ("query", "prompt", "instruction"):
+        return t
+    for _ in range(3):
+        before = t
+        t = re.sub(r"^(?:sorry|no|nahi|arre|ok(?:ay)?|haan|yes|so)\b[\s,]*(?:i\s+(?:said|meant|mean)\b[\s,]*)?", "", t,
+                   flags=re.I)
+        t = re.sub(r"^(?:i\s+(?:said|meant|mean|want(?:ed)?(?:\s+to)?))\b[\s,]*", "", t, flags=re.I)
+        t = re.sub(r"^(?:in|on)\s+" + _SITES + r"\b[\s,:-]*", "", t, flags=re.I)
+        t = re.sub(r"^(?:please\s+|just\s+)?(?:search(?:\s+for)?|look\s+up|find|play|type|google|draw|show(?:\s+me)?)"
+                   r"\b[\s,:-]*", "", t, flags=re.I)
+        t = re.sub(r"[\s,]+(?:in|on)\s+" + _SITES + r"$", "", t, flags=re.I)
+        t = re.sub(r"\s+(?:search|dhundo|chalao|lagao|karo)$", "", t, flags=re.I)
+        t = t.strip(" ,'\"")
+        if t == before:
+            break
+    return t
+
+
 class AKASHAPipeline:
 
     def __init__(self, user_id: str = "guest", use_real_models: bool = False):
@@ -440,7 +468,9 @@ class AKASHAPipeline:
             self.awaiting = None
             return None
         self.awaiting = None
-        args[slot] = message.strip().strip('"')
+        args[slot] = clean_slot_answer(message, slot)
+        if not args[slot]:
+            return None
         text, actions = self._run_tool(tool, args)
         return self._reply(text, message, source, "akasha-agent", emotion, confidence, tier="fast", actions=actions)
 

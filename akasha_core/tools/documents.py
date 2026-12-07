@@ -93,7 +93,13 @@ def describe_image(args, ctx):
                                  f"installed. Run:  ollama pull {config.VISION_MODEL}")
     q = args.get("question") or "Describe this image in detail: people, objects, setting, any text in it."
     ctx.event("status", f"Looking at {os.path.basename(path)}…")
-    answer = ctx.llm.vision(q, [path])
+    from core.llm import LLMError, vision_safe_mode
+    if vision_safe_mode():
+        ctx.event("status", f"Looking at {os.path.basename(path)}… (safe mode, about 15 seconds)")
+    try:
+        answer = ctx.llm.vision(q, [path])
+    except LLMError as e:
+        return ToolResult(False, f"I couldn't read that image: {e}", {"path": path})
     return ToolResult(bool(answer), answer or "I looked, but the vision model gave no answer.", {"path": path})
 
 
@@ -143,7 +149,11 @@ def describe_screen(args, ctx):
     if not ctx.llm.has_model(config.VISION_MODEL):         # don't capture the screen for nothing
         return ToolResult(False, f"I can't see your screen yet — the vision model '{config.VISION_MODEL}' isn't "
                                  f"installed. Run:  ollama pull {config.VISION_MODEL}")
-    ctx.event("status", "Looking at your screen…")
+    from core.llm import LLMError, vision_safe_mode
+    ctx.event("status", "Looking at your screen…" + (" (safe mode, about 15 seconds)" if vision_safe_mode() else ""))
     path = grab_screen()
-    answer = ctx.llm.vision(screen_prompt(args.get("question", "")), [path])
-    return ToolResult(True, answer or "I looked, but the vision model gave no answer.", {"path": path})
+    try:
+        answer = ctx.llm.vision(screen_prompt(args.get("question", "")), [path])
+    except LLMError as e:
+        return ToolResult(False, f"I took a screenshot but couldn't read it: {e}", {"path": path})
+    return ToolResult(bool(answer), answer or "I looked, but the vision model gave no answer.", {"path": path})

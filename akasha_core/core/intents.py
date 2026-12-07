@@ -74,15 +74,30 @@ TYPOS = {"alarem": "alarm", "alaram": "alarm", "alrm": "alarm", "allarm": "alarm
          "dekstop": "desktop", "screan": "screen", "scren": "screen", "notifiction": "notification",
          "notifcations": "notifications", "msg": "message", "massage": "message", "mesage": "message",
          "messege": "message", "batery": "battery", "battry": "battery", "volum": "volume", "opn": "open",
-         "oepn": "open", "plz": "please"}
+         "oepn": "open", "plz": "please", "sreen": "screen", "scrren": "screen", "scrreen": "screen",
+         "screem": "screen", "scree": "screen", "srceen": "screen", "screenn": "screen"}
 
 
 def _fix_typos(t: str) -> str:
-    return " ".join(TYPOS.get(w.lower(), w) for w in t.split(" "))
+    # "screeen", "openn", "notepaddd" → collapse a letter typed 3+ times to 2 first (live 7 Dec: "what's on my
+    # screeen" missed the screen command and the LLM wrote Python code instead).
+    t = re.sub(r"([a-vx-zA-VX-Z])\1{2,}", r"\1\1", t)            # not "w", so "www.google.com" stays
+
+    def fix(w):
+        m = re.match(r"^(\W*)(.*?)([^\w']*)$", w)                   # keep "scren?" → "screen?"
+        return m.group(1) + TYPOS.get(m.group(2).lower(), m.group(2)) + m.group(3) if m else w
+    return " ".join(fix(w) for w in t.split(" "))
+
+
+CORRECTION_RE = re.compile(r"^(?:(?:sorry|no|nahi|arre|oops|wait)\b[\s,.!-]*)?i\s+(?:said|meant|mean)\b[\s,:-]*",
+                           re.IGNORECASE)
 
 
 def normalize(text: str) -> str:
     t = _fix_typos(_transliterate((text or "").strip()))
+    # Live 7 Dec (voice): "Sorry, I said search BBS in YouTube." went to the LLM and failed. A correction is just
+    # the command again. (Only "sorry, I said/meant …" — a bare "sorry, I was rude" is an apology, kept as is.)
+    t = CORRECTION_RE.sub("", t)
     t = _LEAD.sub("", t)
     for _ in range(3):
         t = _POLITE.sub("", t)
@@ -515,7 +530,11 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
 
     # ── Screen understanding / screenshot
     if re.search(r"\b(what'?s|what is|look at|see|check|read|explain)\b.*\b(on )?(my )?screen\b|"
-                 r"\bscreen (dekho|dekh|pe kya|par kya)\b|\b(error|bug)\b.*\b(on|in) (my |the )?screen\b", low):
+                 r"\bscreen (dekho|dekh|pe kya|par kya)\b|\b(error|bug)\b.*\b(on|in) (my |the )?screen\b|"
+                 r"\b(which|what)\s+(window|app|application|program|tab)s?\s+((do i have|have i got|is|are)\b.*"
+                 r"\b(open|active|in front|on (my |the )?screen)\b|am i (using|on|in)\b)|"
+                 r"\bwhat am i (looking at|seeing|doing)( right now| now)?$|"
+                 r"\btitle of (the |my )?(active|current|open) window\b", low):
         return Intent("tool", "describe_screen", {"question": raw}, name="screen")
     if re.search(r"\b(take|le|lo|capture)\b.*\bscreenshot\b|^screenshot( lo| le| please)?$|\bscreenshot (lo|le|kar)\b", low):
         return Intent("tool", "take_screenshot", {}, name="screenshot")

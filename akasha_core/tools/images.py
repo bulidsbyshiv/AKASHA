@@ -252,7 +252,7 @@ def detect_objects(args, ctx):
     from core.llm import LLMError
     for penalty in (1.15, 1.35):      # without a repeat penalty the 3B model can loop on one box until Ollama aborts
         try:
-            raw = ctx.llm.vision(prompt, [tmp], temperature=0.0,
+            raw = ctx.llm.vision(prompt, [tmp], temperature=0.0, shrink=False,      # boxes are in tmp's pixels
                                  options={"num_predict": 700, "repeat_penalty": penalty})
             break
         except LLMError as e:

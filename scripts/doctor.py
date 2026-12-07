@@ -62,6 +62,23 @@ if check("Ollama running", lambda: llm.available() or False, "Start Ollama:  oll
     check(f"vision model {config.VISION_MODEL}", lambda: llm.has_model(config.VISION_MODEL) or False,
           f"ollama pull {config.VISION_MODEL}   (needed for 'what's on my screen' and photos)")
 
+    def vision_test():
+        import io
+        from PIL import Image, ImageDraw
+        from core.llm import vision_safe_mode
+        img = Image.new("RGB", (448, 448), "white")
+        ImageDraw.Draw(img).rectangle([96, 96, 352, 352], fill="red")
+        buf = io.BytesIO()
+        img.save(buf, "PNG")
+        out = llm.vision("What colour is the big square? Answer with one word.", [buf.getvalue()])
+        if "red" not in out.lower():
+            return False
+        return f"answered {out[:20]!r}" + ("  (safe mode: the GPU gave garbage, so pictures take ~15 s)"
+                                           if vision_safe_mode() else "")
+    if llm.has_model(config.VISION_MODEL):
+        check("vision model answers", vision_test,
+              "Restart the PC (the GPU can get stuck), then run this again. AKASHA still works in safe mode.")
+
     def tool_call_test():
         import tools
         msg = llm.chat([{"role": "user", "content": "open notepad"}], tools=[tools.REGISTRY["open_app"].schema()])
