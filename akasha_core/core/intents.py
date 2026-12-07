@@ -93,8 +93,30 @@ CORRECTION_RE = re.compile(r"^(?:(?:sorry|no|nahi|arre|oops|wait)\b[\s,.!-]*)?i\
                            re.IGNORECASE)
 
 
+_NUMS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+         "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "twenty five": 25, "thirty": 30, "forty": 40,
+         "forty five": 45, "fifty": 50, "sixty": 60, "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5,
+         "panch": 5, "das": 10, "pandrah": 15, "bees": 20, "tees": 30}
+_UNIT = r"(seconds?|secs?|minutes?|mins?|hours?|hrs?|ghante|ghanta|minat)"
+
+
+def _spoken_fixes(t: str) -> str:
+    """What Whisper writes for things people say (live 7 Dec, Akashvani mode):
+    'akasha underscore test underscore slides dot pptx' → 'akasha_test_slides.pptx',
+    'Let the timer for one minute' (Set → Let) → 'set the timer for 1 minute', 'half an hour' → '30 minutes'."""
+    t = re.sub(r"\s+underscore\s+", "_", t, flags=re.IGNORECASE)
+    t = re.sub(r"(\w)\s+(?:dot|point)\s+(pdf|docx?|pptx?|xlsx?|csv|txt|py|png|jpe?g|mp3|mp4|md|json|html)\b", r"\1.\2", t,
+               flags=re.IGNORECASE)
+    t = re.sub(r"^(?:let|said|sit|sat|set up)\s+(?=(?:a|the|an)\s+(?:timer|alarm|reminder)\b)", "set ", t, flags=re.IGNORECASE)
+    t = re.sub(r"\bhalf an? hour\b", "30 minutes", t, flags=re.IGNORECASE)
+    t = re.sub(r"\b(?:an|a)\s+(hour|minute)\b", r"1 \1", t, flags=re.IGNORECASE)
+    t = re.sub(r"\b(" + "|".join(sorted(_NUMS, key=len, reverse=True)) + r")\s+" + _UNIT + r"\b",
+               lambda m: f"{_NUMS[m.group(1).lower()]} {m.group(2)}", t, flags=re.IGNORECASE)
+    return t
+
+
 def normalize(text: str) -> str:
-    t = _fix_typos(_transliterate((text or "").strip()))
+    t = _spoken_fixes(_fix_typos(_transliterate((text or "").strip())))
     # Live 7 Dec (voice): "Sorry, I said search BBS in YouTube." went to the LLM and failed. A correction is just
     # the command again. (Only "sorry, I said/meant …" — a bare "sorry, I was rude" is an apology, kept as is.)
     t = CORRECTION_RE.sub("", t)
@@ -470,12 +492,18 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     if img:
         return img
 
-    # ── Time / date
-    if re.search(r"\b(what(?:'s| is)? (?:the )?time|time kya|kitne baje|time batao|current time|time now|samay)\b", low) \
-            or low in ("time", "time?"):
+    # ── Time / date (live 7 Dec: "what time is it · aaj ki date kya hai" got only the time — both are answered now)
+    asks_time = re.search(r"\b(what(?:'s| is)? (?:the )?time|time kya|kitne baje|time batao|current time|time now|samay|"
+                          r"time and (?:the )?date)\b", low) or low in ("time", "time?")
+    asks_date = re.search(r"\b(what(?:'s| is)? (?:the |today'?s )?(?:date|day)|aaj (?:ki )?(?:date|tarikh|tareekh)|"
+                          r"aaj kya din|kaunsa din|today'?s date|(?:time|and) (?:the )?date)\b", low) or low in ("date", "day")
+    if asks_time and asks_date:
+        now = datetime.now()
+        return Intent("reply", text=now.strftime("It's %I:%M %p, ").replace(" 0", " ") + now.strftime("%A, %d %B %Y."),
+                      name="time_date")
+    if asks_time:
         return Intent("reply", text=datetime.now().strftime("It's %I:%M %p.").replace(" 0", " "), name="time")
-    if re.search(r"\b(what(?:'s| is)? (?:the |today'?s )?(?:date|day)|aaj (?:ki )?(?:date|tarikh|tareekh)|"
-                 r"aaj kya din|kaunsa din|today'?s date)\b", low) or low in ("date", "day"):
+    if asks_date:
         return Intent("reply", text=datetime.now().strftime("Today is %A, %d %B %Y."), name="date")
 
     # ── Math
@@ -825,6 +853,18 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
         save_to = (folder or "desktop").lower() if saving else None
         return Intent("custom", fn=lambda p: p.open_and_write(app, verb, content, save_to, (fname or "").strip()),
                       name="open_and_write")
+    # Hinglish (live 7 Dec: "Notepad kya andar tumhare baare mein likho." ended in "I didn't actually do that"):
+    # "notepad kholo aur apne baare mein likho", "notepad mein ek poem likho", "notepad ke andar … likho"
+    hm = re.match(r"^(notepad|word|wordpad)\s+(?:kholo|khol|khol do|open karo|open kar do)\s+(?:aur|and|then|phir)\s+(.+?)\s+"
+                  r"(?:likho|likh do|likhna|likh|type karo|write karo)$", t, re.IGNORECASE) \
+        or re.match(r"^(notepad|word|wordpad)\s+(?:mein|me|main|ke andar|kya andar|ke under|par|pe)\s+(.+?)\s+"
+                    r"(?:likho|likh do|likhna|likh|type karo|write karo)$", t, re.IGNORECASE)
+    if hm and pipeline is not None:
+        app, content = hm.group(1), hm.group(2).strip()
+        content = re.sub(r"^(?:apne|tumhare|aapke|tere|tera|khud ke)\s+(?:baare|bare)\s+(?:mein|me|main)$", "about yourself",
+                         content, flags=re.IGNORECASE)
+        content = re.sub(r"^(?:mere|hamare)\s+(?:baare|bare)\s+(?:mein|me|main)$", "about me", content, flags=re.IGNORECASE)
+        return Intent("custom", fn=lambda p: p.open_and_write(app, "write", content, None, ""), name="open_and_write")
 
     # ── Terminal commands ("run ipconfig", "run git status in terminal", "execute command dir")
     rc = re.match(r"^(?:run|execute)\s+(?:the\s+)?(?:command\s+)?['\"`]?(.+?)['\"`]?\s+(?:in|on|using)\s+(?:the\s+)?"
@@ -862,7 +902,13 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
 
     # ── Folders: "open my games folder", "screenshots folder kholo"
     fo = re.match(r"^(?:open|khol|kholo|show|show me|go to)\s+(?:the\s+)?(.+?)\s+(?:folder|directory|dir)$", low) \
-        or re.match(r"^(?:mera\s+|meri\s+)?(.+?)\s+folder\s+(?:kholo|khol do|open karo|open kar do|dikhao)$", low)
+        or re.match(r"^(?:mera\s+|meri\s+)?(.+?)\s+folder\s+(?:kholo|khol do|open karo|open kar do|dikhao)$", low) \
+        or re.match(r"^((?:my|mera|meri)\s+[\w .'-]{2,40}?)\s+folder$", low) \
+        or re.match(r"^((?:my\s+)?(?:documents|downloads|pictures|screenshots))$|"
+                    r"^((?:the\s+)?(?:documents|downloads|desktop|pictures|photos|music|videos|screenshots))\s+folder$",
+                    low)    # live 7 Dec (voice): a bare "My documents folder." went to the LLM, which never opened it
+    if fo and fo.lastindex and fo.lastindex > 1 and fo.group(1) is None:
+        return Intent("tool", "open_folder", {"folder": fo.group(fo.lastindex).strip()}, name="open_folder")
     if fo:
         return Intent("tool", "open_folder", {"folder": fo.group(1).strip()}, name="open_folder")
 

@@ -118,6 +118,75 @@ def type_text(text: str, interval: float = 0.012):
             time.sleep(interval)
 
 
+if IS_WINDOWS:
+    class GUITHREADINFO(ctypes.Structure):
+        _fields_ = (("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hwndActive", wintypes.HWND),
+                    ("hwndFocus", wintypes.HWND), ("hwndCapture", wintypes.HWND), ("hwndMenuOwner", wintypes.HWND),
+                    ("hwndMoveSize", wintypes.HWND), ("hwndCaret", wintypes.HWND), ("rcCaret", wintypes.RECT))
+
+    _SendMessageTimeoutW = user32.SendMessageTimeoutW
+    _SendMessageTimeoutW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM, wintypes.UINT,
+                                     wintypes.UINT, ctypes.POINTER(ctypes.c_size_t))
+    _SendMessageTimeoutW.restype = ctypes.c_size_t
+
+
+def focused_control():
+    """(hwnd, class name) of the control with keyboard focus in the foreground window."""
+    _need_windows()
+    fg = user32.GetForegroundWindow()
+    info = GUITHREADINFO(cbSize=ctypes.sizeof(GUITHREADINFO))
+    if not fg or not user32.GetGUIThreadInfo(user32.GetWindowThreadProcessId(fg, None), ctypes.byref(info)):
+        return None, ""
+    h = info.hwndFocus
+    buf = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(h, buf, 256)
+    return h, buf.value
+
+
+def _msg(hwnd, msg, wparam=0, lparam=0, timeout_ms=2000):
+    res = ctypes.c_size_t(0)
+    ok = _SendMessageTimeoutW(hwnd, msg, wparam, lparam, 0x0002, timeout_ms, ctypes.byref(res))   # SMTO_ABORTIFHUNG
+    return res.value if ok else None
+
+
+def insert_text(text: str, words_per_step: int = 3, delay: float = 0.05, hwnd=None) -> bool:
+    """
+    Put text into the focused Edit/RichEdit control (Notepad, classic editors) with EM_REPLACESEL, a few words at a
+    time so it still appears as if typed. Live 7 Dec: typing key by key into Windows 11 Notepad garbled Hinglish
+    ("hain. Main English bol sakta" → "iiin.iiiin iiiiiish lll kkkta") — Notepad's autocorrect rewrote the
+    "misspelled" words while our keys kept arriving. Inserted text never triggers autocorrect, and SendMessage is
+    synchronous, so nothing can interleave. Returns False (nothing inserted) when the focused control isn't a
+    text box that accepts it; the caller then types key by key.
+    """
+    if hwnd:
+        h, buf = hwnd, ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(h, buf, 256)
+        cls = buf.value
+    else:
+        h, cls = focused_control()
+    if not h or "edit" not in cls.lower():
+        return False
+    WM_GETTEXTLENGTH, EM_REPLACESEL = 0x000E, 0x00C2
+    body = (text or "").replace("\r\n", "\n").replace("\n", "\r\n")
+    tokens = re.findall(r"\S+\s*|\s+", body)
+    steps = ["".join(tokens[i:i + words_per_step]) for i in range(0, len(tokens), words_per_step)]
+    before = _msg(h, WM_GETTEXTLENGTH)
+    for n, piece in enumerate(steps):
+        buf = ctypes.create_unicode_buffer(piece)
+        if _msg(h, EM_REPLACESEL, 1, ctypes.addressof(buf)) is None:
+            if n == 0:
+                return False
+            type_text("".join(steps[n:]).replace("\r\n", "\n"))     # it stopped answering: finish key by key
+            return True
+        if n == 0:
+            after = _msg(h, WM_GETTEXTLENGTH)
+            if before is None or after is None or after <= before:
+                return False                      # the control ignored it: let the caller type instead
+        if delay:
+            time.sleep(delay)
+    return True
+
+
 # ── Windows ──────────────────────────────────────────────────────────────────
 def active_window_title() -> str:
     if not IS_WINDOWS:

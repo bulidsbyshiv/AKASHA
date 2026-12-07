@@ -65,6 +65,8 @@ All of this takes about 40 minutes. Sections A–D and F–J need no setup at al
 | C7 | `play kesariya on youtube` | YouTube opens and plays the song | Says "playing" but nothing opens |
 | C8 | `open my documents folder` | File Explorer opens Documents | Wrong folder |
 | C9 | `open AKASHA_Test_Slides.pptx` | The slides open in PowerPoint (or your default viewer) | "Couldn't find an app or folder…" |
+| C10 | `open calculator, set volume to 30, what time is it` | All three happen, one bullet each | Only one of them happens |
+| C11 | `My documents folder` | Documents opens | "Could you ensure the folder exists…" |
 
 ## D. Files and documents (every answer is in the answer key)
 
@@ -88,7 +90,8 @@ All of this takes about 40 minutes. Sections A–D and F–J need no setup at al
 
 | # | Type this | ✅ Pass if | ❌ Fail if |
 |---|---|---|---|
-| E1 | `open notepad and write a short poem about Ahmedabad` (don't touch the keyboard while it types) | Notepad comes to the front and the poem is typed in | Says "typed" but the page stays empty |
+| E1 | `open notepad and write a short poem about Ahmedabad` (don't touch the keyboard while it types) | Notepad comes to the front and the poem appears a few words at a time, **in English**, every word intact | Garbled words like "iiin kkkta", or Hinglish for an English request |
+| E1b | `notepad kholo aur apne baare mein likho` | The text is in **Roman Hinglish**, with no garbled words | Garbled letters |
 | E2 | `save it on desktop as poem_test.txt` | Notepad's Save As is used and `poem_test.txt` appears on the Desktop with the poem in it | Says saved, but there is no file |
 
 ## F. Reminders and alarms (keep AKASHA open)
@@ -177,7 +180,11 @@ Speak normally, 30–50 cm from the laptop. Don't play AKASHA's own voice at the
 | N2 | Within ~10 s: "and the date?" (no wake word) | Says the date (follow-up without the wake word) | Ignores it |
 | N3 | "Hello hello" (no "Akasha") | **Ignored**. This is correct: no wake word. | She replies |
 | N4 | "Akasha, open calculator" | Calculator opens | Nothing opens |
-| N5 | "Akasha, stop listening" | Akashvani mode turns off | Keeps listening |
+| N5 | "Akasha, set a timer for one minute" | Timer set for 1 minute | "Honest answer: I didn't actually do that" |
+| N6 | "Akasha, open akasha underscore test underscore slides dot pptx" | The slides open | "I didn't actually do that" |
+| N7 | "Akasha, Chrome kholo, notepad open karo, volume badhao" (small pauses between) | All three happen | Only the volume changes |
+| N8 | Ask something with a long answer, e.g. "Akasha, explain what IoT is" | The **same female voice** reads it all | Switches to a male robotic voice |
+| N9 | "Akasha, stop listening" | Akashvani mode turns off | Keeps listening |
 
 ## O. WhatsApp (sends a real message, so use a friend who knows)
 

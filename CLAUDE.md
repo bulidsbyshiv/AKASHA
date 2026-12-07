@@ -118,6 +118,25 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   - Targeted counts are cross-checked with a plain "how many" question.
   - After detection, "this image" stays the original, not the boxed copy.
 
+## v2.2.3 (7 Dec 2026, night): fixes from the user's real Akashvani session
+- Voice:
+  - Long replies switched to the male robotic offline voice because one edge-tts call for 450 characters took
+    10 s. `tts._edge_parallel` now fetches sentences at the same time (3.4 s; the MP3 parts are joined). The
+    offline fallback uses a female voice (`TTS_OFFLINE_VOICES`, Zira on this PC).
+  - `split_wake` keeps the command's punctuation, so spoken lists can be split.
+  - `SLEEP_WORDS` ignores punctuation.
+- Typing: Win11 Notepad's autocorrect garbled key-by-key Hinglish. `winapi.insert_text` puts the text into
+  Edit/RichEdit controls with EM_REPLACESEL, a few words at a time (checked: the length must grow, else it falls
+  back to keys). `_compose` writes in the language of the request.
+- Intents:
+  - `_spoken_fixes`: "x underscore y dot pptx" → `x_y.pptx`, "Let the timer" → "set the timer", number words
+    before units, "half an hour".
+  - A bare "my documents folder" → `open_folder`.
+  - Time and date asked together are answered together.
+- `AKASHAPipeline._multi_commands`: a message that splits (on `, ; · |`, sentence ends, "then/phir") into 2+ known
+  commands runs them in order. Parts that aren't commands are named, not guessed. It stops at a new yes/no or
+  follow-up question.
+
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.
 - **Confirmed working on the real PC (6 Dec):** reading notifications, system stats, locking, opening Notepad and typing, the vision model (after `ollama pull`), Ollama chat.

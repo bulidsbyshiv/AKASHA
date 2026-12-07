@@ -315,6 +315,12 @@ class AKASHAPipeline:
         if special:
             return self._reply(special, message, source, "akasha-system", emotion, confidence)
 
+        # 7a. Several commands in one message ("Chrome kholo, notepad open karo, volume badhao")
+        multi = self._multi_commands(message)
+        if multi:
+            text, actions = multi
+            return self._reply(text, message, source, "akasha-agent", emotion, confidence, tier="fast", actions=actions)
+
         # 7. Fast intents
         intent = intents.match(message, self)
         if intent:
@@ -401,6 +407,49 @@ class AKASHAPipeline:
             audit("tool_executed", user=self.user_id, detail=name, ok=res.ok)
         self._after_tool(name, args, res.ok, res.data)
         return res.output, [{"tool": name, "ok": res.ok, "data": res.data or {}}]
+
+    _MULTI_SPLIT = re.compile(r"\s*[,;·|]\s*|(?<=[.?!])\s+|\s+(?:and then|then|phir|aur phir|uske baad|after that)\s+",
+                              re.IGNORECASE)
+
+    def _multi_commands(self, message: str):
+        """Live 7 Dec (voice): "Chrome kholo, notepad open karo, volume badhao, mujhe batao aaj kya karna hai" only
+        turned the volume up. When a message splits into 2+ parts that are each a known command, run them in order.
+        Parts that aren't commands are named, not guessed at. Stops at anything that needs a yes/no."""
+        parts = [p.strip(" .?!") for p in self._MULTI_SPLIT.split(message or "") if p and p.strip(" .?!")]
+        if not 2 <= len(parts) <= 6 or sum(1 for p in parts if intents.match(p, self)) < 2:
+            return None
+        replies, actions, skipped = [], [], []
+        waiting_before = (self.pending, self.awaiting)
+        for i, part in enumerate(parts):
+            it = intents.match(part, self)          # matched again now: "summarize it" needs the earlier "find"
+            if not it:
+                skipped.append(part)
+                continue
+            print(f"  [Intent] ⚡ ({i + 1}/{len(parts)}) {it.name or it.tool}")
+            if it.kind == "reply":
+                text = it.text
+            elif it.kind == "custom":
+                out = it.fn(self)
+                text, acts = out if isinstance(out, tuple) else (out, [])
+                actions += acts
+            else:
+                text, acts = self._run_tool(it.tool, it.args)
+                actions += acts
+            replies.append(text)
+            if (self.pending or self.awaiting) and (self.pending, self.awaiting) != waiting_before:
+                # it needs an answer first (yes/no, or "what should I search?"): don't run the rest behind its back
+                rest = [p for p in parts[i + 1:]]
+                if rest:
+                    replies.append("(I stopped here — after you answer, tell me the rest again: "
+                                   + "; ".join(f"'{p}'" for p in rest) + ".)")
+                break
+            if it.kind == "tool" and it.tool in ("open_app", "open_folder", "open_file"):
+                time.sleep(0.8)                     # let one window open before the next command
+        if skipped:
+            replies.append("I didn't act on " + ", ".join(f"'{p}'" for p in skipped)
+                           + " — ask me that on its own and I'll answer it properly.")
+        return "\n".join(f"• {r}" if not r.startswith("(") and not r.startswith("I didn't act") else r
+                         for r in replies), actions
 
     REPEATABLE_SKIP = {"lock_pc", "sleep_pc", "power", "wipe_memory", "delete_file", "empty_recycle_bin",
                        "get_clipboard", "read_notifications", "get_system_stats", "find_file", "list_folder"}
@@ -593,8 +642,12 @@ class AKASHAPipeline:
                    f"open-source models via Ollama, can control the PC, detect emotions and speak Hinglish. "
                    f"The user is {self.user_profile.get('name', 'the user')}. If the request says 'about you' or "
                    f"'yourself', it means about AKASHA.")
+        # Live 7 Dec: "Open notepad and write about yourself." came out in Hinglish (the persona says she speaks it).
+        # Write in the language of the request unless it names one.
+        lang = "" if re.search(r"\b(?:in|mein|me)\s+(?:hindi|hinglish|english|gujarati|marathi)\b", request, re.I) \
+            else (" Write it in Roman-script Hinglish." if self.last_lang == "hindi" else " Write it in English.")
         return self.llm.complete(
-            f"Write {request}. Output ONLY the text itself — no intro line like 'Sure', no markdown symbols, "
+            f"Write {request}.{lang} Output ONLY the text itself — no intro line like 'Sure', no markdown symbols, "
             f"no explanation. Keep it under 200 words unless asked otherwise.", system=persona, temperature=0.8)
 
     def open_and_write(self, app: str, verb: str, content: str, save_to: str = None, fname: str = "") -> str:

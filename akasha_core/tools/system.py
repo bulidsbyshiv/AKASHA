@@ -14,7 +14,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 from tools.base import tool, ToolResult, SAFE, CONFIRM
-from tools.winapi import IS_WINDOWS, CREATE_NO_WINDOW, press_keys, type_text as _type, focus_window, run_ps
+from tools.winapi import IS_WINDOWS, CREATE_NO_WINDOW, press_keys, type_text as _type, focus_window, run_ps, \
+    insert_text
 
 
 # ── Stats ────────────────────────────────────────────────────────────────────
@@ -305,7 +306,11 @@ def type_text(args, ctx):
             return ToolResult(False, f"I couldn't find an open {app} window, so I didn't type anything "
                                      f"(otherwise it would have gone into the wrong app).")
     time.sleep(0.8)
-    _type(args.get("text", ""))
+    text = args.get("text", "")
+    # Text boxes like Notepad's get the words inserted (Notepad's autocorrect garbled key-by-key Hinglish);
+    # other apps (VS Code, browsers, terminals) are typed into key by key.
+    if not insert_text(text):
+        _type(text)
     return ToolResult(True, "Typed it.")
 
 

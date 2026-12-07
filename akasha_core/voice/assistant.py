@@ -50,18 +50,24 @@ def _is_wake(word: str) -> bool:
 
 def split_wake(text: str):
     """Returns (woke: bool, rest_of_command). Handles 'Akasha, …', 'Hey Akasha …', 'A kasha …'."""
-    t = re.sub(r"[,.!?।]", " ", text).strip()
-    words = t.split()
+    # The command keeps its own punctuation: "Chrome kholo, notepad open karo, volume badhao" is split into three
+    # commands by the pipeline (live 7 Dec: with the commas removed only "volume badhao" ran).
+    src = (text or "").strip()
+    spans = list(re.finditer(r"[^\s,.!?।]+", src))
+    words = [m.group(0) for m in spans]
+
+    def rest_after(k):
+        return src[spans[k].end():].lstrip(" ,.!?।-").strip() if k < len(spans) else ""
     for i, w in enumerate(words[:3]):
         wl = w.lower()
         if wl in ("hey", "hi", "ok", "okay", "oye", "arre", "suno", "hello", "ae", "ay"):
             continue
         if _is_wake(wl):
-            return True, " ".join(words[i + 1:]).strip()
+            return True, rest_after(i)
         if i + 1 < len(words) and _is_wake(wl + words[i + 1].lower()):      # "a kasha" → "akasha"
-            return True, " ".join(words[i + 2:]).strip()
+            return True, rest_after(i + 1)
         break
-    return False, t
+    return False, src
 
 
 class VoiceAssistant:
@@ -284,7 +290,7 @@ class VoiceAssistant:
             self.say("Haan?" if pipeline.last_lang == "hindi" else "Yes?", "warm")
             self.followup_until = time.time() + config.FOLLOWUP_WINDOW
             return
-        if SLEEP_WORDS.search(command):
+        if SLEEP_WORDS.search(command.strip(" .,!?।").lower()):
             self.followup_until = 0
             self.say("Okay, I'll be here.", "warm")
             return

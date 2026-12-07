@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 TMP = tempfile.mkdtemp(prefix="akasha_test_")
@@ -453,6 +454,65 @@ class TestLiveFixes7Dec(unittest.TestCase):
         self.assertEqual((it.tool, it.args.get("query")), ("search_in_browser", "bbs"))
         self.assertEqual(intents.match("what's on my screeen", p).tool, "describe_screen")
         self.assertIsNone(intents.match("sorry, I was rude", p))
+
+
+class TestRealVoiceRun7Dec(unittest.TestCase):
+    """From the user's real Akashvani session on 7 Dec night."""
+
+    def test_spoken_commands_reach_the_right_tool(self):
+        from core import intents
+        p = make("guest")
+        cases = [("My documents folder.", "open_folder", {"folder": "my documents"}),
+                 ("Open akasha underscore test underscore slides dot pptx file.", "open_file",
+                  {"filepath": "akasha_test_slides.pptx"}),
+                 ("Let the timer for one minute.", "set_reminder", {"minutes": 1.0, "kind": "timer"}),
+                 ("set a timer for five minutes", "set_reminder", {"minutes": 5.0}),
+                 ("half an hour baad yaad dilana chai peena", "set_reminder", {"minutes": 30.0})]
+        for msg, tool, args in cases:
+            it = intents.match(msg, p)
+            self.assertIsNotNone(it, msg)
+            self.assertEqual(it.tool, tool, msg)
+            for k, v in args.items():
+                self.assertEqual(it.args.get(k), v, msg)
+        both = intents.match("what time is it and the date", p)
+        self.assertEqual(both.name, "time_date")
+        self.assertIn(time.strftime("%Y"), both.text)
+
+    def test_several_commands_in_one_message_all_run(self):
+        p = make("guest")
+        ran = []
+        p._run_tool = lambda name, args: (ran.append((name, args)) or f"did {name}", [{"tool": name, "ok": True}])
+        r = p.chat("Chrome kholo, notepad open karo, volume badhao, mujhe batao aaj kya karna hai")
+        self.assertEqual([n for n, _ in ran], ["open_app", "open_app", "set_volume"])
+        self.assertIn("mujhe batao aaj kya karna hai", r["response"])        # named, not silently dropped
+        r = p.chat("what time is it · aaj ki date kya hai")
+        self.assertIn("It's", r["response"])
+        self.assertIn(time.strftime("%Y"), r["response"])
+        self.assertIsNone(p._multi_commands("open notepad and write a poem about rain"))   # one command stays one
+
+    def test_wake_word_keeps_the_commas(self):
+        from voice.assistant import split_wake
+        self.assertEqual(split_wake("Akasha, aaj kya haal hai? Chrome kholo, volume badhao."),
+                         (True, "aaj kya haal hai? Chrome kholo, volume badhao."))
+        self.assertEqual(split_wake("Hey Akasha."), (True, ""))
+        self.assertEqual(split_wake("A kasha, open notepad"), (True, "open notepad"))
+        self.assertEqual(split_wake("Hello, hello.")[0], False)
+
+    def test_written_text_follows_the_language_of_the_request(self):
+        p = make("guest", ["I am AKASHA."])
+        p.last_lang = "english"
+        p._compose("about yourself")
+        self.assertIn("Write it in English", p.llm.calls[-1]["messages"][-1]["content"])
+        p.last_lang = "hindi"
+        p._compose("apne baare mein")
+        self.assertIn("Hinglish", p.llm.calls[-1]["messages"][-1]["content"])
+
+    def test_offline_voice_is_split_into_sentences(self):
+        from voice import tts
+        long = " ".join(f"This is sentence number {i} of a long answer." for i in range(12))
+        pieces = tts._chunks_for_speech(long)
+        self.assertLessEqual(len(pieces), 6)
+        self.assertEqual(" ".join(pieces), long)
 
 
 class TestTestPack7Dec(unittest.TestCase):

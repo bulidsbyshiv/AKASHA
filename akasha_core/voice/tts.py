@@ -71,6 +71,33 @@ async def _edge(text: str, voice: str, rate: str, pitch: str, volume: str) -> by
     return bytes(buf)
 
 
+def _chunks_for_speech(text: str, size: int = 220, most: int = 6) -> list:
+    """Sentence-sized pieces (at most `most`), so a long reply is fetched in parallel instead of in one slow call."""
+    parts = [p for p in re.split(r"(?<=[.!?।])\s+", text) if p.strip()]
+    out = []
+    for p in parts:
+        if out and len(out[-1]) + len(p) < size:
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    while len(out) > most:                       # merge the two shortest neighbours until few enough
+        i = min(range(len(out) - 1), key=lambda k: len(out[k]) + len(out[k + 1]))
+        out[i:i + 2] = [out[i] + " " + out[i + 1]]
+    return out
+
+
+async def _edge_parallel(text: str, voice: str, rate: str, pitch: str, volume: str) -> bytes:
+    """Live 7 Dec: a 450-character reply took longer than the time limit in one call, so the offline (male, robotic)
+    voice took over mid-conversation. Sentences are fetched at the same time and joined (MP3 frames concatenate)."""
+    pieces = _chunks_for_speech(text)
+    if len(pieces) == 1:
+        return await _edge(text, voice, rate, pitch, volume)
+    parts = await asyncio.gather(*[_edge(p, voice, rate, pitch, volume) for p in pieces])
+    if not all(parts):
+        raise RuntimeError("a part of the online voice came back empty")
+    return b"".join(parts)
+
+
 def _run_async(coro):
     try:
         asyncio.get_running_loop()
@@ -101,6 +128,18 @@ def _sapi_wav(text: str) -> bytes:
                 stream.Format.Type = 22                      # SAFT22kHz16BitMono
                 stream.Open(path, 3)                         # SSFMCreateForWrite
                 voice = win32com.client.Dispatch("SAPI.SpVoice")
+                # AKASHA's online voice is female; the Windows default (David) is male and robotic, so the switch
+                # was jarring (live 7 Dec). Prefer an Indian-English female voice, then any female voice.
+                try:
+                    tokens = list(voice.GetVoices())
+                    pick = next((t for want in getattr(config, "TTS_OFFLINE_VOICES", ["Heera", "Zira"])
+                                 for t in tokens if want.lower() in t.GetDescription().lower()), None) \
+                        or next((t for t in tokens if t.GetAttribute("Gender") == "Female"), None)
+                    if pick is not None:
+                        voice.Voice = pick
+                    del tokens, pick                         # COM objects must go before CoUninitialize
+                except Exception:
+                    pass
                 voice.AudioOutputStream = stream
                 voice.Rate = 1
                 voice.Speak(text)
@@ -147,8 +186,8 @@ def synthesize(text: str, style: str = "neutral", voice: str = None):
         # late feels broken, and the offline voice takes 0.2 s — so cap the wait.
         limit = float(getattr(config, "TTS_EDGE_TIMEOUT", 5.0)) + len(spoken) / 100
         try:
-            data = _run_async(asyncio.wait_for(_edge(spoken, voice or pick_voice(spoken), rate, pitch, volume),
-                                               timeout=limit))
+            data = _run_async(asyncio.wait_for(_edge_parallel(spoken, voice or pick_voice(spoken), rate, pitch,
+                                                              volume), timeout=limit))
             if data:
                 return data, "audio/mpeg"
         except (asyncio.TimeoutError, TimeoutError):
