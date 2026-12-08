@@ -122,6 +122,8 @@ class ChatResponse(BaseModel):
     intensity: float = 0.0
     lang: str = "english"
     images: list = []          # local paths of pictures this turn made (shown in the chat via GET /image)
+    memories: list = []        # long-term memories recalled for this turn (the UI's live panel)
+    awaiting_password: bool = False   # the next message is the admin password: the UI masks it
 
 
 def _turn_images(actions: list) -> list:
@@ -142,7 +144,8 @@ def _to_response(result: dict, user_id: str, audio=(None, None)) -> ChatResponse
         pending=result.get("pending", False), admin=result.get("admin", False),
         actions=result.get("actions", []), voice_style=result.get("voice_style", "neutral"),
         signals=result.get("signals", []), intensity=result.get("intensity", 0.0),
-        lang=result.get("lang", "english"))
+        lang=result.get("lang", "english"), memories=result.get("memories", []),
+        awaiting_password=result.get("awaiting_password", False))
 
 
 # ── Core endpoints ───────────────────────────────────────────────────────────

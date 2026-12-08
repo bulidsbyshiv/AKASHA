@@ -222,485 +222,251 @@
       animation: fadeIn .4s ease 2.2s forwards, blink 1.2s ease 2.2s infinite;
     }
 
-    /* ══ APP LAYOUT ══════════════════════════════════════════════════ */
+    /* ══ APP LAYOUT (v2.3 · mission control) ════════════════════════ */
+    :root {
+      --panel: #0B0B15;
+      --violet: #B4A2F5;
+      --green: #7FD1A8;
+      --red: #E07060;
+      --amber: #D4A050;
+      --teal: #3FB8B0;
+    }
+
     #app {
       display: none;
       flex-direction: column;
       height: 100vh;
+      background: radial-gradient(1100px 520px at 50% -220px, rgba(224, 90, 0, .08), transparent 62%), var(--bg);
     }
 
-    #app.on {
-      display: flex;
-    }
+    #app.on { display: flex; }
 
-    /* Titlebar drag region for macOS */
-    #titlebar {
-      height: 28px;
-      background: var(--surface);
-      -webkit-app-region: drag;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      padding: 0 1rem;
-      flex-shrink: 0;
-    }
-
-    .tb-title {
-      font-family: var(--serif);
-      font-size: .85rem;
-      color: var(--muted);
-      letter-spacing: .08em;
-    }
-
-    /* Header */
-    #header {
+    /* Top bar */
+    #topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: .7rem 1rem;
-      background: var(--surface);
+      gap: 1rem;
+      padding: .55rem 1rem;
       border-bottom: 1px solid var(--border);
-      flex-shrink: 0;
-      gap: .8rem;
-    }
-
-    .hbrand {
-      display: flex;
-      align-items: center;
-      gap: .6rem;
-    }
-
-    .hlogo {
-      width: 32px;
-      height: 32px;
+      background: rgba(15, 15, 26, .9);
       flex-shrink: 0;
     }
 
-    .hname {
-      font-family: var(--serif);
-      font-size: 1.3rem;
-      font-weight: 300;
-      color: var(--orange);
-      letter-spacing: .1em;
-      line-height: 1;
-    }
+    .hbrand { display: flex; align-items: center; gap: .6rem; }
+    .hlogo { width: 30px; height: 30px; flex-shrink: 0; }
+    .hname { font-family: var(--serif); font-size: 1.3rem; font-weight: 300; color: var(--orange); letter-spacing: .12em; line-height: 1; }
+    .hscript { font-size: .62rem; color: var(--muted); letter-spacing: .05em; }
+    .tcenter { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .74rem; min-width: 0; cursor: pointer; }
+    .tcenter .ttxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+    .tright { display: flex; align-items: center; gap: .75rem; }
+    .stat { display: flex; align-items: center; gap: .3rem; }
 
-    .hscript {
-      font-size: .6rem;
-      color: var(--muted);
-      letter-spacing: .05em;
-    }
+    .sdot { width: 6px; height: 6px; border-radius: 50%; background: #4CAF80; box-shadow: 0 0 6px rgba(76, 175, 128, .6); animation: pulse 2s ease-in-out infinite; }
+    .sdot.off { background: #C43A1A; box-shadow: 0 0 6px rgba(196, 58, 26, .6); animation: none; }
+    .stxt { font-size: .66rem; color: var(--muted); letter-spacing: .04em; }
 
-    .hright {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
+    .iconbtn {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all .2s; flex-shrink: 0; font-size: .85rem;
     }
+    .iconbtn:hover { border-color: var(--orange); color: var(--orange-l); }
+    .iconbtn svg { width: 15px; height: 15px; }
+    #btn-panel { display: none; }
 
-    /* Gesture Panel Button */
-    #btn-gesture {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      color: var(--muted);
-      font-size: .9rem;
-      transition: all .2s;
-      flex-shrink: 0;
-      margin-right: 6px;
-      position: relative;
-    }
-    #btn-gesture:hover {
-      border-color: var(--orange);
-      color: var(--orange);
-      background: rgba(224,90,0,0.08);
-      box-shadow: 0 0 10px rgba(224,90,0,0.25);
-    }
-    #btn-gesture:active {
-      transform: scale(.92);
-    }
-    #btn-gesture .g-tooltip {
-      position: absolute;
-      bottom: -28px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: .58rem;
-      color: var(--muted);
-      white-space: nowrap;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity .15s;
-    }
-    #btn-gesture:hover .g-tooltip {
-      opacity: 1;
-    }
+    /* Three columns */
+    #main { flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1fr) 320px; min-height: 0; position: relative; }
 
-    .sdot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #4CAF50;
-      animation: pulse 2s ease-in-out infinite;
+    #left, #right {
+      background: var(--panel);
+      display: flex; flex-direction: column; gap: 1.1rem;
+      padding: 1rem .9rem; overflow-y: auto; min-height: 0;
     }
+    #left { border-right: 1px solid var(--border); }
+    #right { border-left: 1px solid var(--border); }
+    #left::-webkit-scrollbar, #right::-webkit-scrollbar, #chat::-webkit-scrollbar { width: 4px; }
+    #left::-webkit-scrollbar-thumb, #right::-webkit-scrollbar-thumb, #chat::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .08); border-radius: 2px; }
 
-    .sdot.off {
-      background: #555;
-      animation: none;
-    }
+    .sec-t { font-size: .6rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-bottom: .5rem; display: flex; align-items: center; gap: .4rem; }
+    .sec-t .hint { margin-left: auto; letter-spacing: .04em; text-transform: none; color: var(--dim); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .75rem; }
 
-    .stxt {
-      font-size: .68rem;
-      color: var(--muted);
-    }
+    /* Profile */
+    .pf { display: flex; align-items: center; gap: .6rem; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; background: rgba(224, 90, 0, .15); border: 1px solid rgba(224, 90, 0, .35); color: var(--orange-l); display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-size: 1.15rem; flex-shrink: 0; }
+    #user-select { width: 100%; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: .35rem .4rem; font-family: var(--sans); font-size: .78rem; outline: none; cursor: pointer; }
+    .pfmeta { display: flex; align-items: center; gap: .4rem; margin-top: .5rem; font-size: .68rem; color: var(--muted); }
+    .adm { display: none; margin-left: auto; font-size: .58rem; letter-spacing: .1em; padding: 2px 7px; border-radius: 6px; background: rgba(255, 208, 96, .12); color: var(--gold); }
+    .adm.on { display: inline-block; }
 
-    /* API/Ollama warning banners */
-    #api-warn, #ollama-warn {
-      display: none;
-      padding: .5rem 1rem;
-      background: rgba(196, 58, 26, .15);
-      border-bottom: 1px solid rgba(196, 58, 26, .3);
-      font-size: .72rem;
-      color: #E07060;
-      text-align: center;
-      flex-shrink: 0;
-    }
+    /* Switches */
+    .sw { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem 0; font-size: .8rem; cursor: pointer; border-bottom: 1px solid var(--border); }
+    .sw:last-child { border-bottom: none; }
+    .sw small { display: block; color: var(--muted); font-size: .64rem; margin-top: 1px; }
+    .tog { width: 30px; height: 17px; border-radius: 9px; background: var(--dim); position: relative; flex-shrink: 0; transition: background .2s; }
+    .tog::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); transition: all .2s; }
+    .sw.on .tog { background: rgba(224, 90, 0, .45); }
+    .sw.on .tog::after { left: 15px; background: var(--orange-l); }
 
-    #api-warn.show, #ollama-warn.show {
-      display: block;
-    }
+    /* Quick commands */
+    #suggestions { display: flex; flex-direction: column; gap: .3rem; }
+    .chip { font-family: var(--sans); font-size: .76rem; padding: .42rem .6rem; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; text-align: left; transition: all .15s; }
+    .chip:hover { border-color: rgba(224, 90, 0, .5); background: rgba(224, 90, 0, .06); }
+    .chip:active { transform: scale(.98); }
+    .lfoot { margin-top: auto; font-size: .58rem; color: var(--dim); letter-spacing: .16em; text-transform: uppercase; text-align: center; padding-top: .5rem; }
 
-    #api-warn a {
-      color: var(--orange);
-      cursor: pointer;
-      text-decoration: underline;
-    }
+    /* Centre */
+    #center { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    #api-warn, #ollama-warn { display: none; padding: .5rem 1rem; font-size: .75rem; color: #F0B090; background: rgba(196, 58, 26, .12); border-bottom: 1px solid rgba(196, 58, 26, .25); flex-shrink: 0; }
+    #api-warn.show, #ollama-warn.show { display: block; }
+    #api-warn a { color: var(--orange-l); cursor: pointer; text-decoration: underline; }
+    #ollama-warn code { background: rgba(0, 0, 0, .3); padding: 1px 5px; border-radius: 4px; }
 
-    /* Emotion strip */
-    #ebar {
-      padding: .35rem 1rem;
-      background: var(--surface2);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      font-size: .65rem;
-      color: var(--muted);
-      flex-shrink: 0;
-    }
+    /* The Akashvani stage and orb */
+    #stage { display: none; flex-direction: column; align-items: center; gap: .55rem; padding: 1.4rem 1rem 1rem; border-bottom: 1px solid var(--border); flex-shrink: 0; background: radial-gradient(420px 200px at 50% 45%, rgba(224, 90, 0, .10), transparent 70%); }
+    #stage.on { display: flex; animation: fadeIn .3s ease; }
+    #orbstate { font-family: var(--serif); font-size: 1.25rem; color: var(--orange-l); letter-spacing: .04em; margin-top: .35rem; }
+    #orbheard { font-size: .8rem; color: var(--text); max-width: 80%; text-align: center; min-height: 1.2em; opacity: .85; }
+    .stage-hint { font-size: .66rem; color: var(--dim); }
 
-    .epill {
-      padding: 2px 10px;
-      border-radius: 99px;
-      font-size: .62rem;
-      font-weight: 500;
-      letter-spacing: .04em;
-    }
+    .orb { --lvl: 0; position: relative; width: 150px; height: 150px; cursor: pointer; flex-shrink: 0; }
+    .orb .ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(255, 140, 64, .35); transform: scale(calc(1 + var(--lvl) * .22)); transition: transform .12s linear; }
+    .orb .ring.r2 { inset: -16px; border-color: rgba(255, 140, 64, .14); transform: scale(calc(1 + var(--lvl) * .36)); }
+    .orb .lv { position: absolute; inset: 0; transform: scale(calc(1 + var(--lvl) * .14)); transition: transform .12s linear; }
+    .orb .core { position: absolute; inset: 28px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #FFF4D6 0%, #FFD060 16%, #FF8C40 44%, #B04500 78%, #3A1500 100%); box-shadow: 0 0 40px rgba(224, 90, 0, .55), 0 0 90px rgba(224, 90, 0, .22); transition: filter .4s; }
+    .orb .spin { position: absolute; inset: 12px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--gold); border-right-color: rgba(255, 208, 96, .3); opacity: 0; transition: opacity .3s; }
 
-    .mmini {
-      display: flex;
-      gap: .3rem;
-      margin-left: auto;
-    }
+    .orb[data-state="idle"] .core { filter: saturate(.3) brightness(.5); animation: breathe 4s ease-in-out infinite; }
+    .orb[data-state="idle"] .ring { border-color: rgba(255, 255, 255, .06); }
+    .orb[data-state="starting"] .core { filter: saturate(.5) brightness(.7); animation: breathe 1.2s ease-in-out infinite; }
+    .orb[data-state="listening"] .core { animation: breathe 2.4s ease-in-out infinite; }
+    .orb[data-state="transcribing"] .spin, .orb[data-state="thinking"] .spin { opacity: 1; animation: spin 1s linear infinite; }
+    .orb[data-state="transcribing"] .core { filter: brightness(1.1); }
+    .orb[data-state="thinking"] .core { filter: hue-rotate(225deg) saturate(1.1); animation: breathe 1.6s ease-in-out infinite; }
+    .orb[data-state="thinking"] .spin { border-top-color: var(--violet); }
+    .orb[data-state="speaking"] .core { animation: speak .45s ease-in-out infinite alternate; }
+    .orb[data-state="speaking"] .ring { animation: wave 1.6s ease-out infinite; }
+    .orb[data-state="speaking"] .ring.r2 { animation-delay: .8s; }
+    .orb[data-state="error"] .core { filter: grayscale(1) brightness(.45); }
 
-    .mseg {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-    }
-
-    .mbar {
-      width: 26px;
-      height: 3px;
-      border-radius: 99px;
-      background: var(--border);
-    }
-
-    .mfill {
-      height: 100%;
-      border-radius: 99px;
-      background: var(--orange);
-      transition: width .5s ease;
-    }
-
-    .mlbl {
-      font-size: .5rem;
-      color: var(--dim);
-    }
+    .orb.mini { width: 24px; height: 24px; }
+    .orb.mini .ring { display: none; }
+    .orb.mini .core { inset: 3px; box-shadow: 0 0 10px rgba(224, 90, 0, .5); }
+    .orb.mini .spin { inset: -3px; border-width: 1.5px; }
 
     /* Chat */
-    #chat {
-      flex: 1;
-      overflow-y: auto;
-      padding: .8rem;
-      display: flex;
-      flex-direction: column;
-      gap: .7rem;
-      scroll-behavior: smooth;
-    }
-
-    #chat::-webkit-scrollbar {
-      width: 3px;
-    }
-
-    #chat::-webkit-scrollbar-thumb {
-      background: var(--dim);
-      border-radius: 99px;
-    }
-
-    .msg {
-      display: flex;
-      flex-direction: column;
-      max-width: 86%;
-      animation: msgIn .25s ease forwards;
-    }
-
-    .msg.u {
-      align-self: flex-end;
-      align-items: flex-end;
-    }
-
-    .msg.ak {
-      align-self: flex-start;
-      align-items: flex-start;
-    }
-
-    .bub {
-      padding: .6rem .9rem;
-      border-radius: var(--r);
-      line-height: 1.6;
-      font-size: .88rem;
-    }
-
-    .msg.u .bub {
-      background: #1A1218;
-      border: 1px solid rgba(255, 255, 255, .07);
-      border-bottom-right-radius: 3px;
-      color: var(--text);
-      user-select: text;
-    }
-
-    .msg.ak .bub {
-      background: #0F1420;
-      border: 1px solid rgba(255, 255, 255, .05);
-      border-left: 2px solid rgba(224, 90, 0, .4);
-      border-bottom-left-radius: 3px;
-      color: var(--text);
-      user-select: text;
-    }
-
-    .bub img.akimg {
-      display: block;
-      max-width: min(360px, 100%);
-      max-height: 360px;
-      margin-top: 8px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, .08);
-      cursor: zoom-in;
-    }
-
-    #chat.dragover {
-      outline: 2px dashed rgba(224, 90, 0, .6);
-      outline-offset: -8px;
-    }
-
-    #imgview {
-      position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center;
-      background: rgba(0, 0, 0, .85); cursor: zoom-out;
-    }
+    #chat { flex: 1; overflow-y: auto; padding: 1.3rem 1.5rem; display: flex; flex-direction: column; gap: .95rem; user-select: text; }
+    #chat.dragover { outline: 2px dashed rgba(224, 90, 0, .5); outline-offset: -12px; }
+    .msg { display: flex; flex-direction: column; max-width: 78%; animation: msgIn .25s ease forwards; }
+    .msg.u { align-self: flex-end; align-items: flex-end; }
+    .msg.ak { align-self: flex-start; }
+    .bub { padding: .65rem .95rem; border-radius: 14px; line-height: 1.6; font-size: .88rem; word-wrap: break-word; white-space: pre-wrap; }
+    .msg.u .bub { background: linear-gradient(135deg, var(--orange-d), var(--orange)); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.ak .bub { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg.ak.sys .bub { background: transparent; border-style: dashed; color: var(--muted); }
+    .msg.ak.err .bub { border-color: rgba(224, 112, 96, .4); color: #F0B0A0; }
+    .bub img.akimg { display: block; max-width: 100%; max-height: 320px; border-radius: 10px; margin-top: .55rem; cursor: zoom-in; border: 1px solid var(--border); }
+    .mmeta { font-size: .62rem; color: var(--dim); margin-top: .28rem; display: flex; gap: .35rem; align-items: center; }
+    .badge { font-size: .56rem; padding: 1px 6px; border-radius: 5px; letter-spacing: .05em; }
+    .badge.fast { background: rgba(76, 175, 128, .14); color: var(--green); }
+    .badge.agent { background: rgba(139, 108, 240, .16); color: var(--violet); }
+    .badge.system { background: rgba(122, 112, 104, .16); color: var(--muted); }
+    #imgview { position: fixed; inset: 0; background: rgba(0, 0, 0, .86); display: none; align-items: center; justify-content: center; z-index: 2000; cursor: zoom-out; }
     #imgview.on { display: flex; }
     #imgview img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
 
-    .mmeta {
-      font-size: .58rem;
-      color: var(--muted);
-      margin-top: 2px;
-      padding: 0 3px;
-    }
+    .tybub { display: flex; align-items: center; gap: .3rem; padding: .6rem .9rem; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; border-bottom-left-radius: 4px; }
+    .tyd { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); animation: tyBounce 1.2s ease-in-out infinite; }
+    .tyd:nth-child(2) { animation-delay: .15s; }
+    .tyd:nth-child(3) { animation-delay: .3s; }
+    .ty-text { font-size: .72rem; color: var(--muted); margin-left: .35rem; }
 
-    .tybub {
-      background: #0F1420;
-      border: 1px solid rgba(255, 255, 255, .05);
-      border-left: 2px solid rgba(224, 90, 0, .4);
-      border-radius: var(--r);
-      border-bottom-left-radius: 3px;
-      padding: .7rem .9rem;
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .ty-text {
-      font-size: .72rem;
-      color: var(--muted);
-      margin-left: 4px;
-    }
-
-    .tyd {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--orange);
-      animation: tyBounce 1.2s ease-in-out infinite;
-    }
-
-    .tyd:nth-child(2) {
-      animation-delay: .15s
-    }
-
-    .tyd:nth-child(3) {
-      animation-delay: .3s
-    }
+    .confirm-row { display: flex; gap: 8px; margin: -2px 0 6px; }
+    .cbtn { font-family: var(--sans); font-size: .78rem; padding: .4rem .9rem; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: all .15s; }
+    .cbtn.yes:hover { border-color: rgba(76, 175, 128, .6); color: var(--green); }
+    .cbtn.no:hover { border-color: rgba(224, 112, 96, .6); color: var(--red); }
 
     /* Input */
-    #iarea {
-      flex-shrink: 0;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      padding: .6rem .8rem;
+    #iarea { padding: .7rem 1.3rem 1rem; flex-shrink: 0; }
+    .irow { display: flex; align-items: flex-end; gap: .35rem; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: .45rem .5rem .45rem .95rem; transition: border-color .2s; }
+    .irow:focus-within { border-color: rgba(224, 90, 0, .45); }
+    #minput { flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-family: var(--sans); font-size: .9rem; resize: none; line-height: 1.5; max-height: 100px; padding: .38rem 0; user-select: text; }
+    #minput::placeholder { color: var(--dim); }
+    #minput.secret { -webkit-text-security: disc; letter-spacing: .2em; }
+    .ibtn { width: 34px; height: 34px; border-radius: 10px; border: none; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: all .15s; }
+    .ibtn:hover { background: var(--surface2); color: var(--orange-l); }
+    .ibtn svg { width: 18px; height: 18px; }
+    .ibtn.rec { color: #fff; background: #C43A1A; animation: recPulse 1s ease-in-out infinite; }
+    #bsend { background: var(--orange); color: #fff; }
+    #bsend:hover { background: var(--orange-l); }
+    #bsend:disabled { opacity: .4; cursor: default; }
+    .ihint { font-size: .62rem; color: var(--dim); margin-top: .4rem; text-align: center; }
+
+    /* Live panel */
+    .emo-row { display: flex; align-items: center; gap: .45rem; margin-bottom: .55rem; }
+    .epill { font-size: .6rem; padding: 3px 9px; border-radius: 20px; letter-spacing: .08em; background: rgba(106, 86, 96, .2); color: #7A7068; }
+    .emo-row .who { font-size: .62rem; color: var(--dim); }
+    #mlabel { margin-left: auto; font-size: .76rem; color: var(--gold); }
+    .mrow { display: grid; grid-template-columns: 58px 1fr 32px; align-items: center; gap: .5rem; font-size: .68rem; color: var(--muted); margin: .35rem 0; }
+    .mbar { height: 5px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+    .mfill { height: 100%; border-radius: 3px; transition: width .8s ease; }
+    #mw { background: linear-gradient(90deg, #B04500, #FF8C40); }
+    #me { background: linear-gradient(90deg, #9A6000, #FFD060); }
+    #mp { background: linear-gradient(90deg, #1D7A50, #7FD1A8); }
+    .mval { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+    .st { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .5rem .3rem; text-align: center; }
+    .st b { display: block; font-size: 1.15rem; font-weight: 500; }
+    .st span { font-size: .58rem; color: var(--muted); letter-spacing: .03em; }
+    .st.ok b { color: var(--green); }
+    .st.ask b { color: var(--amber); }
+    .st.no b { color: var(--red); }
+
+    #mem { display: flex; flex-direction: column; gap: .35rem; }
+    .memi { font-size: .72rem; line-height: 1.45; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-left: 2px solid var(--teal); border-radius: 0; padding: .4rem .55rem; }
+    .empty { font-size: .7rem; color: var(--dim); line-height: 1.5; }
+
+    #feed { display: flex; flex-direction: column; gap: .5rem; }
+    .turn { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .55rem .65rem; animation: msgIn .25s ease; }
+    .turn-h { display: flex; align-items: center; gap: .4rem; margin-bottom: .3rem; }
+    .turn-h .q { color: var(--text); font-size: .74rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .turn-h .tm { font-size: .6rem; color: var(--dim); }
+    .act { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .72rem; padding: .14rem 0; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .act .ic { width: 14px; text-align: center; font-family: var(--sans); }
+    .act.ok .ic { color: var(--green); }
+    .act.fail .ic, .act.deny .ic { color: var(--red); }
+    .act.ask .ic { color: var(--amber); }
+    .act.none { font-family: var(--sans); color: var(--muted); }
+    .act .ms { margin-left: auto; color: var(--dim); font-size: .62rem; }
+    .act .why { flex-basis: 100%; font-family: var(--sans); color: var(--muted); font-size: .64rem; padding-left: 18px; }
+    .risk { font-family: var(--sans); font-size: .55rem; padding: 0 5px; border-radius: 4px; letter-spacing: .05em; }
+    .risk.safe { background: rgba(76, 175, 128, .12); color: var(--green); }
+    .risk.confirm { background: rgba(212, 160, 80, .14); color: var(--amber); }
+    .risk.admin { background: rgba(255, 208, 96, .12); color: var(--gold); }
+    .risk.blocked, .risk.failed { background: rgba(224, 112, 96, .14); color: var(--red); }
+
+    /* Narrower windows: the live panel slides in, then the left column goes */
+    @media (max-width: 1180px) {
+      #main { grid-template-columns: 220px minmax(0, 1fr); }
+      #right { position: absolute; top: 0; right: 0; bottom: 0; width: 320px; z-index: 50; transform: translateX(100%); transition: transform .25s ease; box-shadow: -12px 0 30px rgba(0, 0, 0, .5); }
+      #right.open { transform: none; }
+      #btn-panel { display: flex; }
     }
 
-    /* Suggestion Chips */
-    #suggestions {
-      display: flex;
-      gap: .4rem;
-      padding: .4rem .8rem;
-      overflow-x: auto;
-      flex-shrink: 0;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-    }
-    #suggestions::-webkit-scrollbar { height: 0; }
-    .chip {
-      padding: 5px 14px;
-      border-radius: 99px;
-      border: 1px solid rgba(224, 90, 0, .25);
-      background: rgba(224, 90, 0, .06);
-      color: var(--orange-l);
-      font-size: .7rem;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: all .15s;
-      font-family: var(--sans);
-    }
-    .chip:hover {
-      background: rgba(224, 90, 0, .15);
-      border-color: var(--orange);
-    }
-    .chip:active { transform: scale(.95); }
-
-    /* Tier badge */
-    .tier-badge {
-      display: inline-block;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: .5rem;
-      font-weight: 600;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-      margin-left: 4px;
-    }
-    .tier-badge.standard { background: rgba(59,130,246,.15); color: #5B9BD5; }
-    .tier-badge.lite { background: rgba(106,86,96,.15); color: #7A7068; }
-    .tier-badge.pro { background: rgba(168,85,247,.15); color: #A855F7; }
-
-    .irow {
-      display: flex;
-      align-items: flex-end;
-      gap: .5rem;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: .45rem .45rem .45rem .9rem;
-      transition: border-color .2s;
+    @media (max-width: 820px) {
+      #main { grid-template-columns: minmax(0, 1fr); }
+      #left { display: none; }
+      .tcenter .ttxt, .stxt { display: none; }
+      .msg { max-width: 90%; }
     }
 
-    .irow:focus-within {
-      border-color: rgba(224, 90, 0, .4);
-    }
-
-    #minput {
-      flex: 1;
-      background: none;
-      border: none;
-      outline: none;
-      color: var(--text);
-      font-family: var(--sans);
-      font-size: .88rem;
-      resize: none;
-      max-height: 100px;
-      min-height: 22px;
-      line-height: 1.5;
-      padding: 0;
-      user-select: text;
-    }
-
-    #minput::placeholder {
-      color: var(--muted);
-    }
-
-    .ibtn {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      border: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: all .15s;
-      font-size: .9rem;
-    }
-
-    #bsend {
-      background: var(--orange);
-      color: #fff;
-    }
-
-    #bsend:hover {
-      background: var(--orange-l);
-    }
-
-    #bsend:active {
-      transform: scale(.92);
-      background: var(--orange-d);
-    }
-
-    #bsend:disabled {
-      background: var(--dim);
-      cursor: default;
-    }
-
-    #bvoice {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-
-    #bvoice:hover {
-      border-color: var(--orange);
-      color: var(--orange);
-    }
-
-    #bvoice.rec {
-      background: rgba(224, 90, 0, .2);
-      border-color: var(--orange);
-      color: var(--orange);
-      animation: recPulse 1s ease-in-out infinite;
-    }
-
-    #bvoice:active {
-      transform: scale(.92);
-    }
+    @keyframes breathe { 0%, 100% { transform: scale(.95); } 50% { transform: scale(1.02); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes speak { from { transform: scale(.94); } to { transform: scale(1.08); } }
+    @keyframes wave { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.45); opacity: 0; } }
 
     /* Animations */
     @keyframes draw {
@@ -932,11 +698,9 @@
     <p class="it">Initialising</p>
   </div>
 
-  <!-- APP -->
+  <!-- APP (v2.3 · mission control: profile and modes | conversation | what AKASHA is doing) -->
   <div id="app">
-    <div id="titlebar"><span class="tb-title">AKASHA — आकाश</span></div>
-
-    <div id="header">
+    <header id="topbar">
       <div class="hbrand">
         <svg class="hlogo" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
           <g stroke="#E05A00" fill="none">
@@ -963,112 +727,157 @@
         </svg>
         <div>
           <div class="hname">AKASHA</div>
-          <div class="hscript">आकाश · v2.1</div>
+          <div class="hscript">आकाश · v2.3</div>
         </div>
       </div>
-      <div class="hright">
-        <!-- Gesture Panel Launcher -->
-        <button id="btn-gesture" onclick="window.electron && window.electron.openGesturePanel ? window.electron.openGesturePanel() : alert('Run inside AKASHA app to use gestures')" title="Air Gesture Control">
-          ✋
-          <span class="g-tooltip">Gesture Panel</span>
-        </button>
-        <!-- User Persona Profile Selector -->
-        <select id="user-select" onchange="onUserChange()" title="Select Active User Profile" style="background: var(--surface2); color: var(--gold); border: 1px solid rgba(255,208,96,0.3); border-radius: 4px; padding: 2px 6px; font-size: 0.72rem; outline: none; margin-right: 8px; cursor: pointer;">
-          <option value="guest">✦ Guest User</option>
-          <option value="krisha">🌸 Krisha (Girls' Girl)</option>
-          <option value="jash">🔥 Jash (Lilith)</option>
-          <option value="vedant">🖋️ Vedant (Cultured)</option>
-          <option value="shivansh">⚡ Shivansh (Admin)</option>
-          <option value="kartik">⚖️ Kartik</option>
-          <option value="yash">⚖️ Yash</option>
-        </select>
-        <select id="model-select" style="background: var(--surface2); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; font-size: 0.7rem; outline: none; margin-right: 10px;">
-          <option value="qwen">Qwen</option>
-        </select>
-        <div style="display: flex; align-items: center; gap: .3rem; margin-right: 10px;">
-          <div class="sdot" id="odot"></div>
-          <span class="stxt" id="otxt">ollama</span>
+      <div class="tcenter" onclick="toggleHandsFree()" title="Akashvani mode: hands-free, just say &quot;Akasha …&quot;">
+        <div class="orb mini" id="orbmini" data-state="idle">
+          <div class="ring"></div><div class="ring r2"></div><div class="lv"><div class="core"></div></div><div class="spin"></div>
         </div>
-        <div style="display: flex; align-items: center; gap: .3rem;">
-          <div class="sdot" id="sdot"></div>
-          <span class="stxt" id="stxt">api</span>
-        </div>
+        <span class="ttxt" id="vstate">Akashvani off · click the orb to talk hands-free</span>
       </div>
-    </div>
-
-    <div id="api-warn">
-      ⚠️ AKASHA backend is not running.
-      <a onclick="showStartup()">How to start it</a>
-    </div>
-    <div id="ollama-warn">
-      ⚠️ Ollama is offline. Open Ollama app or run: <code>ollama serve</code>
-    </div>
-
-    <div id="ebar">
-      <span style="color:var(--muted)">Mood</span>
-      <span class="epill" id="epill" style="background:rgba(106,86,96,.2);color:#7A7068" title="Your detected emotion">NEUTRAL</span>
-      <span id="mlabel" title="AKASHA's own mood" style="font-size:.7rem;color:var(--gold);margin-left:6px">🎯 focused</span>
-      <span id="vstate" style="font-size:.68rem;color:var(--muted);margin-left:8px"></span>
-      <div class="mmini">
-        <div class="mseg">
-          <div class="mlbl">W</div>
-          <div class="mbar">
-            <div class="mfill" id="mw" style="width:70%"></div>
-          </div>
-        </div>
-        <div class="mseg">
-          <div class="mlbl">E</div>
-          <div class="mbar">
-            <div class="mfill" id="me" style="width:75%"></div>
-          </div>
-        </div>
-        <div class="mseg">
-          <div class="mlbl">P</div>
-          <div class="mbar">
-            <div class="mfill" id="mp" style="width:90%"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="chat"></div>
-
-    <div id="suggestions">
-      <div class="chip" onclick="useChip(this)">What can you do?</div>
-      <div class="chip" onclick="useChip(this)">Open Chrome</div>
-      <div class="chip" onclick="useChip(this)">What's on my screen?</div>
-      <div class="chip" onclick="useChip(this)">Read my notifications</div>
-      <div class="chip" onclick="useChip(this)">Battery kitni hai?</div>
-      <div class="chip" onclick="useChip(this)">Draw a sunset over the mountains</div>
-      <div class="chip" onclick="useChip(this)">Who are you?</div>
-      <div class="chip" onclick="useChip(this)">Tell me a story</div>
-    </div>
-
-    <div id="iarea">
-      <div class="irow">
-        <textarea id="minput" rows="1" placeholder="Talk to AKASHA in Hindi or English…" oninput="ar(this)"
-          onkeydown="hk(event)"></textarea>
-        <input type="file" id="imgfile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" style="display:none"
-          onchange="if (this.files[0]) uploadImage(this.files[0]); this.value='';">
-        <button class="ibtn" id="battach" onclick="document.getElementById('imgfile').click()"
-          title="Attach a picture (or drag / paste it) — then ask me to describe it, find objects or restyle it">📎</button>
-        <button class="ibtn" id="bspeak" onclick="toggleSpeak()" title="Speak replies out loud">🔇</button>
-        <button class="ibtn" id="bhands" onclick="toggleHandsFree()" title="Akashvani mode — hands-free: just say 'Akasha …'">🎙️</button>
-        <button class="ibtn" id="bvoice" onclick="tv()" title="Hold a voice message">🎤</button>
-        <button class="ibtn" id="bsend" onclick="send()" title="Send">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-            stroke-linecap="round" stroke-linejoin="round">
-            <line x1="22" y1="2" x2="11" y2="13" />
-            <polygon points="22 2 15 22 11 13 2 9 22 2" />
-          </svg>
+      <div class="tright">
+        <div class="stat" title="Local AI models (Ollama)"><div class="sdot off" id="odot"></div><span class="stxt" id="otxt">ollama</span></div>
+        <div class="stat" title="AKASHA backend"><div class="sdot off" id="sdot"></div><span class="stxt" id="stxt">api</span></div>
+        <button id="btn-gesture" class="iconbtn" title="Gesture panel"
+          onclick="window.electron && window.electron.openGesturePanel ? window.electron.openGesturePanel() : addMsg('ak', 'The gesture panel works inside the AKASHA desktop app.', 'neutral', 'system')">✋</button>
+        <button id="btn-panel" class="iconbtn" title="Show what AKASHA is doing" onclick="togglePanel()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
         </button>
       </div>
+    </header>
+
+    <div id="main">
+      <!-- Left: who is talking, modes, things to try -->
+      <aside id="left">
+        <div>
+          <div class="sec-t">Profile</div>
+          <div class="card">
+            <div class="pf">
+              <div class="avatar" id="avatar">G</div>
+              <div style="flex:1;min-width:0">
+                <select id="user-select" onchange="onUserChange()" title="Who is talking to AKASHA">
+                  <option value="guest">Guest</option>
+                  <option value="krisha">Krisha</option>
+                  <option value="jash">Jash</option>
+                  <option value="vedant">Vedant</option>
+                  <option value="shivansh">Shivansh</option>
+                  <option value="kartik">Kartik</option>
+                  <option value="yash">Yash</option>
+                </select>
+              </div>
+            </div>
+            <div class="pfmeta"><span id="pfrole">Guest</span><span class="adm" id="admbadge">ADMIN</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-t">Modes</div>
+          <div class="card" style="padding:.2rem .75rem">
+            <div class="sw" id="sw-hands" onclick="toggleHandsFree()">
+              <div>Akashvani<small>hands-free: say "Akasha …"</small></div><div class="tog"></div>
+            </div>
+            <div class="sw" id="sw-speak" onclick="toggleSpeak()">
+              <div>Speak replies<small>read answers aloud</small></div><div class="tog"></div>
+            </div>
+            <div class="sw" id="sw-watch" onclick="toggleWatcher()">
+              <div>Screen watcher<small id="watchtxt">offers help while you code</small></div><div class="tog"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-t">Try saying</div>
+          <div id="suggestions">
+            <button class="chip" onclick="useChip(this)">What can you do?</button>
+            <button class="chip" onclick="useChip(this)">Battery kitni hai?</button>
+            <button class="chip" onclick="useChip(this)">What's on my screen?</button>
+            <button class="chip" onclick="useChip(this)">Read my notifications</button>
+            <button class="chip" onclick="useChip(this)">Open Chrome</button>
+            <button class="chip" onclick="useChip(this)">Draw a sunset over the mountains</button>
+            <button class="chip" onclick="useChip(this)">Run ipconfig</button>
+            <button class="chip" onclick="useChip(this)">Who are you?</button>
+          </div>
+        </div>
+
+        <div class="lfoot">Built by Panchtantra AI</div>
+      </aside>
+
+      <!-- Centre: the conversation (and the orb in Akashvani mode) -->
+      <section id="center">
+        <div id="api-warn">⚠️ AKASHA backend is not running. <a onclick="showStartup()">How to start it</a></div>
+        <div id="ollama-warn">⚠️ Ollama is offline. Open the Ollama app or run: <code>ollama serve</code></div>
+
+        <div id="stage">
+          <div class="orb" id="orb" data-state="idle" onclick="toggleHandsFree()" title="Click to end Akashvani mode">
+            <div class="ring"></div><div class="ring r2"></div><div class="lv"><div class="core"></div></div><div class="spin"></div>
+          </div>
+          <div id="orbstate">Starting the mic…</div>
+          <div id="orbheard"></div>
+          <div class="stage-hint">Say "Akasha, stop listening" or click the orb to end</div>
+        </div>
+
+        <div id="chat"></div>
+
+        <div id="iarea">
+          <div class="irow">
+            <textarea id="minput" rows="1" placeholder="Talk to AKASHA in Hindi or English…" oninput="ar(this)" onkeydown="hk(event)"></textarea>
+            <input type="file" id="imgfile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" style="display:none"
+              onchange="if (this.files[0]) uploadImage(this.files[0]); this.value='';">
+            <button class="ibtn" id="battach" onclick="document.getElementById('imgfile').click()"
+              title="Attach a picture (or drag / paste it), then ask me to describe it, find objects or restyle it">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+            </button>
+            <button class="ibtn" id="bvoice" onclick="tv()" title="Record a voice message"></button>
+            <button class="ibtn" id="bsend" onclick="send()" title="Send">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+          <div class="ihint">Enter to send · Shift+Enter for a new line · drop or paste a picture to attach it</div>
+        </div>
+      </section>
+
+      <!-- Right: everything AKASHA does, in the open -->
+      <aside id="right">
+        <div>
+          <div class="sec-t">Mood</div>
+          <div class="card">
+            <div class="emo-row">
+              <span class="epill" id="epill" title="Your detected emotion">NEUTRAL</span><span class="who">you</span>
+              <span id="mlabel" title="AKASHA's own mood">🎯 focused</span>
+            </div>
+            <div class="mrow"><span>Warmth</span><div class="mbar"><div class="mfill" id="mw" style="width:70%"></div></div><span class="mval" id="mwv">70%</span></div>
+            <div class="mrow"><span>Energy</span><div class="mbar"><div class="mfill" id="me" style="width:75%"></div></div><span class="mval" id="mev">75%</span></div>
+            <div class="mrow"><span>Patience</span><div class="mbar"><div class="mfill" id="mp" style="width:90%"></div></div><span class="mval" id="mpv">90%</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-t">This session</div>
+          <div class="stats">
+            <div class="st ok"><b id="cnt-ran">0</b><span>actions run</span></div>
+            <div class="st ask"><b id="cnt-ask">0</b><span>asked first</span></div>
+            <div class="st no"><b id="cnt-block">0</b><span>refused</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec-t">Memory used</div>
+          <div id="mem"><div class="empty">When AKASHA recalls something you said before, it shows up here.</div></div>
+        </div>
+
+        <div>
+          <div class="sec-t">What AKASHA did <span class="hint">newest first</span></div>
+          <div id="feed"><div class="empty">Every tool AKASHA runs, every yes/no it asks and every request it refuses shows up here. Nothing is hidden.</div></div>
+        </div>
+      </aside>
     </div>
   </div>
 
   <script>
     const API = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : window.location.origin;
     let currentUserId = localStorage.getItem('akasha_user') || 'guest';
+    const $ = id => document.getElementById(id);
 
     const USER_GREETINGS = {
       krisha: "Hey Krisha! 🌸 So glad you're here. How is everything going today?",
@@ -1079,14 +888,30 @@
       yash: "Hey Yash! Ready whenever you are. What's on your agenda today?",
       guest: "Hi, I'm AKASHA — आकाश. Built by Panchtantra AI. I'm here to tell you the truth. What's on your mind?"
     };
+    const PERSONA = {
+      guest: 'Guest', krisha: "Girls' Girl persona", jash: 'Lilith persona', vedant: 'Cultured persona',
+      shivansh: 'Tapori persona · can log in as admin', kartik: 'Friendly persona', yash: 'Friendly persona'
+    };
+
+    const ICON = {
+      mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>',
+      stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+    };
+
+    function renderProfile() {
+      const sel = $('user-select');
+      if (sel) sel.value = currentUserId;
+      $('avatar').textContent = (currentUserId[0] || 'g').toUpperCase();
+      $('pfrole').textContent = PERSONA[currentUserId] || currentUserId;
+    }
 
     function onUserChange() {
-      const sel = document.getElementById('user-select');
-      if (!sel) return;
-      currentUserId = sel.value;
+      currentUserId = $('user-select').value;
       localStorage.setItem('akasha_user', currentUserId);
-      const greeting = USER_GREETINGS[currentUserId] || USER_GREETINGS.guest;
-      addMsg('ak', greeting, 'neutral', 'system');
+      renderProfile();
+      setAdmin(false);
+      addMsg('ak', USER_GREETINGS[currentUserId] || USER_GREETINGS.guest, 'neutral', 'system');
+      refreshMood();
     }
 
     const ES = {
@@ -1104,82 +929,88 @@
 
     // Splash → App
     setTimeout(() => {
-      const s = document.getElementById('splash');
+      const s = $('splash');
       s.style.transition = 'opacity 0.5s ease';
       s.style.opacity = '0';
       setTimeout(() => {
         s.style.display = 'none';
-        document.getElementById('app').classList.add('on');
-        const sel = document.getElementById('user-select');
-        if (sel) sel.value = currentUserId;
+        $('app').classList.add('on');
+        renderProfile();
+        renderSpeak();
+        $('bvoice').innerHTML = ICON.mic;
         ping();
         setInterval(ping, 6000);
-        const greeting = USER_GREETINGS[currentUserId] || USER_GREETINGS.guest;
-        addMsg('ak', greeting, 'neutral', 'system');
-        document.getElementById('minput').focus();
+        loadTools();
+        refreshMood();
+        refreshWatcher();
+        setInterval(refreshWatcher, 20000);
+        addMsg('ak', USER_GREETINGS[currentUserId] || USER_GREETINGS.guest, 'neutral', 'system');
+        $('minput').focus();
       }, 500);
     }, 4200);
 
     function useChip(el) {
-      document.getElementById('minput').value = el.textContent;
+      $('minput').value = el.textContent;
       send();
     }
 
-
-
-
+    // ── Backend status ───────────────────────────────────────────────────────
     async function ping() {
       try {
         const r = await fetch(API + '/health', { signal: AbortSignal.timeout(8000) });
         setStatus(r.ok);
-        
         const or = await fetch(API + '/ollama/status', { signal: AbortSignal.timeout(4000) });
         const od = await or.json();
         setOllamaStatus(od.status === 'running');
-      } catch { 
+      } catch {
         setStatus(false);
         setOllamaStatus(false);
       }
     }
 
     function setStatus(ok) {
-      document.getElementById('sdot').className = 'sdot' + (ok ? '' : ' off');
-      document.getElementById('stxt').textContent = ok ? 'api ok' : 'api down';
-      if (!ok) document.getElementById('api-warn').classList.add('show');
-      else document.getElementById('api-warn').classList.remove('show');
+      $('sdot').className = 'sdot' + (ok ? '' : ' off');
+      $('stxt').textContent = ok ? 'api ok' : 'api down';
+      $('api-warn').classList.toggle('show', !ok);
     }
 
     function setOllamaStatus(ok) {
-      document.getElementById('odot').className = 'sdot' + (ok ? '' : ' off');
-      document.getElementById('otxt').textContent = ok ? 'ollama ok' : 'ollama down';
-      if (!ok && document.getElementById('sdot').className.includes('off') === false) {
-        // Only show ollama warning if API is running but ollama isn't
-        document.getElementById('ollama-warn').classList.add('show');
-      } else {
-        document.getElementById('ollama-warn').classList.remove('show');
-      }
+      $('odot').className = 'sdot' + (ok ? '' : ' off');
+      $('otxt').textContent = ok ? 'ollama ok' : 'ollama down';
+      // Only warn about Ollama when the backend itself is up
+      $('ollama-warn').classList.toggle('show', !ok && !$('sdot').className.includes('off'));
     }
 
     function showStartup() {
       addMsg('ak',
-        'To start AKASHA:\n1. Open Command Prompt\n2. cd to your akasha folder\n3. Run: python -m uvicorn api.main:app --port 8000\n\nKeep that window open while using the app.',
+        'To start AKASHA, double-click scripts\\launch_akasha.bat. It starts Ollama, the backend on port 8000 and this window.\n\n' +
+        'To start only the backend, run this in the repo folder:\n.venv\\Scripts\\python -m uvicorn akasha_core.api.main:app --host 127.0.0.1 --port 8000',
         'neutral', 'system');
     }
 
-    function addMsg(role, text, emotion, model, isHtml) {
-      const chat = document.getElementById('chat');
+    // ── Chat messages ────────────────────────────────────────────────────────
+    function routeOf(tier) {
+      if (tier === 'fast') return { cls: 'fast', label: 'fast command' };
+      if (!tier || tier === 'system') return { cls: 'system', label: 'built-in' };
+      return { cls: 'agent', label: 'LLM agent' };
+    }
+
+    // label: the model name, or 'system' / 'error' / 'akashvani' for those message kinds. All text is set with
+    // textContent, so nothing a model writes can ever run as HTML.
+    function addMsg(role, text, emotion, label, tier) {
+      const chat = $('chat');
       const div = document.createElement('div');
-      div.className = 'msg ' + role;
+      div.className = 'msg ' + role + (label === 'system' ? ' sys' : label === 'error' ? ' err' : '');
       const bub = document.createElement('div');
       bub.className = 'bub';
-      bub.style.whiteSpace = 'pre-wrap';
       bub.textContent = role === 'ak' ? String(text || '').replace(/\*\*(.+?)\*\*/g, '$1') : text;
       const meta = document.createElement('div');
       meta.className = 'mmeta';
-      if (isHtml) {
-        meta.innerHTML = role === 'u' ? 'You' : 'AKASHA · ' + (model || '—');
-      } else {
-        meta.textContent = role === 'u' ? 'You' : 'AKASHA · ' + (model || '—');
+      meta.appendChild(document.createTextNode(role === 'u' ? 'You' : 'AKASHA · ' + (label || '—')));
+      if (role === 'ak' && tier) {
+        const r = routeOf(tier), b = document.createElement('span');
+        b.className = 'badge ' + r.cls; b.textContent = r.label;
+        meta.appendChild(b);
       }
       div.appendChild(bub);
       div.appendChild(meta);
@@ -1197,8 +1028,8 @@
       for (const p of paths) {
         const im = document.createElement('img');
         im.className = 'akimg'; im.src = imgUrl(p); im.alt = p; im.title = p;
-        im.onload = () => { const c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; };
-        im.onclick = () => { const v = document.getElementById('imgview'); v.querySelector('img').src = im.src; v.classList.add('on'); };
+        im.onload = () => { const c = $('chat'); c.scrollTop = c.scrollHeight; };
+        im.onclick = () => { const v = $('imgview'); v.querySelector('img').src = im.src; v.classList.add('on'); };
         bub.appendChild(im);
       }
     }
@@ -1210,108 +1041,193 @@
         const r = await fetch(API + '/upload/image?user_id=' + currentUserId, { method: 'POST', body: form });
         const d = await r.json();
         if (!r.ok) throw new Error(d.detail || 'upload failed');
-        const div = addMsg('u', '📎 ' + d.name);
-        addImages(div, [d.path]);
+        addImages(addMsg('u', '📎 ' + d.name), [d.path]);
         addMsg('ak', 'Got the picture. Ask me to describe it, caption it, find the objects in it, or restyle it — e.g. "make it look like a pencil sketch".', 'neutral', 'system');
-        const inp = document.getElementById('minput');
+        const inp = $('minput');
         if (!inp.value.trim()) { inp.value = 'Describe this image'; inp.select(); }
         inp.focus();
       } catch (e) { addMsg('ak', 'Could not attach the picture: ' + e.message, 'neutral', 'error'); }
     }
     window.addEventListener('DOMContentLoaded', () => {
-      const chat = document.getElementById('chat');
+      const chat = $('chat');
       const view = document.createElement('div');
       view.id = 'imgview'; view.innerHTML = '<img alt="">'; view.onclick = () => view.classList.remove('on');
       document.body.appendChild(view);
       ['dragenter', 'dragover'].forEach(ev => chat.addEventListener(ev, e => { e.preventDefault(); chat.classList.add('dragover'); }));
       ['dragleave', 'drop'].forEach(ev => chat.addEventListener(ev, e => { e.preventDefault(); chat.classList.remove('dragover'); }));
       chat.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) uploadImage(f); });
-      document.getElementById('minput').addEventListener('paste', e => {
+      $('minput').addEventListener('paste', e => {
         for (const it of (e.clipboardData && e.clipboardData.items) || []) {
           if (it.type && it.type.startsWith('image/')) { e.preventDefault(); uploadImage(it.getAsFile()); return; }
         }
       });
     });
 
-    function showTyping() {
-      const chat = document.getElementById('chat');
+    function showTyping(text) {
+      rmTyping();
+      const chat = $('chat');
       const div = document.createElement('div');
       div.className = 'msg ak'; div.id = 'ty';
-      div.innerHTML = '<div class="tybub"><div class="tyd"></div><div class="tyd"></div><div class="tyd"></div><span class="ty-text">AKASHA is thinking...</span></div>';
+      div.innerHTML = '<div class="tybub"><div class="tyd"></div><div class="tyd"></div><div class="tyd"></div><span class="ty-text"></span></div>';
+      div.querySelector('.ty-text').textContent = text || 'AKASHA is thinking…';
       chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
     }
-    function rmTyping() { const e = document.getElementById('ty'); if (e) e.remove(); }
+    function rmTyping() { const e = $('ty'); if (e) e.remove(); }
 
+    // ── Mood and emotion ─────────────────────────────────────────────────────
     function upEmotion(e) {
-      const p = document.getElementById('epill');
-      const s = ES[e] || ES.neutral;
-      p.textContent = e.toUpperCase();
+      const p = $('epill'), s = ES[e] || ES.neutral;
+      p.textContent = String(e).toUpperCase();
       p.style.background = s.bg;
       p.style.color = s.c;
     }
     function upMood(m) {
       if (!m) return;
-      document.getElementById('mw').style.width = (m.warmth * 100) + '%';
-      document.getElementById('me').style.width = (m.energy * 100) + '%';
-      document.getElementById('mp').style.width = (m.patience * 100) + '%';
-      if (m.label) document.getElementById('mlabel').textContent = (m.emoji || '') + ' ' + m.label;
+      for (const [k, id] of [['warmth', 'mw'], ['energy', 'me'], ['patience', 'mp']]) {
+        const v = Math.round((m[k] || 0) * 100);
+        $(id).style.width = v + '%';
+        $(id + 'v').textContent = v + '%';
+      }
+      if (m.label) $('mlabel').textContent = (m.emoji || '') + ' ' + m.label;
     }
+    async function refreshMood() {
+      try { const r = await fetch(API + '/mood/' + currentUserId); upMood((await r.json()).mood); } catch { /* backend down */ }
+    }
+    function setAdmin(on) { $('admbadge').classList.toggle('on', !!on); }
 
-    // ── v2: audio, speak toggle, confirmations, hands-free, live events ──────
+    // ── Live panel: what AKASHA did, memory used, session counts ────────────
+    const TOOL_RISK = {};
+    const counts = { ran: 0, ask: 0, block: 0 };
+    async function loadTools() {
+      try { const r = await fetch(API + '/tools'); for (const t of await r.json()) TOOL_RISK[t.name] = t.risk; } catch { /* later */ }
+    }
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function actRow(cls, icon, name, badge, badgeCls, ms, why) {
+      const row = el('div', 'act ' + cls);
+      row.appendChild(el('span', 'ic', icon));
+      row.appendChild(el('span', '', name));
+      if (badge) row.appendChild(el('span', 'risk ' + (badgeCls || badge), badge));
+      if (ms !== undefined && ms !== null) row.appendChild(el('span', 'ms', ms + ' ms'));
+      if (why) row.appendChild(el('span', 'why', why));
+      return row;
+    }
+    function logTurn(userText, d) {
+      if (!d) return;
+      const feed = $('feed');
+      const empty = feed.querySelector('.empty');
+      if (empty) empty.remove();
+      const card = el('div', 'turn');
+      const head = el('div', 'turn-h');
+      const r = routeOf(d.tier);
+      head.appendChild(el('span', 'badge ' + r.cls, r.label));
+      head.appendChild(el('span', 'q', userText || ''));
+      head.appendChild(el('span', 'tm', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+      card.appendChild(head);
+      const acts = d.actions || [];
+      for (const a of acts) {
+        if (a.denied) {
+          counts.block++;
+          card.appendChild(actRow('deny', '✕', a.tool, 'refused', 'blocked', null, a.reason || 'Not allowed by the security policy.'));
+        } else if (a.ok) {
+          counts.ran++;
+          // a.risk: the risk the policy worked out for these exact arguments ("run ipconfig" is safe)
+          const risk = a.risk || TOOL_RISK[a.tool] || 'safe';
+          const label = a.confirmed ? 'you said yes' : risk === 'safe' ? 'safe' : risk === 'confirm' ? 'admin, allowed' : risk;
+          card.appendChild(actRow('ok', '✓', a.tool, label, a.confirmed ? 'confirm' : risk, a.ms));
+        } else {
+          counts.ran++;
+          card.appendChild(actRow('fail', '!', a.tool, 'failed', 'failed', a.ms, 'The tool reported a failure, and AKASHA told you so.'));
+        }
+      }
+      if (d.pending) {
+        counts.ask++;
+        card.appendChild(actRow('ask', '⏸', 'waiting for your yes / no', 'confirm', 'confirm'));
+      }
+      if (!acts.length && !d.pending) {
+        card.appendChild(actRow('none', '·', r.cls === 'agent' ? 'answered by the model, no tool used' : 'answered directly, no tool needed'));
+      }
+      feed.prepend(card);
+      while (feed.children.length > 30) feed.lastChild.remove();
+      $('cnt-ran').textContent = counts.ran;
+      $('cnt-ask').textContent = counts.ask;
+      $('cnt-block').textContent = counts.block;
+      renderMemories(d.memories, r.cls);
+    }
+    function renderMemories(mems, route) {
+      const box = $('mem');
+      box.textContent = '';
+      if (mems && mems.length) {
+        for (const m of mems) box.appendChild(el('div', 'memi', m));
+      } else {
+        box.appendChild(el('div', 'empty', route === 'agent'
+          ? 'No stored memory was needed for the last reply.'
+          : 'The last reply came from a fast command, so no memory search was needed.'));
+      }
+    }
+    function togglePanel() { $('right').classList.toggle('open'); }
+
+    // ── Spoken replies ───────────────────────────────────────────────────────
     let speakReplies = localStorage.getItem('akasha_speak') === '1';
     function playAudio(d) {
       if (!d || !d.audio_base64) return;
       const a = new Audio('data:' + (d.audio_mime || 'audio/mpeg') + ';base64,' + d.audio_base64);
       a.play().catch(e => console.error('TTS play failed:', e));
     }
-    function renderSpeak() { document.getElementById('bspeak').textContent = speakReplies ? '🔊' : '🔇'; }
+    function renderSpeak() { $('sw-speak').classList.toggle('on', speakReplies); }
     function toggleSpeak() { speakReplies = !speakReplies; localStorage.setItem('akasha_speak', speakReplies ? '1' : '0'); renderSpeak(); }
 
+    // ── Yes / no confirmations ───────────────────────────────────────────────
     function addConfirm() {
-      const chat = document.getElementById('chat');
-      const row = document.createElement('div');
-      row.className = 'confirm-row';
-      row.style.cssText = 'display:flex;gap:8px;margin:4px 0 10px 44px';
-      ['Yes', 'No'].forEach(lbl => {
-        const b = document.createElement('button');
-        b.textContent = lbl === 'Yes' ? '✅ Yes' : '✖ No';
-        b.className = 'chip';
-        b.onclick = () => { document.querySelectorAll('.confirm-row').forEach(r => r.remove());
-                            document.getElementById('minput').value = lbl.toLowerCase(); send(); };
+      const chat = $('chat');
+      const row = el('div', 'confirm-row');
+      [['yes', '✓ Yes, go ahead'], ['no', '✕ No']].forEach(([val, lbl]) => {
+        const b = el('button', 'cbtn ' + val, lbl);
+        b.onclick = () => { document.querySelectorAll('.confirm-row').forEach(r => r.remove()); $('minput').value = val; send(); };
         row.appendChild(b);
       });
       chat.appendChild(row); chat.scrollTop = chat.scrollHeight;
     }
 
+    // ── Akashvani mode and the orb ───────────────────────────────────────────
     let handsFree = false, hfTimer = null;
-    function micBar(level, thr) {
-      const n = Math.max(0, Math.min(5, Math.round((level / Math.max(thr, 0.001)) * 2)));
-      return '▮'.repeat(n) + '▯'.repeat(5 - n);
+    const ORB_TEXT = { transcribing: 'Understanding…', thinking: 'Thinking…', speaking: 'Speaking', starting: 'Starting the mic…' };
+    function setOrb(state, level, thr) {
+      const lvl = Math.max(0, Math.min(1, (level || 0) / Math.max((thr || 0.01) * 3, 0.01)));
+      for (const o of [$('orb'), $('orbmini')]) {
+        o.dataset.state = state;
+        o.style.setProperty('--lvl', lvl.toFixed(3));
+      }
     }
+    function stickyText() { const v = $('vstate'); return v.dataset.sticky && Date.now() - v.dataset.sticky < 4000; }
     async function pollHandsFree() {
       try {
-        const r = await fetch(API + '/assistant/status');
-        const d = await r.json();
-        const el = document.getElementById('vstate');
+        const d = await (await fetch(API + '/assistant/status')).json();
         if (d.error && !d.running) {
-          el.textContent = '⚠️ mic off';
+          setOrb('error', 0, 1);
           addMsg('ak', 'Akashvani mode stopped: ' + d.error + '\nRun scripts\\voice_test.py to see which step fails.', 'neutral', 'error');
           setHandsFree(false); return;
         }
-        if (!el.dataset.sticky || Date.now() - el.dataset.sticky > 4000) {
-          const st = { listening: d.awake ? '👂 listening (no wake word needed)' : '🎙️ say "Akasha…"', transcribing: '✍️ understanding…',
-                       thinking: '🤔 thinking…', speaking: '🔊 speaking…', starting: '⏳ starting mic…' }[d.state] || d.state;
-          el.textContent = st + '  ' + micBar(d.level || 0, d.threshold || 0.01);
-        }
+        const st = d.state || 'listening';
+        const text = st === 'listening' ? (d.awake ? 'Listening — no wake word needed' : 'Say "Akasha…"') : (ORB_TEXT[st] || st);
+        $('orbstate').textContent = text;
+        if (d.last_heard) $('orbheard').textContent = '“' + d.last_heard + '”';
+        if (!stickyText()) $('vstate').textContent = 'Akashvani · ' + text;
+        setOrb(st, d.level, d.threshold);
       } catch (e) { /* backend down */ }
     }
     function setHandsFree(on) {
       handsFree = on;
-      document.getElementById('bhands').classList.toggle('rec', on);
+      $('sw-hands').classList.toggle('on', on);
+      $('stage').classList.toggle('on', on);
       if (hfTimer) { clearInterval(hfTimer); hfTimer = null; }
-      if (on) hfTimer = setInterval(pollHandsFree, 700);
-      else document.getElementById('vstate').textContent = '';
+      if (on) { setOrb('starting', 0, 1); $('orbheard').textContent = ''; hfTimer = setInterval(pollHandsFree, 300); }
+      else { setOrb('idle', 0, 1); $('vstate').textContent = 'Akashvani off · click the orb to talk hands-free'; }
     }
     async function toggleHandsFree() {
       try {
@@ -1319,80 +1235,109 @@
         const d = await r.json();
         if (!r.ok) throw new Error(d.detail || 'failed');
         setHandsFree(!!d.running);
-        addMsg('ak', handsFree ? 'Akashvani mode on (आकाशवाणी — the voice from the sky). Say "Akasha" and then your command — e.g. "Akasha, what\'s the time?" 🎙️\nFor 10 seconds after I answer you can keep talking without the wake word. Say "Akasha, stop listening" to pause.\nThe bars next to the mood show your mic level.' : 'Akashvani mode off.', 'neutral', 'system');
+        addMsg('ak', handsFree ? 'Akashvani mode on (आकाशवाणी — the voice from the sky). Say "Akasha" and then your command — e.g. "Akasha, what\'s the time?" 🎙️\nFor 10 seconds after I answer you can keep talking without the wake word. Say "Akasha, stop listening" to pause.' : 'Akashvani mode off.', 'neutral', 'system');
       } catch (e) { addMsg('ak', 'Could not start Akashvani mode: ' + e.message, 'neutral', 'error'); setHandsFree(false); }
     }
 
+    // ── Screen watcher switch ────────────────────────────────────────────────
+    async function refreshWatcher() {
+      try {
+        const d = await (await fetch(API + '/watcher/status')).json();
+        $('sw-watch').classList.toggle('on', !!d.enabled);
+        $('watchtxt').textContent = d.enabled && d.category ? (d.category + ' · ' + d.minutes + ' min') : 'offers help while you code';
+      } catch { /* backend down */ }
+    }
+    async function toggleWatcher() {
+      const on = !$('sw-watch').classList.contains('on');
+      try { await fetch(API + '/watcher/' + (on ? 'on' : 'off'), { method: 'POST' }); } catch { /* backend down */ }
+      refreshWatcher();
+    }
+
+    // ── Things that happen without a request (voice turns, reminders, pings) ─
     let lastEventTs = Date.now() / 1000;
     async function pollEvents() {
       try {
-        const r = await fetch(API + '/events/' + currentUserId + '?since=' + lastEventTs);
-        const d = await r.json();
+        const d = await (await fetch(API + '/events/' + currentUserId + '?since=' + lastEventTs)).json();
         for (const e of d.events || []) {
           lastEventTs = Math.max(lastEventTs, e.ts);
-          if (e.kind === 'voice') { addMsg('u', '🎙️ ' + e.user); addImages(addMsg('ak', e.text, e.emotion, 'akashvani', true), e.images); }
-          else if (e.kind === 'voice_state' || e.kind === 'status') { const el = document.getElementById('vstate'); el.textContent = e.text; el.dataset.sticky = Date.now(); }
-          else if (e.kind === 'error') { addMsg('ak', e.text, 'neutral', 'error', true); }
-          else { addMsg('ak', e.text, 'neutral', e.kind, true);
-                 if (!document.hasFocus() && Notification.permission === 'granted') new Notification('AKASHA', { body: e.text.substring(0, 120) }); }
+          if (e.kind === 'voice') {
+            addMsg('u', '🎙️ ' + e.user);
+            addImages(addMsg('ak', e.text, e.emotion, 'Akashvani', e.tier), e.images);
+            logTurn('🎙️ ' + e.user, e);
+            refreshMood();
+          } else if (e.kind === 'voice_state' || e.kind === 'status') {
+            const v = $('vstate'); v.textContent = e.text; v.dataset.sticky = Date.now();
+            if ($('ty')) $('ty').querySelector('.ty-text').textContent = e.text;
+          } else if (e.kind === 'error') {
+            addMsg('ak', e.text, 'neutral', 'error');
+          } else {
+            addMsg('ak', e.text, 'neutral', e.kind);
+            if (!document.hasFocus() && Notification.permission === 'granted') new Notification('AKASHA', { body: e.text.substring(0, 120) });
+          }
         }
       } catch (e) { /* backend down — ping() shows that */ }
     }
     setInterval(pollEvents, 2000);
-    setTimeout(renderSpeak, 0);
+
+    // ── Sending a typed message ──────────────────────────────────────────────
+    let secretNext = false;          // the next message is the admin password: masked, never shown
+    function setSecret(on) {
+      secretNext = on;
+      const inp = $('minput');
+      inp.classList.toggle('secret', on);
+      inp.placeholder = on ? 'Admin password (hidden)…' : 'Talk to AKASHA in Hindi or English…';
+    }
+
+    function afterReply(userText, d, label) {
+      addImages(addMsg('ak', d.response, d.emotion, label || d.model, d.tier), d.images);
+      upMood(d.mood);
+      setAdmin(d.admin);
+      playAudio(d);
+      if (d.pending) addConfirm();
+      logTurn(userText, d);
+      setSecret(!!d.awaiting_password);
+    }
 
     async function send() {
-      const inp = document.getElementById('minput');
+      const inp = $('minput');
       const text = inp.value.trim();
       if (!text) return;
-
-      // Request notification permission if needed
-      if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
-        Notification.requestPermission();
-      }
-
+      if (Notification.permission !== 'granted' && Notification.permission !== 'denied') Notification.requestPermission();
+      const wasSecret = secretNext;
+      const shown = wasSecret ? '•'.repeat(8) : text;
       inp.value = ''; inp.style.height = 'auto';
-      document.getElementById('bsend').disabled = true;
-      addMsg('u', text);
+      $('bsend').disabled = true;
+      addMsg('u', shown);
       showTyping();
       try {
         const r = await fetch(API + '/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, user_id: currentUserId, use_real_models: true, model_family: document.getElementById('model-select').value, speak: speakReplies }),
+          body: JSON.stringify({ message: text, user_id: currentUserId, use_real_models: true, speak: speakReplies }),
         });
         const d = await r.json();
         rmTyping();
-        const tierLabel = d.tier || '';
-        const modelLabel = d.model + (tierLabel ? ' <span class="tier-badge ' + tierLabel + '">' + tierLabel + '</span>' : '');
-        addImages(addMsg('ak', d.response, d.emotion, modelLabel, true), d.images);
-        upMood(d.mood);
-        playAudio(d);
-        if (d.pending) addConfirm();
-
-        // Dynamic background completion notification
-        if (!document.hasFocus() && Notification.permission === 'granted') {
-          new Notification("AKASHA", { 
-            body: "Answer ready: " + d.response.substring(0, 60) + "..." 
-          });
+        if (!r.ok) {
+          addMsg('ak', 'Something went wrong on my side: ' + (d.detail || ('HTTP ' + r.status)), 'neutral', 'error');
+        } else {
+          afterReply(wasSecret ? 'admin password (hidden)' : text, d);
+          if (!document.hasFocus() && Notification.permission === 'granted') {
+            new Notification('AKASHA', { body: 'Answer ready: ' + String(d.response).substring(0, 60) + '…' });
+          }
         }
-
         setStatus(true);
       } catch {
         rmTyping();
-        addMsg('ak', 'Cannot reach backend. Open Command Prompt and run:\npython -m uvicorn api.main:app --port 8000', 'neutral', 'error');
+        addMsg('ak', 'I can\'t reach my backend. Start AKASHA with scripts\\launch_akasha.bat, or run:\n.venv\\Scripts\\python -m uvicorn akasha_core.api.main:app --host 127.0.0.1 --port 8000', 'neutral', 'error');
         setStatus(false);
       }
-      document.getElementById('bsend').disabled = false;
+      $('bsend').disabled = false;
       inp.focus();
     }
 
+    // ── Voice message (🎤): record, upload, get a spoken answer ──────────────
     let rec = false, mr = null, ac = [];
-
-    async function tv() {
-      rec ? stopRec() : startRec();
-    }
-
+    async function tv() { rec ? stopRec() : startRec(); }
     async function startRec() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1400,8 +1345,9 @@
         mr.ondataavailable = e => ac.push(e.data);
         mr.onstop = sendVoice;
         mr.start(); rec = true;
-        document.getElementById('bvoice').classList.add('rec');
-        document.getElementById('bvoice').textContent = '⏹';
+        $('bvoice').classList.add('rec');
+        $('bvoice').innerHTML = ICON.stop;
+        $('bvoice').title = 'Stop and send';
       } catch {
         addMsg('ak', 'Microphone access denied.', 'neutral', 'system');
       }
@@ -1410,31 +1356,24 @@
       if (mr && rec) {
         mr.stop(); mr.stream.getTracks().forEach(t => t.stop());
         rec = false;
-        document.getElementById('bvoice').classList.remove('rec');
-        document.getElementById('bvoice').textContent = '🎤';
+        $('bvoice').classList.remove('rec');
+        $('bvoice').innerHTML = ICON.mic;
+        $('bvoice').title = 'Record a voice message';
       }
     }
     async function sendVoice() {
       const blob = new Blob(ac, { type: 'audio/webm' });
       const form = new FormData();
       form.append('file', blob, 'voice.webm');
-      addMsg('u', '🎤 Voice message');
-      showTyping();
+      const userDiv = addMsg('u', '🎤 Voice message');
+      showTyping('Listening to your message…');
       try {
-        const mf = document.getElementById('model-select').value;
-        const r = await fetch(API + '/voice/chat?user_id=' + currentUserId + '&use_real_models=true&model_family=' + mf,
-          { method: 'POST', body: form });
+        const r = await fetch(API + '/voice/chat?user_id=' + currentUserId + '&use_real_models=true', { method: 'POST', body: form });
         const d = await r.json();
         rmTyping();
-        if (d.transcribed_text) {
-          const msgs = document.querySelectorAll('.msg.u');
-          if (msgs.length) msgs[msgs.length - 1].querySelector('.bub').textContent = '🎤 ' + d.transcribed_text;
-        }
+        if (d.transcribed_text) userDiv.querySelector('.bub').textContent = '🎤 ' + d.transcribed_text;
         if (!r.ok) throw new Error(d.detail || 'voice failed');
-        addImages(addMsg('ak', d.response, d.emotion, d.model, true), d.images);
-        upMood(d.mood);
-        playAudio(d);
-        if (d.pending) addConfirm();
+        afterReply('🎤 ' + (d.transcribed_text || 'voice message'), d);
       } catch (e) {
         rmTyping();
         addMsg('ak', 'Voice failed: ' + (e && e.message ? e.message : 'check the backend is running.'), 'neutral', 'error');

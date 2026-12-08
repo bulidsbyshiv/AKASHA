@@ -639,6 +639,44 @@ class TestVoice(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
 
+class TestLivePanel8Dec(unittest.TestCase):
+    """v2.3 UI: the live panel shows each action's real risk, refusals with their reason, the memories a reply
+    used, and the chat box hides the admin password."""
+
+    def test_actions_carry_the_worked_out_risk(self):
+        p = make("guest")
+        with _Stub(run_command="Windows IP Configuration") as s:
+            r = p.chat("run ipconfig")
+        self.assertEqual(s.calls[0][0], "run_command")
+        self.assertEqual(r["actions"][0]["risk"], "safe")          # read-only: ran without asking
+        r = p.chat("format C: using command")
+        a = r["actions"][0]
+        self.assertTrue(a["denied"])
+        self.assertEqual(a["risk"], "blocked")
+        self.assertIn("blocked list", a["reason"])
+
+    def test_confirmed_action_is_marked(self):
+        p = make("guest", [("tool", "run_command", {"command": "mkdir ui_panel_test_dir"})])
+        with _Stub(run_command="done"):
+            self.assertTrue(p.chat("make a folder with the terminal")["pending"])
+            r = p.chat("yes")
+        self.assertTrue(r["actions"][0]["confirmed"])
+
+    def test_reply_lists_the_memories_it_used(self):
+        p = make("guest", ["Your MCAD exam is on 21 January."])
+        p.memory.store("User said: my MCAD exam is on 21 January 2027", "conversation")
+        r = p.chat("when is my MCAD exam?")
+        self.assertTrue(any("MCAD" in m for m in r["memories"]), r["memories"])
+        self.assertEqual(make("guest").chat("battery kitni hai")["memories"], [])   # fast path: no search
+
+    def test_password_prompt_tells_the_ui_to_mask(self):
+        auth.set_password("test-secret-42")
+        auth._failed.update({"count": 0, "locked_until": 0})
+        p = make("guest")
+        self.assertTrue(p.chat("I am Shivansh")["awaiting_password"])
+        self.assertFalse(p.chat("cancel")["awaiting_password"])
+
+
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
 

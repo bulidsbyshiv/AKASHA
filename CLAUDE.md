@@ -34,7 +34,7 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 48 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 57 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
@@ -136,6 +136,20 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 - `AKASHAPipeline._multi_commands`: a message that splits (on `, ; · |`, sentence ends, "then/phir") into 2+ known
   commands runs them in order. Parts that aren't commands are named, not guessed. It stops at a new yes/no or
   follow-up question.
+
+## v2.3 (8 Dec 2026): mission-control UI with the Akashvani orb
+- `akasha_electron/ui/index.html` is now three columns. Left: profile, mode switches (Akashvani, speak replies,
+  screen watcher) and commands to try. Centre: the chat, with a large orb above it in Akashvani mode (states
+  listening / transcribing / thinking / speaking, size follows the mic level; `setOrb`) and a mini orb in the top
+  bar. Right ("live panel"): mood bars, session counts, the memories the last reply used, and "What AKASHA did"
+  (each tool with its real risk, refusals with the reason, pending yes/no; `logTurn`). Under 1180 px the live
+  panel slides in from a top-bar button; under 820 px the left column hides. The splash screen is unchanged.
+- All reply text is still set with `textContent`. The chat box masks the admin password (`awaiting_password`)
+  and the chat shows it as dots.
+- Backend additions for the panel: `policy.Decision.risk` (risk worked out for the arguments, so `run ipconfig`
+  shows as safe), actions carry `risk`, `reason` (refusals) and `confirmed` (ran after "yes"); replies carry
+  `memories` (`MemorySystem.last_recalled`) and `awaiting_password`; hands-free `voice` events carry the same.
+  Tests: `TestLivePanel8Dec`.
 
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.

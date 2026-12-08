@@ -248,6 +248,7 @@ class AKASHAPipeline:
 
     def _chat(self, message: str, source: str) -> dict:
         print(f"\n{'─' * 55}\n  User ({source}): {message if not self.admin.awaiting_password else '••••••'}\n{'─' * 55}")
+        self._turn_memories = []            # memories recalled this turn (shown in the UI's live panel)
 
         # 1. Password entry — never logged, never sent to the LLM, never stored in memory.
         if self.admin.awaiting_password:
@@ -345,6 +346,7 @@ class AKASHAPipeline:
         system_prompt = self.honesty_layer.build(
             emotion, self.memory.build_context(message), self.is_admin,
             user_id=self.user_id, input_is_hinglish=self.last_lang == "hindi", tool_names=tool_names)
+        self._turn_memories = list(getattr(self.memory, "last_recalled", []))
         from tools.images import model_facts
         system_prompt += "\n\n" + TOOL_RULES + "\n\n" + model_facts() + "\n\n" + self.mood.describe()
         if self.last_image and len(self.conversation_history) - self.last_image_turn <= 3:
@@ -396,7 +398,8 @@ class AKASHAPipeline:
         decision = policy.decide(tool, args, self.is_admin)
         if decision.action == "deny":
             audit("tool_denied", user=self.user_id, detail=name, reason=decision.reason)
-            return f"🚫 {decision.reason}", [{"tool": name, "ok": False, "denied": True}]
+            return f"🚫 {decision.reason}", [{"tool": name, "ok": False, "denied": True, "reason": decision.reason,
+                                             "risk": decision.risk}]
         if decision.action == "confirm":
             self.pending = policy.PendingAction(name, args, tool.describe_action(args))
             audit("tool_confirm_requested", user=self.user_id, detail=self.pending.summary)
@@ -406,7 +409,7 @@ class AKASHAPipeline:
         if tool.risk != "safe" or name in ("run_command", "execute_python"):
             audit("tool_executed", user=self.user_id, detail=name, ok=res.ok)
         self._after_tool(name, args, res.ok, res.data)
-        return res.output, [{"tool": name, "ok": res.ok, "data": res.data or {}}]
+        return res.output, [{"tool": name, "ok": res.ok, "data": res.data or {}, "risk": decision.risk}]
 
     _MULTI_SPLIT = re.compile(r"\s*[,;·|]\s*|(?<=[.?!])\s+|\s+(?:and then|then|phir|aur phir|uske baad|after that)\s+",
                               re.IGNORECASE)
@@ -520,7 +523,7 @@ class AKASHAPipeline:
             res = tools.execute("send_whatsapp", args, ctx)        # already confirmed by the user
             audit("tool_executed_after_confirm", user=self.user_id, detail=f"send WhatsApp to {contact}", ok=res.ok)
             return self._reply(f"{saved} {res.output}", message, source, "akasha-agent", emotion, confidence,
-                               tier="fast", actions=[{"tool": "send_whatsapp", "ok": res.ok}])
+                               tier="fast", actions=[{"tool": "send_whatsapp", "ok": res.ok, "confirmed": True}])
         # a real new command wins over the slot ("open chrome" instead of answering)
         intent = intents.match(message, self)
         if intent and intent.name not in ("open_app", "type", "browser_search"):
@@ -561,7 +564,7 @@ class AKASHAPipeline:
             except LLMError:
                 pass
         return self._reply(text, message, source, "akasha-agent", tier="fast",
-                           actions=[{"tool": pend.tool_name, "ok": res.ok}])
+                           actions=[{"tool": pend.tool_name, "ok": res.ok, "confirmed": True}])
 
     # ── Admin ────────────────────────────────────────────────────────────────
     def _finish_password(self, password: str, source: str, redact_user: bool = True) -> dict:
@@ -792,7 +795,11 @@ class AKASHAPipeline:
         self._save(user_msg, text, emotion, model, source)
         if source == "handsfree":       # typed/🎤 turns are already on screen; hands-free ones aren't
             imgs = [a["data"]["image"] for a in (actions or []) if a.get("ok") and (a.get("data") or {}).get("image")]
-            self.emit({"kind": "voice", "user": user_msg, "text": text, "emotion": emotion, "images": imgs})
+            keep = ("tool", "ok", "denied", "reason", "ms", "risk", "confirmed")
+            acts = [{k: a[k] for k in keep if k in a} for a in (actions or [])]
+            self.emit({"kind": "voice", "user": user_msg, "text": text, "emotion": emotion, "images": imgs,
+                       "actions": acts, "tier": tier, "model": model, "pending": self.pending is not None,
+                       "memories": [m[:200] for m in getattr(self, "_turn_memories", [])]})
         print(f"\n  AKASHA: {text}\n{'─' * 55}\n")
         res = self._result(text, emotion, confidence, model, tier)
         res["actions"] = actions or []
@@ -814,6 +821,8 @@ class AKASHAPipeline:
             "intensity": emo.get("intensity", 0.0), "signals": emo.get("signals", []),
             "pending": self.pending is not None, "admin": self.is_admin,
             "voice_style": self.mood.voice_style(), "lang": self.last_lang,
+            "memories": [m[:200] for m in getattr(self, "_turn_memories", [])],
+            "awaiting_password": bool(self.admin.awaiting_password),   # the UI masks the next message
         }
 
     def _stub_generate(self, message: str) -> str:

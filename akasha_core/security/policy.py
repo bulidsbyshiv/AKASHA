@@ -72,6 +72,7 @@ def classify_python(code: str) -> str:
 class Decision:
     action: str            # "allow" | "confirm" | "deny"
     reason: str = ""
+    risk: str = ""         # the risk worked out for these arguments (shown in the UI)
 
 
 def decide(tool, args: dict, is_admin: bool) -> Decision:
@@ -85,16 +86,16 @@ def decide(tool, args: dict, is_admin: bool) -> Decision:
         risk = tool.risk_fn(args) or risk
 
     if risk == BLOCKED:
-        return Decision("deny", "This action is on AKASHA's blocked list (it could damage the system).")
+        return Decision("deny", "This action is on AKASHA's blocked list (it could damage the system).", risk)
     if risk == ADMIN:
         if not is_admin:
-            return Decision("deny", "That needs admin access. Say 'admin login' first.")
-        return Decision("confirm", "admin action")
+            return Decision("deny", "That needs admin access. Say 'admin login' first.", risk)
+        return Decision("confirm", "admin action", risk)
     if risk == CONFIRM:
         if is_admin and not tool.always_confirm:
-            return Decision("allow", "admin")
-        return Decision("confirm", "needs confirmation")
-    return Decision("allow")
+            return Decision("allow", "admin", risk)
+        return Decision("confirm", "needs confirmation", risk)
+    return Decision("allow", "", risk)
 
 
 # ── Pending confirmations ────────────────────────────────────────────────────

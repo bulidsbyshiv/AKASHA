@@ -204,6 +204,8 @@ class MemorySystem:
         memories = self.recall(query)
         
         relevant_mems = [m for m in memories if not m.startswith("User ID:")]
+        # What this turn used, for the UI's "memory used" panel (profile lines are not memories)
+        self.last_recalled = [m for m in relevant_mems if not m.startswith("User Profile:")]
         if relevant_mems:
             mem_block = "\n".join(f"- {m}" for m in relevant_mems)
             return f"{profile_block}\n\n[Recent Relevant History]\n{mem_block}\n\n[Query]\n{query}"

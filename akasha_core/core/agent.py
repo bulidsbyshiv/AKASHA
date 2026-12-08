@@ -449,7 +449,8 @@ class Agent:
                     if decision.action == "deny":
                         audit("tool_denied", user=self.p.user_id, detail=name, reason=decision.reason)
                         output = f"DENIED: {decision.reason}"
-                        actions.append({"tool": name, "ok": False, "denied": True})
+                        actions.append({"tool": name, "ok": False, "denied": True, "reason": decision.reason,
+                                        "risk": decision.risk})
                     elif decision.action == "confirm":
                         pend = policy.PendingAction(name, args, tool.describe_action(args))
                         audit("tool_confirm_requested", user=self.p.user_id, detail=pend.summary)
@@ -462,7 +463,7 @@ class Agent:
                             audit("tool_executed", user=self.p.user_id, detail=name, ok=res.ok,
                                   args=json.dumps(args, ensure_ascii=False)[:200])
                         actions.append({"tool": name, "ok": res.ok, "ms": int((time.time() - t0) * 1000),
-                                        "args": args, "data": res.data or {}})
+                                        "args": args, "data": res.data or {}, "risk": decision.risk})
                         output = ("OK: " if res.ok else "FAILED: ") + res.output
                         if res.ok and res.output:
                             results.append(res.output.strip())
