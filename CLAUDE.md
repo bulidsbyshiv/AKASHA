@@ -34,7 +34,7 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 57 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 64 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
@@ -150,6 +150,32 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   shows as safe), actions carry `risk`, `reason` (refusals) and `confirmed` (ran after "yes"); replies carry
   `memories` (`MemorySystem.last_recalled`) and `awaiting_password`; hands-free `voice` events carry the same.
   Tests: `TestLivePanel8Dec`.
+
+## v2.4 (8 Dec 2026): previous chats, settings, greeting, Akashvani follow-up fix
+- **Akashvani follow-ups** (`voice/assistant.py`): the "no wake word needed" window is now checked against when
+  the user STARTED speaking (`_phrase_start`, queued with the audio), not after Whisper finished. Live 8 Dec a
+  5-second follow-up started inside the 10 s window was rejected with "start with Akasha…". `FOLLOWUP_GRACE`
+  (0.6 s) forgives a short pause; `status()["awake"]` stays true while you finish a sentence; a sentence cut at
+  `MAX_PHRASE` keeps its start. Tests: `TestAkashvaniFollowup8Dec`.
+- **Previous chats:** every saved message carries `chat_id` (`pipeline.chat_id`, `new_chat_id()`).
+  `chat_history.list_chats` / `get_chat` group them (old messages without an id are split at 30-minute gaps,
+  ids like `t20261207201703`). `pipeline.new_chat()` / `resume_chat(id)` reset the context (pending yes/no,
+  follow-up slot, half-finished admin login) and resume rebuilds `conversation_history` from the last 30 turns.
+  API: `GET /chats/{user}`, `POST /chats/{user}/new`, `POST /chats/{user}/{id}/resume`; replies carry `chat_id`.
+- **Nickname:** `MemorySystem.get_nickname` / `set_nickname` (profile JSON, max 30 chars, brackets/quotes/control
+  characters stripped); `get_profile_summary` tells the LLM "Likes to be called: …". API `GET/POST /settings/{user}`.
+  Tests: `TestChatsAndSettings8Dec`.
+- **UI** (`index.html`, splash unchanged): left column = New chat, modes, previous chats (Today / Yesterday / This
+  week / Earlier; click to continue), and you (opens Settings). ⚙ Settings: nickname, profile (moved here), text
+  size, animations (Full / Calm), live panel (Show / Hide); the last three live in `localStorage` (`akasha_prefs`).
+  A Gemini-style greeting ("Good evening, <nickname>" + 4 random suggestion cards) on every open and new chat.
+  Animations: starfield + aurora behind the chat, entrance animations, word-by-word replies, a Claude-Code-style
+  "✻ Thinking… (3s)" indicator. The Akashvani orb is a canvas liquid blob (`orbFrame`) that follows the mic level,
+  turns violet with orbiting sparks while thinking and sends out rings while speaking. All colours are CSS
+  variables in the `/* ══ APP (v2.4` block (`--orb-*` for the orb), so a colour scheme is one block to change.
+- **Colour scheme "Royal akash"** (chosen by the user 8 Dec): midnight blue `#070B1A`, gold `#D4A23A` / `#F5D27A`,
+  sky-blue accent `#8EC5FF` (`--violet`), dark text on gold (`--on-accent`). The shared names (`--orange` …) are
+  overridden only inside `#app, .modal`, so the splash keeps its original saffron colours (don't change the splash).
 
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.

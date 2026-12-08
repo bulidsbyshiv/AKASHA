@@ -677,6 +677,119 @@ class TestLivePanel8Dec(unittest.TestCase):
         self.assertFalse(p.chat("cancel")["awaiting_password"])
 
 
+class TestAkashvaniFollowup8Dec(unittest.TestCase):
+    """Live 8 Dec: the UI said "no wake word needed", the user spoke a 5-second sentence and AKASHA answered
+    "start with Akasha…". The window was checked after the sentence ended and Whisper (CPU, ~3 s) had transcribed
+    it — by then it had closed. Now it is checked against the moment the user STARTED speaking."""
+    SAID = "I did not know. Just saw that he will ask about implementation questions."
+
+    def _run(self, started, followup_until, said=None):
+        from unittest import mock
+        from voice import assistant, stt
+        calls, hints = [], []
+
+        class P:
+            last_lang = "english"
+            def emit(self, e): hints.append(e.get("text", ""))
+            def chat(self, msg, source="text"):
+                calls.append(msg)
+                return {"response": "ok", "voice_style": "neutral"}
+        va = assistant.VoiceAssistant(lambda: P())
+        va.say = lambda *a, **k: None
+        va.followup_until = followup_until
+        with mock.patch.object(stt, "transcribe", return_value=(said or self.SAID, "en")), \
+                mock.patch.object(config, "REQUIRE_WAKE_WORD", True):
+            va._handle(None, started=started)
+        return calls, hints, va
+
+    def test_sentence_started_inside_the_window_is_a_command(self):
+        now = time.time()
+        calls, _, va = self._run(started=now - 6, followup_until=now - 2)   # window closed mid-transcription
+        self.assertEqual(calls, [self.SAID])
+        self.assertGreater(va.followup_until, now)                          # …and a new window opens
+
+    def test_a_short_pause_after_the_window_is_forgiven(self):
+        now = time.time()
+        calls, _, _ = self._run(started=now - 1.7, followup_until=now - 2)  # 0.3 s late (grace 0.6 s)
+        self.assertEqual(calls, [self.SAID])
+
+    def test_speech_after_the_window_still_needs_the_wake_word(self):
+        now = time.time()
+        calls, hints, _ = self._run(started=now - 0.5, followup_until=now - 5)
+        self.assertEqual(calls, [])
+        self.assertTrue(any("Akasha" in h for h in hints))
+        calls, _, _ = self._run(started=now - 0.5, followup_until=now - 5, said="Akasha, what's the time?")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("time", calls[0])
+
+    def test_status_stays_awake_while_you_finish_the_sentence(self):
+        from voice import assistant
+        va = assistant.VoiceAssistant(lambda: None)
+        now = time.time()
+        va.followup_until = now - 1
+        va._phrase_start = now - 4               # still talking, started inside the window
+        self.assertTrue(va.status()["awake"])
+        va._phrase_start = 0.0
+        self.assertFalse(va.status()["awake"])
+
+
+class TestChatsAndSettings8Dec(unittest.TestCase):
+    """v2.4 UI: previous chats you can continue, and Settings → Nickname."""
+
+    def test_new_chat_and_resume(self):
+        import chat_history
+        p = make("kartik", ["Paris is the capital of France.", "About 2.1 million people live in Paris."])
+        first = p.chat_id
+        self.assertEqual(p.chat("battery kitni hai")["chat_id"], first)
+        p.chat("what is the capital of France?")
+        second = p.new_chat()
+        self.assertNotEqual(second, first)
+        self.assertEqual(p.conversation_history, [])
+        p.chat("what time is it")
+        chats = chat_history.list_chats(p.user_id)
+        self.assertEqual([c["id"] for c in chats[:2]], [second, first])       # newest first
+        self.assertEqual(chats[1]["turns"], 2)
+        self.assertTrue(chats[1]["title"].lower().startswith("battery"))
+        self.assertNotIn("[SESSION START]", [c["title"] for c in chats])
+
+        msgs = p.resume_chat(first)
+        self.assertEqual(p.chat_id, first)
+        self.assertEqual([m["role"] for m in msgs], ["user", "akasha"] * 2)
+        self.assertEqual(p.conversation_history[-1]["user"], "what is the capital of France?")
+        r = p.chat("how many people live there?")                            # continues the old chat
+        self.assertEqual(r["chat_id"], first)
+        self.assertIn("capital of France", json.dumps(p.llm.calls[-1]["messages"]))
+        self.assertEqual(len(chat_history.get_chat(p.user_id, first)), 6)
+        self.assertEqual(p.resume_chat("no-such-chat"), [])
+        self.assertEqual(p.chat_id, first)                                    # unknown id changes nothing
+
+    def test_old_messages_without_ids_are_grouped_by_time(self):
+        import chat_history
+        old = [{"user_id": "yash", "role": r, "message": m, "timestamp": t, "source": "text"}
+               for r, m, t in [("user", "hello", "2026-12-01 10:00:00"), ("akasha", "hi", "2026-12-01 10:00:05"),
+                               ("user", "and now?", "2026-12-01 10:20:00"), ("akasha", "yes", "2026-12-01 10:20:03"),
+                               ("user", "next day", "2026-12-02 09:00:00"), ("akasha", "ok", "2026-12-02 09:00:02"),
+                               ("akasha", "[SESSION START]", "2026-12-02 08:59:00")]]
+        hist = chat_history.load_history()
+        with open(chat_history.HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump(hist + old, f)
+        chats = [c for c in chat_history.list_chats("yash")]
+        self.assertEqual([c["title"] for c in chats], ["next day", "hello"])
+        self.assertEqual(chats[1]["turns"], 2)
+        p = make("yash")
+        self.assertEqual(len(p.resume_chat(chats[1]["id"])), 4)
+
+    def test_nickname_is_saved_and_given_to_the_llm(self):
+        p = make("vedant", ["Hey Vamp!"])
+        self.assertEqual(p.memory.set_nickname('  Vamp<script>"  '), "Vampscript")
+        self.assertEqual(make("vedant").memory.get_nickname(), "Vampscript")   # stored in the profile
+        self.assertEqual(p.get_greeting()["nickname"], "Vampscript")
+        p.chat("tell me something nice about poetry")
+        self.assertIn("Likes to be called: Vampscript", json.dumps(p.llm.calls[-1]["messages"]))
+        p.memory.set_nickname("")
+        self.assertNotIn("Likes to be called", p.memory.get_profile_summary())
+
+
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
 

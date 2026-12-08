@@ -29,7 +29,7 @@ def load_history() -> list:
 
 def save_message(user_id: str, role: str, message: str,
                  emotion: str = "neutral", model: str = "—",
-                 source: str = "text"):
+                 source: str = "text", chat_id: str = None):
     """
     Save a single message to history.
     Call this after every user message and every AKASHA response.
@@ -51,6 +51,8 @@ def save_message(user_id: str, role: str, message: str,
         "date":      datetime.now().strftime("%Y-%m-%d"),
         "time":      datetime.now().strftime("%H:%M"),
     }
+    if chat_id:
+        entry["chat_id"] = chat_id      # which conversation (the UI's "previous chats")
 
     history.append(entry)
 
@@ -61,13 +63,57 @@ def save_message(user_id: str, role: str, message: str,
 
 
 def save_exchange(user_id: str, user_message: str, akasha_response: str,
-                  emotion: str = "neutral", model: str = "—", source: str = "text"):
+                  emotion: str = "neutral", model: str = "—", source: str = "text", chat_id: str = None):
     """
     Save a complete exchange (user + akasha) in one call.
     This is the main function to call after every chat turn.
     """
-    save_message(user_id, "user",   user_message,    emotion, model, source)
-    save_message(user_id, "akasha", akasha_response, emotion, model, source)
+    save_message(user_id, "user",   user_message,    emotion, model, source, chat_id)
+    save_message(user_id, "akasha", akasha_response, emotion, model, source, chat_id)
+
+
+# ── Conversations ("previous chats" in the UI) ──────────────────────────────
+LEGACY_GAP_MINUTES = 30     # old messages have no chat_id: a pause this long starts a new conversation
+
+
+def _conversations(user_id: str) -> dict:
+    """chat_id → its messages, oldest first. Messages saved before chat ids existed are grouped by time gaps."""
+    chats, legacy_id, last_ts = {}, None, None
+    for i, h in enumerate(load_history()):
+        if h.get("user_id") != user_id or h.get("source") == "system" or h.get("message") == "[SESSION START]":
+            continue
+        cid = h.get("chat_id")
+        if not cid:
+            try:
+                ts = datetime.strptime(h.get("timestamp", ""), "%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                ts = None
+            gap = (ts - last_ts).total_seconds() if ts and last_ts else None
+            if legacy_id is None or gap is None or gap > LEGACY_GAP_MINUTES * 60:
+                legacy_id = "t" + (ts.strftime("%Y%m%d%H%M%S") if ts else str(len(chats)))
+            last_ts = ts or last_ts
+            cid = legacy_id
+        chats.setdefault(cid, []).append(dict(h, _i=i))      # _i: position in the file (ties within a second)
+    return chats
+
+
+def list_chats(user_id: str, limit: int = 40) -> list:
+    """Newest first: [{id, title, started, updated, turns}]."""
+    out = []
+    for cid, msgs in _conversations(user_id).items():
+        first_user = next((m["message"] for m in msgs if m["role"] == "user"), "") or "Conversation"
+        title = " ".join(first_user.split())
+        out.append({"id": cid, "title": title[:60] + ("…" if len(title) > 60 else ""),
+                    "started": msgs[0].get("timestamp", ""), "updated": msgs[-1].get("timestamp", ""),
+                    "turns": sum(1 for m in msgs if m["role"] == "user"), "_i": msgs[-1]["_i"]})
+    out.sort(key=lambda c: (c["updated"], c.pop("_i")), reverse=True)
+    return out[:limit]
+
+
+def get_chat(user_id: str, chat_id: str) -> list:
+    """The messages of one conversation: [{role, message, emotion, source, timestamp}]."""
+    keep = ("role", "message", "emotion", "source", "timestamp")
+    return [{k: m.get(k, "") for k in keep} for m in _conversations(user_id).get(chat_id, [])]
 
 
 def get_history(user_id: str = None, date: str = None, limit: int = None) -> list:

@@ -144,6 +144,18 @@ class MemorySystem:
             print(f"  [Memory] Added permanent fact to profile: {fact}")
         return self.store(fact, category="user_fact")
 
+    def get_nickname(self) -> str:
+        return str(self._load_profile().get("nickname", "") or "")
+
+    def set_nickname(self, nickname: str) -> str:
+        """What AKASHA calls the user (Settings → Nickname). Saved in the user's profile; "" removes it."""
+        import re
+        nick = re.sub(r'[\x00-\x1f<>{}\[\]"`\\]', "", str(nickname or "")).strip()[:30]
+        profile = self._load_profile()
+        profile["nickname"] = nick
+        self._save_profile(profile)
+        return nick
+
     def get_profile_summary(self) -> str:
         p = self._load_profile()
         name = p.get("name", self.user_id)
@@ -155,6 +167,8 @@ class MemorySystem:
             f"- Name: {name}",
             f"- Role: {role}",
         ]
+        if p.get("nickname"):
+            lines.append(f"- Likes to be called: {p['nickname']} (use this name when you address them)")
         if p.get("device"):
             lines.append(f"- Device/Hardware: {p['device']}")
         if facts:

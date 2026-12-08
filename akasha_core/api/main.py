@@ -124,6 +124,7 @@ class ChatResponse(BaseModel):
     images: list = []          # local paths of pictures this turn made (shown in the chat via GET /image)
     memories: list = []        # long-term memories recalled for this turn (the UI's live panel)
     awaiting_password: bool = False   # the next message is the admin password: the UI masks it
+    chat_id: str = ""         # the conversation this turn was saved in ("previous chats")
 
 
 def _turn_images(actions: list) -> list:
@@ -145,7 +146,7 @@ def _to_response(result: dict, user_id: str, audio=(None, None)) -> ChatResponse
         actions=result.get("actions", []), voice_style=result.get("voice_style", "neutral"),
         signals=result.get("signals", []), intensity=result.get("intensity", 0.0),
         lang=result.get("lang", "english"), memories=result.get("memories", []),
-        awaiting_password=result.get("awaiting_password", False))
+        awaiting_password=result.get("awaiting_password", False), chat_id=result.get("chat_id", ""))
 
 
 # ── Core endpoints ───────────────────────────────────────────────────────────
@@ -231,6 +232,44 @@ def get_profiles():
 @app.get("/greeting/{user_id}")
 def get_user_greeting(user_id: str, use_real: bool = True):
     return get_session(user_id, use_real).get_greeting()
+
+
+# ── Previous chats + settings (the UI's left column and ⚙ Settings) ────────
+class SettingsRequest(BaseModel):
+    nickname: Optional[str] = None
+
+
+@app.get("/chats/{user_id}")
+def chats_list(user_id: str):
+    from chat_history import list_chats
+    s = get_session(user_id)
+    return {"chats": list_chats(s.user_id), "current": s.chat_id}
+
+
+@app.post("/chats/{user_id}/new")
+def chat_new(user_id: str):
+    return {"chat_id": get_session(user_id).new_chat()}
+
+
+@app.post("/chats/{user_id}/{chat_id}/resume")
+def chat_resume(user_id: str, chat_id: str):
+    msgs = get_session(user_id).resume_chat(chat_id)
+    if not msgs:
+        raise HTTPException(404, "No such chat.")
+    return {"chat_id": chat_id, "messages": msgs}
+
+
+@app.get("/settings/{user_id}")
+def settings_get(user_id: str):
+    return {"nickname": get_session(user_id).memory.get_nickname()}
+
+
+@app.post("/settings/{user_id}")
+def settings_save(user_id: str, req: SettingsRequest):
+    s = get_session(user_id)
+    if req.nickname is not None:
+        s.memory.set_nickname(req.nickname)
+    return {"nickname": s.memory.get_nickname()}
 
 
 @app.get("/tools")

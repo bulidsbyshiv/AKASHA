@@ -39,6 +39,7 @@ PREROLL = 0.5               # seconds of audio kept from BEFORE the level crosse
                             # start of "A-kasha" is below it (tested on this PC: without it Whisper heard only
                             # "What's the time?" and the wake word was lost)
 SILENT_WARN_AFTER = 12.0    # no sound at all for this long → tell the user the mic may be muted
+FOLLOWUP_GRACE = 0.6        # a follow-up may start this long after the window closes (people pause to think)
 SLEEP_WORDS = re.compile(r"\b(stop listening|go to sleep|so ja|bas karo|that's all|thats all|band karo sunna)\b|^bas$",
                          re.IGNORECASE)
 
@@ -86,6 +87,7 @@ class VoiceAssistant:
         self._q = queue.Queue()
         self._gen = 0               # bumped on every start/stop so an old loop can never come back to life
         self._last_hint = 0.0
+        self._phrase_start = 0.0    # when the phrase being recorded right now started (0 = none)
 
     # ── Public ───────────────────────────────────────────────────────────────
     def start(self):
@@ -120,9 +122,15 @@ class VoiceAssistant:
     def _alive(self, gen: int) -> bool:
         return self.running and gen == self._gen
 
+    def in_window(self, t: float) -> bool:
+        """Does a phrase that STARTED at time t count as a follow-up (no wake word needed)?"""
+        return t < self.followup_until + FOLLOWUP_GRACE
+
     def status(self) -> dict:
+        # Still "awake" while you finish a sentence you started inside the window.
+        awake = time.time() < self.followup_until or bool(self._phrase_start and self.in_window(self._phrase_start))
         return {"running": self.running, "state": self.state, "stt": stt.backend(),
-                "awake": time.time() < self.followup_until, "level": round(self.level, 4),
+                "awake": awake, "level": round(self.level, 4),
                 "threshold": round(self.threshold, 4), "last_heard": self.last_heard,
                 "error": self.last_error or stt.last_error(), "mic": self.mic_name}
 
@@ -204,10 +212,12 @@ class VoiceAssistant:
                 dt = BLOCK / SR
                 pre = deque(maxlen=max(1, int(PREROLL / dt)))
                 started, peak, warned = time.time(), 0.0, False
+                carry, carry_until = 0.0, 0.0            # a sentence cut at MAX_PHRASE keeps its start
                 while self._alive(gen):
                     data = self._read(stream)
                     if self.speaking:
                         buf, voiced, silence = [], 0.0, 0.0
+                        self._phrase_start = 0.0
                         pre.clear()                          # never prepend AKASHA's own voice
                         continue
                     level = float(np.sqrt(np.mean(data ** 2)))
@@ -221,6 +231,7 @@ class VoiceAssistant:
                     if level > self.threshold:
                         if not buf:
                             buf.extend(pre)                  # the quiet start of the first word
+                            self._phrase_start = carry if time.time() < carry_until else time.time() - len(pre) * dt
                         buf.append(data.copy())
                         voiced += dt
                         silence = 0.0
@@ -229,8 +240,9 @@ class VoiceAssistant:
                         silence += dt
                         if silence >= SILENCE_END:
                             if voiced >= MIN_PHRASE:
-                                self._q.put(np.concatenate(buf).flatten())
+                                self._q.put((np.concatenate(buf).flatten(), self._phrase_start))
                             buf, voiced, silence = [], 0.0, 0.0
+                            self._phrase_start = 0.0
                             pre.clear()
                     else:
                         # slowly adapt to fan noise etc. so the threshold never sits below the room
@@ -238,8 +250,10 @@ class VoiceAssistant:
                     if not buf:
                         pre.append(data.copy())
                     if voiced >= MAX_PHRASE:
-                        self._q.put(np.concatenate(buf).flatten())
+                        self._q.put((np.concatenate(buf).flatten(), self._phrase_start))
                         buf, voiced, silence = [], 0.0, 0.0
+                        carry, carry_until = self._phrase_start, time.time() + SILENCE_END
+                        self._phrase_start = 0.0
                         pre.clear()
         except Exception as e:
             print(f"[Voice] Microphone error: {e}")
@@ -252,25 +266,30 @@ class VoiceAssistant:
     def _worker(self, gen: int):
         while self._alive(gen):
             try:
-                audio = self._q.get(timeout=0.5)
+                item = self._q.get(timeout=0.5)
             except queue.Empty:
                 continue
+            audio, started = item if isinstance(item, tuple) else (item, time.time())
             try:
-                self._handle(audio)
+                self._handle(audio, started)
             except Exception as e:
                 print(f"[Voice] Error handling phrase: {e}")
                 self.last_error = f"{e.__class__.__name__}: {e}"
                 self._emit("error", f"🎙️ Voice error: {self.last_error}")
                 self.state = "listening"
 
-    def _handle(self, audio):
+    def _handle(self, audio, started: float = None):
+        """started: when the phrase began. The follow-up window is checked against THAT moment, not against now:
+        live 8 Dec, a 5-second follow-up started inside the 10 s window was rejected with "say Akasha first",
+        because the check ran only after the sentence ended and Whisper (CPU, ~3 s) had transcribed it."""
+        started = time.time() if started is None else started
         self.state = "transcribing"
         text, lang = stt.transcribe(audio)
         self.state = "listening"
         if not text:
             return
         self.last_heard = text
-        awake = time.time() < self.followup_until
+        awake = self.in_window(started)
         woke, rest = split_wake(text)
         if not config.REQUIRE_WAKE_WORD and not woke:
             woke, rest = True, text

@@ -42,10 +42,15 @@ from security import auth, policy
 from security.audit import audit, recent as recent_audit
 
 try:
-    from chat_history import save_exchange
+    from chat_history import save_exchange, get_chat
     HISTORY_ENABLED = True
 except ImportError:
     HISTORY_ENABLED = False
+
+def new_chat_id() -> str:
+    """A new conversation id, e.g. c20261208193005a1f3 (the UI's "previous chats")."""
+    return "c" + time.strftime("%Y%m%d%H%M%S") + os.urandom(2).hex()
+
 
 # ── AKASHA identity ──────────────────────────────────────────────────────────
 AKASHA_NAME    = "AKASHA"
@@ -188,6 +193,7 @@ class AKASHAPipeline:
         self.admin = auth.AdminSession()
 
         self.conversation_history = []
+        self.chat_id = new_chat_id()           # which conversation new messages belong to
         self.events = deque(maxlen=100)        # for the UI (voice turns, reminders, proactive pings)
         self.pending = None                    # PendingAction awaiting yes/no
         self.last_files = []                   # results of the last find/list for "open 2"
@@ -239,7 +245,43 @@ class AKASHAPipeline:
         res = self._result(greeting_text, "neutral", 1.0, "akasha-system", "system")
         res["tone_badge"] = self.user_profile.get("tone_badge", "✦ Radical Honesty")
         res["user_name"] = self.user_profile.get("name", "User")
+        res["nickname"] = self.memory.get_nickname()
         return res
+
+    # ── Conversations (the UI's "previous chats") ──────────────────────────
+    def _clear_context(self):
+        self.conversation_history = []
+        self.pending = self.awaiting = None
+        self.admin.awaiting_password = False   # a half-finished admin login doesn't follow you
+        self.last_files, self.last_image, self.last_image_turn = [], "", -99
+        self.last_doc, self.last_doc_turn = "", -99
+        self.last_action, self.last_answer, self.last_topic = None, "", ""
+
+    def new_chat(self) -> str:
+        """Start a fresh conversation (old ones stay in the history)."""
+        with self._lock:
+            self._clear_context()
+            self.chat_id = new_chat_id()
+            return self.chat_id
+
+    def resume_chat(self, chat_id: str) -> list:
+        """Continue an earlier conversation: its last 30 turns become the context again.
+        Returns its messages ([] if there is no such chat)."""
+        msgs = get_chat(self.user_id, chat_id) if HISTORY_ENABLED else []
+        if not msgs:
+            return []
+        turns, user = [], None
+        for m in msgs:
+            if m["role"] == "user":
+                user = m["message"]
+            elif m["role"] == "akasha" and user is not None:
+                turns.append({"user": user, "akasha": m["message"]})
+                user = None
+        with self._lock:
+            self._clear_context()
+            self.conversation_history = turns[-30:]
+            self.chat_id = chat_id
+        return msgs
 
     # ── Main entry ───────────────────────────────────────────────────────────
     def chat(self, message: str, source: str = "text", model_family: str = None) -> dict:
@@ -809,7 +851,8 @@ class AKASHAPipeline:
         if HISTORY_ENABLED:
             try:
                 save_exchange(user_id=self.user_id, user_message=user_msg, akasha_response=akasha_msg,
-                              emotion=emotion, model=model, source=source)
+                              emotion=emotion, model=model, source=source,
+                              chat_id=None if source == "system" else self.chat_id)
             except Exception as e:
                 print(f"  [History] Save failed: {e}")
 
@@ -823,6 +866,7 @@ class AKASHAPipeline:
             "voice_style": self.mood.voice_style(), "lang": self.last_lang,
             "memories": [m[:200] for m in getattr(self, "_turn_memories", [])],
             "awaiting_password": bool(self.admin.awaiting_password),   # the UI masks the next message
+            "chat_id": getattr(self, "chat_id", ""),
         }
 
     def _stub_generate(self, message: str) -> str:
