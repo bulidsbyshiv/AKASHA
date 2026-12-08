@@ -17,6 +17,8 @@ Define a tool:
 """
 
 import json
+import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
@@ -88,6 +90,33 @@ class Tool:
 
 
 REGISTRY: dict = {}
+
+
+# ── How files are named in replies (live 8 Dec: "Opened the file akasha_20261208_064429_wallpaper_of_a_llama.png
+# (C:\Users\Admin\Pictures\AKASHA\akasha_…png)" was shown AND read out in full). The full path stays in the data.
+_STAMP_RE = re.compile(r"^akasha_\d{8}_\d{6}_", re.IGNORECASE)
+
+
+def friendly_name(path: str) -> str:
+    """'C:\\…\\akasha_20261208_064429_wallpaper_of_a_llama.png' → 'wallpaper_of_a_llama.png'."""
+    name = os.path.basename(str(path or "").rstrip("\\/")) or str(path or "")
+    return _STAMP_RE.sub("", name) or name
+
+
+def short_dir(path: str) -> str:
+    """The folder a file is in, as people say it: 'Downloads', 'Pictures › AKASHA', or the full path elsewhere."""
+    folder = os.path.dirname(os.path.abspath(str(path or "")))
+    home = os.path.expanduser("~")
+    try:
+        if os.path.commonpath([folder.lower(), home.lower()]) == home.lower() and folder.lower() != home.lower():
+            rel = os.path.relpath(folder, home)
+            parts = [p for p in re.split(r"[\\/]", rel) if p]
+            if parts and parts[0].lower() == "onedrive" and len(parts) > 1:
+                parts = parts[1:]                       # OneDrive\Desktop → Desktop
+            return " › ".join(parts)
+    except ValueError:
+        pass                                            # another drive
+    return folder
 
 
 def tool(name: str, description: str, params: dict = None, required: list = None,

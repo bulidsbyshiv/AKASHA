@@ -37,19 +37,50 @@ STYLES = {
 _EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍]+")
 
 
+_FILE_EXT = r"(?:png|jpe?g|webp|gif|bmp|txt|md|pdf|docx?|pptx?|xlsx?|csv|py|js|html|json|log|mp3|mp4|wav|zip)"
+
+
+def _spoken_file(name: str) -> str:
+    """'akasha_20261208_064429_wallpaper_of_a_llama.png' → 'wallpaper of a llama'."""
+    stem = re.sub(r"\.\w{1,5}$", "", name)
+    stem = re.sub(r"^akasha_\d{8}_\d{6}_", "", stem, flags=re.IGNORECASE)
+    stem = re.sub(r"[_\-]+", " ", stem).strip()
+    return stem or name
+
+
+def _code_on_screen(code: str) -> str:
+    """Short inline code is read; a command or an ID is not ("Get-ChildItem … | Where-Object { … }", hashes)."""
+    c = code.strip()
+    if len(c) > 30 or re.search(r"[|{}$<>\\;=]", c) or re.fullmatch(r"[0-9a-fA-F\-]{16,}", c):
+        return " (shown on screen) "
+    return c
+
+
 def clean_for_speech(text: str, max_chars: int = 700) -> str:
+    """What is SAID for a reply: commands, paths, IDs and markup stay on screen only (live 8 Dec: a whole
+    PowerShell command and 'C:\\Users\\…\\akasha_20261208_…png' were read out loud)."""
     t = text or ""
+    # Lines starting with "▸" are a command shown for a yes/no confirmation — never read out.
+    t = re.sub(r"^[ \t]*▸.*(?:\n|$)", "", t, flags=re.MULTILINE)
+    t = re.sub(r"\(\s*(?:yes|haan)\s*/\s*(?:no|nahi)\s*\)", "", t, flags=re.IGNORECASE)
     t = re.sub(r"```.*?```", " (code shown on screen) ", t, flags=re.DOTALL)
-    t = re.sub(r"`([^`]*)`", r"\1", t)
+    t = re.sub(r"`([^`]*)`", lambda m: _code_on_screen(m.group(1)), t)
     t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)               # markdown links
     t = re.sub(r"https?://\S+", "a link", t)
-    t = re.sub(r"[A-Za-z]:\\[^\s]+", lambda m: ntpath.basename(m.group(0)), t)   # read file names, not paths
+    t = re.sub(r"[A-Za-z]:\\[^\s,;)]*", lambda m: ntpath.basename(m.group(0).rstrip("\\.")) or "a folder", t)
+    t = re.sub(r"\b[\w\-]+\." + _FILE_EXT + r"\b", lambda m: _spoken_file(m.group(0)), t, flags=re.IGNORECASE)
+    t = re.sub(r"\b[0-9a-fA-F]{16,}\b", "a long ID", t)
+    t = t.replace(" › ", " ")
     t = re.sub(r"^\s*[-*•]\s+", "", t, flags=re.MULTILINE)
     t = re.sub(r"^\s*#+\s*", "", t, flags=re.MULTILINE)
     t = re.sub(r"\|", " ", t)
-    t = t.replace("**", "").replace("__", "").replace("*", "")
+    t = t.replace("**", "").replace("__", "").replace("*", "").replace(" · ", ", ")
     t = _EMOJI_RE.sub("", t)
+    t = re.sub(r"\(\s*\)", "", t)
+    # A line break without punctuation is a pause (lists, the status report), not a run-on sentence.
+    t = re.sub(r"(?<=[\w%)°])[ \t]*\n+", ". ", t)
     t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+([,.!?])", r"\1", t)
     if len(t) > max_chars:                                         # cut at a sentence boundary
         cut = max(t.rfind(". ", 0, max_chars), t.rfind("? ", 0, max_chars), t.rfind("! ", 0, max_chars))
         t = t[: cut + 1 if cut > max_chars // 2 else max_chars] + " … the rest is on screen."

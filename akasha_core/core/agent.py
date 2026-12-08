@@ -42,6 +42,7 @@ TOOL_GROUPS = [
     (r"\b(search|google|look up|browse|website)\b", ["search_in_browser"]),
     (r"\b(weather|mausam|rain|barish|temperature in)\b", ["get_weather"]),
     (r"\b(cpu|ram|gpu|battery|stats|temp|storage|disk|specs|performance|slow)\b", ["get_system_stats"]),
+    (r"\b(update|updates|status|briefing|sitrep|haal)\b", ["status_report", "check_windows_update"]),
     (r"\b(volume|sound|awaaz|mute|loud)\b", ["set_volume"]),
     (r"\b(brightness|bright|dim)\b", ["set_brightness"]),
     (r"\b(pause|next|previous|track)\b", ["media_control"]),
@@ -147,6 +148,9 @@ CLAIMS = [
     ("generic", r"\b(remembered|i'?ll remember|i will remember|(?:saved|stored|added) (?:it |that |this )?(?:to|in) "
                 r"(?:my |your |long-term )?memory|yaad rakh (?:liya|li|lunga|lungi))\b", {"remember_fact"}),
     ("generic", r"\b(muted|unmuted)\b", {"set_volume"}),
+    # Live 8 Dec: "Password changed. New password confirmed." — no tool can do that (AKASHA's own masked flow does).
+    ("specific", r"\bpassword\b[^.!?\n]{0,25}\b(?:changed|updated|reset|confirmed|saved)\b|"
+                 r"\b(?:changed|updated|reset)\b[^.!?\n]{0,20}\bpassword\b", set()),
     # Images: only generate_image / edit_image make pixels (live-tested: the model claimed qwen2.5vl could
     # generate images, then said "there was an issue generating the image" without running anything).
     ("generic", r"\b(generated|generating|drew|drawn|painted|rendered|restyled|redrew)\b",
@@ -181,6 +185,10 @@ FIRST_PERSON = re.compile(r"\b(i|i'?ve|i'?m|i'?ll|i have|i am|we|we'?ve|maine|ma
 NEGATION = re.compile(r"(?:\bnot\b|n't\b|\bnever\b|\bunable\b|\bcannot\b|\bnahi\b|\bnahin\b|\bfailed\b|"
                       r"\bcouldn'?t\b|\bwithout\b|\bbefore\b|\bif\b|\bwhen\b|\bshould i\b|\bwant me\b|"
                       r"\bdo you\b|\bcan\b|\bwill\b|\bcould\b|\bwould\b|\bto be\b)", re.IGNORECASE)
+# Hinglish infinitive / ability right after the words: "reminders set karna", "files save kar sakti hoon" describe
+# what AKASHA CAN do, not something she did (live 8 Dec: "tum kya kar sakti ho" was answered with the fallback).
+AFTER_MODAL = re.compile(r"^\s*(?:karna|karne|karni|kar\s+(?:sak|du|doon|dun|deti|deta|dena|do|lo|lena)|karu|karun|"
+                         r"karungi|karunga|karenge|karo|ho\s+sak)", re.IGNORECASE)
 LEAD_IN = re.compile(r"^(?:(?:ok(?:ay)?|got it|sure|alright|done|great|arre|haan|theek hai|chalo|bhidu|boss)[\s,.!-]*)*",
                      re.IGNORECASE)
 
@@ -204,6 +212,8 @@ def unbacked_claims(text: str, actions: list) -> list:
                 before = st[max(0, m.start() - 35):m.start()]
                 if kind != "promise" and NEGATION.search(before):
                     continue
+                if kind != "promise" and AFTER_MODAL.search(st[m.end():m.end() + 25]):
+                    continue
                 if kind == "generic" and not (FIRST_PERSON.search(before) or m.start() <= offset + 1):
                     continue
                 bad.append(m.group(0))
@@ -211,6 +221,24 @@ def unbacked_claims(text: str, actions: list) -> list:
     if re.fullmatch(r"\W*(done|ho gaya|ho gya)\W*", (text or "").strip(), re.IGNORECASE) and not done:
         bad.append("done")
     return bad
+
+
+def drop_claims(text: str, actions: list) -> str:
+    """The reply without the sentences that claim an action no tool did (for small talk, where the rest is fine)."""
+    keep = []
+    for sentence in re.split(r"(?<=[.!?।])\s+|\n+", text or ""):
+        if not sentence.strip():
+            continue
+        if unbacked_claims(sentence, actions) or (not actions and CLAIM_RE.search(sentence)):
+            continue
+        keep.append(sentence.strip())
+    return " ".join(keep).strip()
+
+
+# Live 8 Dec: "or bata kya chal raha" (just chatting) got "Honest answer: I didn't actually do that — I never ran the
+# action…". When nobody asked for an action, a made-up "I did X" is dropped instead, with this if nothing is left.
+SMALLTALK_FALLBACK = {"hindi": "Sab badhiya! Main yahin hoon, tu bata — kya scene hai? 😄",
+                      "english": "All good here! I'm right here with you — what's on your mind? 😄"}
 
 
 @dataclass
@@ -310,6 +338,8 @@ class Agent:
         messages = [{"role": "system", "content": system_prompt}] + history + [{"role": "user", "content": message}]
         ctx = ToolContext(user_id=self.p.user_id, is_admin=self.p.is_admin, pipeline=self.p, emit=self.p.emit)
         actions, seen = [], set()
+        # Just chatting ("kya chal raha", "how's your day"): no tool group matches the message itself.
+        chatty = set(select_tools(message)) <= set(CORE_TOOLS) and not WANTS_PICTURE_RE.search(message)
         guard_used = False
         confirm_guard_used = False
         source_guard_used = False
@@ -317,9 +347,11 @@ class Agent:
         code_guard_used = False
         results = []                     # what the successful tools really reported (for an honest fallback)
 
+        # The 7B model's Hinglish drifts into nonsense at 0.6 ("Mann mein bas netaji…"); a bit cooler keeps it natural.
+        temp = 0.45 if getattr(self.p, "last_lang", "") == "hindi" else 0.6
         for step in range(self.MAX_STEPS):
             try:
-                reply = llm.chat(messages, tools=schemas or None)
+                reply = llm.chat(messages, tools=schemas or None, temperature=temp)
             except LLMError as e:
                 return AgentResult(f"⚠️ {e}", actions, model=llm.model)
 
@@ -386,6 +418,11 @@ class Agent:
                                  "run. Call generate_image NOW with a short English prompt describing the picture the "
                                  "user wants, e.g. {\"prompt\": \"wallpaper of a lighthouse at night\"}. Never write "
                                  "image links, file names or markdown images yourself.")
+                    elif chatty and not actions:
+                        check = (f"[SYSTEM CHECK] The user is just chatting — they asked for no action and no tool "
+                                 f"ran, so \"{said[:80]}\" is not true. Reply again like a friend in one or two short "
+                                 "sentences, without saying you did, opened, played, saved, checked or set up "
+                                 "anything, and without inventing facts about the PC.")
                     else:
                         check = (f"[SYSTEM CHECK] You said \"{said}\", but no tool for that ran successfully "
                                  "in this turn, so it did NOT happen. Either call the correct tool now, or tell "
@@ -408,8 +445,12 @@ class Agent:
                             "Honest answer: I tried to make the picture, but it failed — " + made.output
                     elif results:
                         content = "Honest answer — here's what actually happened: " + " ".join(results[-3:])
+                    elif chatty and not actions:
+                        content = drop_claims(content, actions) or self._smalltalk_fallback()
                     else:
                         content = IMAGE_FALLBACK if about_image else HONEST_FALLBACK
+                elif broad and guard_used and chatty:
+                    content = drop_claims(content, actions) or self._smalltalk_fallback()
                 elif broad and guard_used:
                     # Only the broad detector still fires: keep the answer but never let it go out unmarked.
                     print("  [Honesty] Model repeated an unbacked claim — adding an honesty note.")
@@ -481,6 +522,9 @@ class Agent:
             return AgentResult(text or "Done.", actions, model=llm.model)
         except LLMError as e:
             return AgentResult(f"⚠️ {e}", actions, model=llm.model)
+
+    def _smalltalk_fallback(self) -> str:
+        return SMALLTALK_FALLBACK["hindi" if getattr(self.p, "last_lang", "") == "hindi" else "english"]
 
     def _make_picture(self, message: str, actions: list, ctx):
         """Run generate_image for real (through the security policy) with a prompt written from the user's words."""

@@ -85,6 +85,21 @@ ADMIN_LOGIN_RE = re.compile(r"^(?:admin login|login as admin|sudo|god mode|i am 
                             r"i'?m (?:your )?creator|i am the creator|i am shivansh|i'?m shivansh|main shivansh hoon)"
                             r"(?:[\s:,-]+(.+))?$", re.IGNORECASE)
 ADMIN_LOGOUT_RE = re.compile(r"^(?:admin logout|logout admin|exit admin|lock admin|exit god mode)$", re.IGNORECASE)
+# Live 8 Dec: "i want to change the admin's password" → the LLM said "What should the new one be?", the user typed a
+# new password into the chat (so it went to the model and into the chat history) and got "Password changed" — nothing
+# had changed. Now AKASHA's own masked flow handles it: current password → new → repeat, never stored or sent anywhere.
+PW_CHANGE_RE = re.compile(r"\b(?:change|reset|update|set|replace|badal\w*|badlo)\b[^.?!]{0,25}\b(?:admin(?:'s)?\s+)?"
+                          r"(?:password|passcode|pin)\b|\b(?:admin(?:'s)?\s+)?password\b[^.?!]{0,25}"
+                          r"\b(?:change|reset|update|badal\w*|badlo)\b|\bnew\s+admin\s+password\b", re.IGNORECASE)
+PW_OTHER_RE = re.compile(r"\b(?:wi-?fi|router|gmail|google|e-?mail|mail|instagram|facebook|whatsapp|windows|microsoft|"
+                         r"bank|netflix|github|laptop|pc|phone|mobile|account|zip|pdf|excel|word)\b", re.IGNORECASE)
+PW_MIN_LEN = 8
+# "are you sure the admin is speaking to you?" — answered from the real login state, not by the model (live 8 Dec it
+# said "I'm sure, Shivansh. You are the admin" while nobody had logged in).
+ADMIN_STATUS_RE = re.compile(r"\b(?:am i (?:the |an |your )?admin|am i logged in|is (?:the )?admin (?:mode )?(?:on|active|"
+                             r"logged in|speaking|talking|here)|(?:sure|know|verify|verified) (?:that )?(?:the |it'?s the |"
+                             r"i'?m the |i am the )?admin|is admin mode|admin mode (?:on|off|active) hai|kya main admin|"
+                             r"admin (?:hai|hoon|hu) kya)\b", re.IGNORECASE)
 
 _DETECTOR = None
 _DETECTOR_LOCK = threading.Lock()
@@ -115,6 +130,12 @@ HINGLISH_MARKERS = {
     "rahe", "rahi", "thoda", "bahut", "bohot", "mast", "kaam", "naam", "tum", "tumhara", "aap", "aapka", "kahan",
     "idhar", "udhar", "mujhe", "tujhe", "humein", "chahiye", "dekh", "sun", "kholo", "khol", "band", "bhejo",
     "wala", "wali", "matlab", "samajh", "lekin", "aur", "toh", "bhi", "sab", "kitna", "kitni", "kab", "kaha",
+    # Live 8 Dec: "tumhe hindi nahi aati" had only one marker ("nahi") in four words, so it was treated as English.
+    "tumhe", "tumko", "tujhko", "tumne", "tune", "maine", "mujhko", "humko", "unko", "usko", "isko", "aati", "aata",
+    "aate", "jaata", "jaati", "jaate", "karta", "karti", "karte", "sakta", "sakti", "sakte", "chahta", "chahti",
+    "lagta", "lagti", "pata", "haan", "nahin", "kyunki", "phir", "fir", "bas", "yahan", "wahan", "kaisa", "kitne",
+    "accha", "badhiya", "sahi", "galat", "zyada", "jyada", "kaafi", "bilkul", "sach", "jhooth", "bol", "bolo",
+    "batao", "dekho", "suno", "chalo", "hoon", "hun", "gaya", "gayi", "diya", "kiya", "kyon", "abey", "arre",
 }
 
 
@@ -196,7 +217,9 @@ class AKASHAPipeline:
         self.chat_id = new_chat_id()           # which conversation new messages belong to
         self.events = deque(maxlen=100)        # for the UI (voice turns, reminders, proactive pings)
         self.pending = None                    # PendingAction awaiting yes/no
+        self.pw_change = None                  # admin password change in progress: {"step", "new"}
         self.last_files = []                   # results of the last find/list for "open 2"
+        self.recent_files = []                 # files AKASHA made/opened, newest first ("open that txt file")
         self.last_image = ""                   # image shared/made last → "make it look like…", "describe this image"
         self.last_image_turn = -99             # len(conversation_history) when last_image was set
         self.last_doc, self.last_doc_turn = "", -99   # the document last summarised/read, for "what is his CGPA?"
@@ -232,6 +255,15 @@ class AKASHAPipeline:
         return [e for e in list(self.events) if e.get("ts", 0) > ts]
 
     def confirmation_prompt(self, pend) -> str:
+        if pend.tool_name in ("run_command", "execute_python"):
+            # Live 8 Dec: "I'm about to run: Get-ChildItem -Path 'C:\Windows\…' | Where-Object { … }" was read out loud
+            # word by word. The command stays on screen (you must see what will run); "▸" lines are never spoken.
+            code = str(pend.args.get("command") or pend.args.get("code") or "").strip()
+            shown = "\n".join("▸ " + ln for ln in code.splitlines()[:12]) or "▸ (empty)"
+            what = "Python code" if pend.tool_name == "execute_python" else "command"
+            if self.last_lang == "hindi":
+                return f"⚠️ Screen par dikh raha {what} chalane se pehle tumhara OK chahiye:\n{shown}\nChalaun? (haan / nahi)"
+            return f"⚠️ I need your OK to run the {what} shown on screen:\n{shown}\nShould I go ahead? (yes / no)"
         if self.last_lang == "hindi":
             return f"⚠️ Main ye karne wali hoon: {pend.summary}. Karun? (haan / nahi)"
         return f"⚠️ I'm about to {pend.summary}. Should I go ahead? (yes / no)"
@@ -253,7 +285,9 @@ class AKASHAPipeline:
         self.conversation_history = []
         self.pending = self.awaiting = None
         self.admin.awaiting_password = False   # a half-finished admin login doesn't follow you
+        self.pw_change = None
         self.last_files, self.last_image, self.last_image_turn = [], "", -99
+        self.recent_files = []
         self.last_doc, self.last_doc_turn = "", -99
         self.last_action, self.last_answer, self.last_topic = None, "", ""
 
@@ -289,12 +323,15 @@ class AKASHAPipeline:
             return self._chat(message.strip(), source)
 
     def _chat(self, message: str, source: str) -> dict:
-        print(f"\n{'─' * 55}\n  User ({source}): {message if not self.admin.awaiting_password else '••••••'}\n{'─' * 55}")
+        secret = self.admin.awaiting_password or self.pw_change is not None
+        print(f"\n{'─' * 55}\n  User ({source}): {message if not secret else '••••••'}\n{'─' * 55}")
         self._turn_memories = []            # memories recalled this turn (shown in the UI's live panel)
 
         # 1. Password entry — never logged, never sent to the LLM, never stored in memory.
         if self.admin.awaiting_password:
             return self._finish_password(message, source)
+        if self.pw_change is not None:
+            return self._pw_change_step(message, source)
 
         # 2. Admin login / logout
         m = ADMIN_LOGIN_RE.match(message.strip())
@@ -314,6 +351,16 @@ class AKASHAPipeline:
             self.admin.logout()
             audit("admin_logout", user=self.user_id)
             return self._reply("Admin mode off. Back to normal.", message, source, "akasha-admin")
+        if PW_CHANGE_RE.search(message) and len(message) <= 120 and not PW_OTHER_RE.search(message):
+            return self._start_pw_change(message, source)
+        if ADMIN_STATUS_RE.search(message) and len(message) <= 120:
+            if self.is_admin:
+                text = "Yes — admin mode is ON in this session: the admin password was entered. It locks itself after " \
+                       f"{config.ADMIN_SESSION_MINUTES} minutes without activity."
+            else:
+                text = ("No — admin mode is OFF. Picking a profile doesn't prove who you are; only the admin password "
+                        "does. Say 'admin login' and type it to switch admin mode on.")
+            return self._reply(text, message, source, "akasha-admin", tier="fast")
 
         # 3. Pending yes/no confirmation
         if self.pending:
@@ -409,13 +456,14 @@ class AKASHAPipeline:
         for a in result.actions:
             self._after_tool(a.get("tool"), a.get("args") or {}, a.get("ok"), a.get("data") or {})
         text = result.text
-        if (self.last_lang == "hindi" and not result.pending and not _has_devanagari(message)
-                and _devanagari_share(text) > 0.3):
-            # User typed Roman Hinglish but the 7B model answered in Devanagari script → rewrite once.
+        if not result.pending and not _has_devanagari(message) and _devanagari_share(text) > 0.2:
+            # User typed Roman letters but the 7B model answered in Devanagari script → rewrite once. (Live 8 Dec:
+            # "tumhe hindi nahi aati" wasn't seen as Hinglish, so "Arre बहुत आती हूं! क्या कर सकता हूं?" went out as is.)
             try:
                 rewritten = self.llm.complete(
                     "Rewrite this reply in Roman-script Hinglish (Hindi words written in English letters, like a "
                     "WhatsApp chat). Keep the meaning, numbering, code blocks and English words exactly as they are. "
+                    "The speaker is a woman: use feminine first-person forms (sakti hoon, karti hoon, rahi hoon). "
                     "Output ONLY the rewritten reply.\n\n---\n" + text, temperature=0.3)
                 if rewritten and _devanagari_share(rewritten) < 0.1:
                     text = rewritten.strip()
@@ -515,15 +563,34 @@ class AKASHAPipeline:
             # (and named it *_objects_objects.png). "This image" stays the original photo.
             img = data["source"]
         if ok and img and os.path.splitext(img)[1].lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"):
-            self.set_last_image(img)
+            # Opening result 2 of a search must not wipe the list ("open 3" comes next).
+            self.set_last_image(img, as_it=name != "open_file")
         if ok and name in ("summarize_file", "read_file") and data.get("path"):
             self.last_doc, self.last_doc_turn = data["path"], len(self.conversation_history)
+        if ok and name in self.MAKES_FILE and data.get("path"):
+            # Live 8 Dec: "write a brief about llama in notepad and save it in downloads" (save_file), then "open it"
+            # opened the llama wallpaper made earlier. "It" is the newest file AKASHA made or worked on.
+            self.last_files = [data["path"]]
+        if ok and data.get("path") and (name in self.MAKES_FILE or name == "open_file"):
+            self.remember_file(data["path"])
 
-    def set_last_image(self, path: str):
+    def remember_file(self, path: str):
+        """Newest first, so "open that txt file" / "open the picture" find the right one of each kind."""
+        if path:
+            self.recent_files = [path] + [p for p in self.recent_files if p != path]
+            del self.recent_files[12:]
+
+    # Tools whose result file becomes "it" for "open it" (the boxed copy for detect_objects, the new picture …).
+    MAKES_FILE = {"save_file", "create_folder", "take_screenshot", "generate_image", "edit_image", "detect_objects",
+                  "summarize_file", "read_file", "describe_image"}
+
+    def set_last_image(self, path: str, as_it: bool = True):
         """'it' / 'this image' now means this picture (generated, restyled, uploaded or looked at)."""
         self.last_image = path
         self.last_image_turn = len(self.conversation_history)
-        self.last_files = [path]
+        self.remember_file(path)
+        if as_it:
+            self.last_files = [path]
 
     # ── Follow-up questions ("What should I search for?") ────────────────────
     def ask_slot(self, tool: str, args: dict, slot: str, question: str) -> str:
@@ -624,6 +691,69 @@ class AKASHAPipeline:
             if "attempt(s) left" in msg:
                 self.admin.awaiting_password = True
         return self._reply(text, "[admin password — redacted]", source, "akasha-admin")
+
+    # ── Changing the admin password (typed only, masked, never stored) ──────
+    def _start_pw_change(self, message: str, source: str) -> dict:
+        if source in ("voice", "handsfree"):
+            text = ("I won't take passwords by voice — anyone nearby could hear them. Type 'change admin password' "
+                    "in the chat box instead.")
+        elif not auth.is_configured():
+            text = ("There's no admin password on this PC yet. Set one in a terminal:  "
+                    ".venv\\Scripts\\python scripts\\set_admin_password.py")
+        else:
+            self.pw_change = {"step": "current", "new": ""}
+            audit("admin_password_change_started", user=self.user_id)
+            text = ("Okay — changing the admin password. First type the CURRENT admin password. It's hidden, and it's "
+                    "never saved or sent to my language model. (Type 'cancel' to stop.)")
+        return self._reply(text, message, source, "akasha-admin", tier="fast")
+
+    def _pw_change_step(self, message: str, source: str) -> dict:
+        st, typed = self.pw_change, message.strip()
+        redacted = "[password — redacted]"
+        if typed.lower() in ("cancel", "stop", "nevermind", "never mind", "chhodo", "rehne do"):
+            self.pw_change = None
+            return self._reply("Cancelled — the admin password is unchanged.", "[password change cancelled]",
+                               source, "akasha-admin", tier="fast")
+        if source in ("voice", "handsfree"):
+            self.pw_change = None
+            return self._reply("I stopped the password change: passwords must be typed, not spoken. Nothing changed.",
+                               "[spoken input during password change — not stored]", source, "akasha-admin",
+                               tier="fast")
+        if st["step"] == "current":
+            ok, msg = auth.verify(typed, user=self.user_id)
+            if not ok:
+                if "attempt(s) left" not in msg:
+                    self.pw_change = None                     # locked out / not configured → stop
+                return self._reply(msg + ("" if self.pw_change is None else " Type the current password again, or "
+                                                                           "'cancel'."),
+                                   redacted, source, "akasha-admin", tier="fast")
+            st["step"] = "new"
+            text = f"Verified ✅ Now type the NEW admin password (at least {PW_MIN_LEN} characters)."
+        elif st["step"] == "new":
+            if len(typed) < PW_MIN_LEN:
+                text = f"That's too short — use at least {PW_MIN_LEN} characters. Type the new password again."
+            elif auth.verify(typed, user=self.user_id)[0]:
+                text = "That's the same as the current password. Type a different one."
+            else:
+                st.update(step="repeat", new=typed)
+                text = "Type the new password once more to confirm."
+        else:
+            if typed != st["new"]:
+                st.update(step="new", new="")
+                text = "They didn't match, so nothing changed. Type the new password again."
+            else:
+                try:
+                    auth.set_password(st["new"])
+                except (ValueError, OSError) as e:
+                    self.pw_change = None
+                    return self._reply(f"I couldn't save it ({e}). The old password still works.", redacted, source,
+                                       "akasha-admin", tier="fast")
+                self.pw_change = None
+                self.admin.logout()
+                audit("admin_password_changed", user=self.user_id)
+                text = ("Admin password changed ✅ (only its hash is stored). Admin mode is off now — log in again "
+                        "with the new password: say 'admin login'.")
+        return self._reply(text, redacted, source, "akasha-admin", tier="fast")
 
     def _special_commands(self, message: str):
         low = intents.normalize(message).lower()
@@ -764,8 +894,9 @@ class AKASHAPipeline:
         if not os.path.exists(path):
             return f"I tried to save it to {folder_path}, but the file isn't there. Something blocked the save."
         self.last_files = [path]
+        self.remember_file(path)
         self.last_action = None
-        return f"Saved ✅ {os.path.basename(path)} is on your {folder.title()} ({path}){how}."
+        return f"Saved ✅ {os.path.basename(path)} is in your {folder.title()} folder{how}."
 
     def _notepad_save_as(self, path: str) -> bool:
         if sys.platform != "win32":
@@ -865,7 +996,8 @@ class AKASHAPipeline:
             "pending": self.pending is not None, "admin": self.is_admin,
             "voice_style": self.mood.voice_style(), "lang": self.last_lang,
             "memories": [m[:200] for m in getattr(self, "_turn_memories", [])],
-            "awaiting_password": bool(self.admin.awaiting_password),   # the UI masks the next message
+            # the UI masks the next message (admin login or a password change)
+            "awaiting_password": bool(self.admin.awaiting_password) or getattr(self, "pw_change", None) is not None,
             "chat_id": getattr(self, "chat_id", ""),
         }
 

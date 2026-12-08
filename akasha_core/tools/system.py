@@ -261,7 +261,7 @@ def take_screenshot(args, ctx):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, time.strftime("AKASHA_%Y-%m-%d_%H-%M-%S.png"))
     ImageGrab.grab().save(path)
-    return ToolResult(True, f"Screenshot saved: {path}", {"path": path})
+    return ToolResult(True, f"Screenshot saved as {os.path.basename(path)} in Pictures › Screenshots.", {"path": path})
 
 
 @tool("minimize_all", "Show the desktop (minimise all windows).", params={}, summary=lambda a: "show desktop")

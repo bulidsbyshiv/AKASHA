@@ -790,6 +790,197 @@ class TestChatsAndSettings8Dec(unittest.TestCase):
         self.assertNotIn("Likes to be called", p.memory.get_profile_summary())
 
 
+class TestRealRunFixes8Dec(unittest.TestCase):
+    """v2.4.1, from the user's 8 Dec morning session: "open it" opened the wrong file, Hinglish was male / in
+    Devanagari, small talk got "I didn't actually do that", a Windows Update check read out a folder hash, and
+    paths and commands were spoken word by word."""
+
+    def _files(self):
+        d = tempfile.mkdtemp(dir=TMP)
+        img, txt = os.path.join(d, "akasha_20261208_064429_wallpaper_of_a_llama.png"), os.path.join(d, "llama.txt")
+        for f in (img, txt):
+            with open(f, "w") as fh:
+                fh.write("x")
+        return img, txt
+
+    def test_open_it_opens_the_newest_file_and_kinds_are_remembered(self):
+        from core.intents import match
+        p = make("guest")
+        img, txt = self._files()
+        p._after_tool("generate_image", {"prompt": "llama"}, True, {"image": img, "path": img})
+        p._after_tool("save_file", {"filepath": txt}, True, {"path": txt})
+        self.assertEqual(match("open it", p).args["filepath"], txt)               # live: opened the picture
+        self.assertEqual(match("open that txt file", p).args["filepath"], txt)
+        self.assertEqual(match("open the picture", p).args["filepath"], img)
+        self.assertEqual(match("wo txt file kholo", p).args["filepath"], txt)
+        p.new_chat()
+        self.assertNotEqual(getattr(match("open the picture", p), "name", ""), "open_recent")   # new chat forgets
+
+    def test_opening_a_search_result_keeps_the_list(self):
+        p = make("guest")
+        img, txt = self._files()
+        p.last_files = [img, txt]
+        p._after_tool("open_file", {"filepath": img}, True, {"path": img})
+        self.assertEqual(p.last_files, [img, txt])                               # "open 2" still works next
+
+    def test_in_notepad_write_and_save_in_downloads_is_a_fast_command(self):
+        p = make("guest")
+        seen = []
+        p.open_and_write = lambda *a: seen.append(a) or "ok"
+        r = p.chat("hey in notepad write brife about llama and save in downloads folder")
+        self.assertEqual(r["tier"], "fast")
+        self.assertEqual(seen, [("notepad", "write", "brife about llama", "downloads", "")])
+
+    def test_hinglish_detection_and_feminine_grammar(self):
+        from main import is_hinglish_or_hindi
+        from personality.hinglish_polisher import HinglishPolisher as H
+        self.assertTrue(is_hinglish_or_hindi("tumhe hindi nahi aati"))
+        self.assertFalse(is_hinglish_or_hindi("open the downloads folder"))
+        self.assertEqual(H.polish("Main kar sakta hoon, kal bataunga."), "Main kar sakti hoon, kal bataungi.")
+        self.assertEqual(H.polish("क्या कर सकता हूं?"), "क्या कर सकती हूं?")
+        self.assertEqual(H.polish("Tu karta hai, wo karega."), "Tu karta hai, wo karega.")   # not about AKASHA
+        with open(os.path.join(ROOT, "akasha_core", "personality", "hinglish_examples.json"), encoding="utf-8") as f:
+            shots = json.dumps(json.load(f)["dialogue_examples"][:4], ensure_ascii=False)
+        for bad in ("pre-warmed", "Done!", "°C", "karunga", "sakta hoon"):
+            self.assertNotIn(bad, shots)
+
+    def test_devanagari_reply_to_roman_input_is_rewritten(self):
+        p = make("shivansh", ["Arre बहुत आती हूं! क्या कर सकता हूं?", "Arre bahut aati hai! Bol kya karna hai?"])
+        r = p.chat("tumhe hindi nahi aati")
+        self.assertEqual(r["response"], "Arre bahut aati hai! Bol kya karna hai?")
+
+    def test_small_talk_claim_is_dropped_not_replaced_by_the_fallback(self):
+        from core.agent import HONEST_FALLBACK
+        claim = "Main abhi tera folder khol diya. Sab badhiya hai boss!"
+        p = make("guest", [claim, claim])
+        r = p.chat("or bata kya chal raha")
+        self.assertNotEqual(r["response"], HONEST_FALLBACK)
+        self.assertEqual(r["response"], "Sab badhiya hai boss!")
+
+    def test_ability_list_is_not_a_claim(self):
+        from core.agent import unbacked_claims
+        self.assertEqual(unbacked_claims("Main apps open karna, files save karna aur reminders set karna jaanti hoon.",
+                                         []), [])
+        self.assertTrue(unbacked_claims("Reminder set kar diya!", []))
+
+    def test_windows_update_and_status_intents(self):
+        from core.intents import match
+        cases = {"Check whether my windows update are ready to install or not": ("check_windows_update", "check"),
+                 "install windows updates": ("check_windows_update", "open"),
+                 "What's the update about my system?": ("status_report", None),
+                 "status report": ("status_report", None), "system ka haal batao": ("status_report", None)}
+        for text, (tool, action) in cases.items():
+            i = match(text)
+            self.assertEqual(i.tool, tool, text)
+            if action:
+                self.assertEqual(i.args["action"], action, text)
+        self.assertIsNone(match("what's the update on the cricket match"))
+        self.assertIsNone(match("update my profile"))
+
+    def test_update_summary_and_status_report_wording(self):
+        import tools.status as st
+        d = {"ok": True, "reboot": True, "last_search": None, "updates": [
+            {"title": "2026-12 Cumulative Update for Windows 11 (KB5099999)", "downloaded": True, "severity": "Critical"},
+            {"title": "ASUSTeK COMPUTER INC. Firmware Driver Update (10.1.2.321)", "downloaded": False}]}
+        line = st.update_summary(d)
+        self.assertIn("2 updates waiting, 1 ready to install, 1 not downloaded yet", line)
+        self.assertIn("ASUSTeK Firmware Driver Update", line)
+        self.assertIn("restart", line)
+        self.assertNotIn("KB5099999", line)
+        saved = {n: getattr(st, n) for n in ("_hardware", "_notifications", "_reminders", "windows_update_status",
+                                             "_weather")}
+        try:
+            st._hardware = lambda: {"cpu": 7, "ram": 50, "disk_free_gb": 140, "disk_pct": 60, "battery": 15,
+                                    "plugged": False}
+            st._notifications = lambda: {"count": 2, "apps": [("WhatsApp", 2)]}
+            st._reminders = lambda: []
+            st.windows_update_status = lambda: d
+            st._weather = lambda ctx: "Ahmedabad: Clear, +24°C"
+            text = st.status_report_text(None, name="Shivu")
+        finally:
+            for n, f in saved.items():
+                setattr(st, n, f)
+        self.assertTrue(text.startswith("Here's your system update, Shivu:"))
+        self.assertIn("Battery 15%, on battery", text)
+        self.assertIn("2 notifications", text)
+        self.assertIn("Heads-up: battery is low", text)
+
+    def test_commands_paths_and_ids_are_not_spoken(self):
+        from voice.tts import clean_for_speech
+        from security.policy import PendingAction
+        p = make("guest")
+        cmd = "Get-ChildItem -Path 'C:\\Windows\\SoftwareDistribution\\Download' | Where-Object { $_.Name }"
+        prompt = p.confirmation_prompt(PendingAction("run_command", {"command": cmd}, "run: " + cmd))
+        self.assertIn("▸ " + cmd, prompt)                                         # shown on screen …
+        spoken = clean_for_speech(prompt)
+        self.assertNotIn("Get-ChildItem", spoken)                                  # … but not read out
+        self.assertNotIn("yes / no", spoken)
+        said = clean_for_speech("Opened C:\\Users\\Admin\\Pictures\\AKASHA\\akasha_20261208_064429_wallpaper_of_a_llama.png. "
+                                "The name is `3a8500f70161927e28ee6e861c0d89d5`.")
+        self.assertIn("wallpaper of a llama", said)
+        self.assertNotIn("Users", said)
+        self.assertNotIn("3a8500f7", said)
+
+    def test_friendly_names_in_replies(self):
+        from tools.base import friendly_name, short_dir
+        home = os.path.expanduser("~")
+        self.assertEqual(friendly_name(os.path.join(home, "Pictures", "AKASHA", "akasha_20261208_064429_cat.png")),
+                         "cat.png")
+        self.assertEqual(short_dir(os.path.join(home, "Pictures", "AKASHA", "x.png")), "Pictures › AKASHA")
+        self.assertEqual(short_dir(os.path.join(home, "Downloads", "x.txt")), "Downloads")
+
+
+class TestAdminPasswordChange8Dec(unittest.TestCase):
+    """Live 8 Dec: "i want to change the admin's password" → the LLM asked for the new one, the user typed it into the
+    chat and was told "Password changed" — nothing had changed, and the password went to the model and the history."""
+
+    def setUp(self):
+        auth.set_password("test-secret-42")
+        auth._failed.update({"count": 0, "locked_until": 0})
+
+    def tearDown(self):
+        auth.set_password("test-secret-42")
+
+    def test_masked_flow_changes_it_and_nothing_is_stored(self):
+        p = make("shivansh", ["should never be used"])
+        r = p.chat("i want to change the admin's password")
+        self.assertTrue(r["awaiting_password"])
+        self.assertIn("CURRENT", r["response"])
+        self.assertIn("Wrong password", p.chat("not-it")["response"])
+        self.assertIn("NEW", p.chat("test-secret-42")["response"])
+        self.assertIn("too short", p.chat("Shiv#12")["response"])
+        self.assertIn("once more", p.chat("Brand-New#2026")["response"])
+        self.assertIn("didn't match", p.chat("Brand-New#2027")["response"])
+        p.chat("Brand-New#2026")
+        r = p.chat("Brand-New#2026")
+        self.assertIn("changed ✅", r["response"])
+        self.assertFalse(r["awaiting_password"])
+        self.assertTrue(auth.verify("Brand-New#2026")[0])
+        self.assertFalse(auth.verify("test-secret-42")[0])
+        dump = json.dumps(p.conversation_history) + json.dumps(p.llm.calls)
+        for secret in ("Brand-New#2026", "test-secret-42", "Shiv#12", "not-it"):
+            self.assertNotIn(secret, dump)
+        self.assertEqual(p.llm.calls, [])                                       # the model never saw any of it
+
+    def test_cancel_and_voice_are_refused(self):
+        p = make("guest")
+        p.chat("change password")
+        self.assertIn("unchanged", p.chat("cancel")["response"])
+        r = p.chat("change the admin password", source="handsfree")
+        self.assertIn("by voice", r["response"])
+        self.assertIsNone(p.pw_change)
+        self.assertNotEqual(make("guest", ["Open your router's page."]).chat("change the wifi password")["tier"],
+                            "fast")
+
+    def test_llm_password_claim_is_caught_and_admin_status_is_honest(self):
+        from core.agent import unbacked_claims
+        self.assertTrue(unbacked_claims("Password changed. New password confirmed.", []))
+        p = make("shivansh", ["Hey boss!"])
+        p.chat("hello there, tell me a fun fact about space")
+        system = p.llm.calls[-1]["messages"][0]["content"]
+        self.assertIn("ADMIN STATUS: NOT verified", system)
+
+
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)
 

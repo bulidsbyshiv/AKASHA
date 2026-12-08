@@ -17,7 +17,7 @@ Request flow in `akasha_core/main.py` → `AKASHAPipeline.chat(message, source)`
 admin password step → admin login/logout → pending yes/no confirmation → emotion detection + mood update →
 special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LLM) → **LLM agent** (`core/agent.py`, Ollama tool calling).
 
-- **Tools:** `akasha_core/tools/`. Register a tool with the `@tool(...)` decorator in `tools/base.py`. The fast intents and the LLM agent share one registry of 45 tools. `core/agent.py::select_tools` sends the LLM only the 3–14 tools relevant to each message.
+- **Tools:** `akasha_core/tools/`. Register a tool with the `@tool(...)` decorator in `tools/base.py`. The fast intents and the LLM agent share one registry of 47 tools. `core/agent.py::select_tools` sends the LLM only the 3–14 tools relevant to each message.
 - **Security:** `akasha_core/security/`. `policy.decide()` returns allow / confirm / deny (tiers SAFE / CONFIRM / ADMIN / BLOCKED). The admin password is stored as a PBKDF2 hash in `data/admin_auth.json` (set with `scripts/set_admin_password.py`). Every action goes to the audit log at `data/security_audit.log`.
 - **Honesty guard:** if the LLM claims it did something without calling a tool, it is challenged (`CLAIM_RE` in `core/agent.py`). Tools must report what really happened, never fake success.
 - **Emotion/mood:** `core/emotion_detector.py` (offline rules: negation, intensifiers, sarcasm, Hinglish) and `personality/mood_vector.py` (PAD-model mood vector per user; decays toward a baseline; apologies restore warmth and patience).
@@ -34,7 +34,7 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 64 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 78 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
 ```
 
@@ -176,6 +176,45 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 - **Colour scheme "Royal akash"** (chosen by the user 8 Dec): midnight blue `#070B1A`, gold `#D4A23A` / `#F5D27A`,
   sky-blue accent `#8EC5FF` (`--violet`), dark text on gold (`--on-accent`). The shared names (`--orange` …) are
   overridden only inside `#app, .modal`, so the splash keeps its original saffron colours (don't change the splash).
+
+## v2.4.1 (8 Dec 2026, morning): fixes from the user's real session
+- **"Open it"** (`main._after_tool`, `MAKES_FILE`): the file a tool made or saved (save_file, generate_image,
+  screenshot, …) becomes "it". `pipeline.recent_files` (newest first) answers "open that txt file" / "open the
+  picture" (`intents.recent_of_kind`). Opening search result 2 no longer wipes the result list.
+  "(hey) in notepad write X and save in downloads (folder)" is a fast `open_and_write`.
+- **Hinglish:** AKASHA is female. The prompt says so, and `HinglishPolisher.feminine` turns first-person forms
+  ("sakta hoon", "karunga", "सकता हूं") feminine. Until 8 Dec the polisher did the opposite.
+  - The few-shots (`hinglish_examples.json`, first 6, shown as style examples only for Hinglish input) no longer
+    teach invented PC facts or fake "Done!" claims.
+  - More `HINGLISH_MARKERS`: "tumhe hindi nahi aati" was treated as English.
+  - A Devanagari reply to Roman input is always rewritten. The agent runs at temperature 0.45 for Hinglish.
+  - "mood off" counts as sad.
+  - qwen2.5:7b's Hindi is still weak; a stronger Hindi model would be the real fix.
+- **Honesty:**
+  - Small talk (no tool group matches) with a made-up "I did X": the claim sentences are dropped
+    (`drop_claims`), not replaced with `HONEST_FALLBACK`.
+  - `AFTER_MODAL` skips ability lists ("reminders set karna").
+  - "Password changed" is always a claim.
+- **Admin password:**
+  - "change (the admin) password" starts AKASHA's own masked flow: current → new (≥ 8 characters) → repeat →
+    `auth.set_password`, then logout. The password text is never logged, sent to the LLM or saved
+    (`[password — redacted]`). The flow is refused by voice.
+  - "are you sure the admin is speaking?" is answered from the real login state.
+  - The Shivansh profile text no longer tells the LLM he is a verified admin unless he is (`ADMIN STATUS`).
+- **Windows Update + status report** (`tools/status.py`, 47 tools in total):
+  - `check_windows_update` uses the Windows Update Agent COM API, read-only. It works from Windows' last scan
+    (~5–10 s; `online` asks Microsoft's servers) and the result is cached for 30 min. `action=open` opens Settings.
+  - `status_report` ("what's the update on my system", "status report", "system ka haal") gathers battery,
+    CPU/RAM/GPU, disk, Windows Update, notifications, reminders and weather in parallel (14 s budget), with a
+    "Heads-up" line for problems.
+- **Speech** (`tts.clean_for_speech`):
+  - Lines starting with `▸` are never spoken. Run-command confirmations show the command on those lines.
+  - Paths become friendly file names, long inline commands and hex IDs are skipped, and line breaks become pauses.
+- **Replies:** `friendly_name` / `short_dir` in `tools/base.py`: "Opened wallpaper_of_a_llama.png (from Pictures › AKASHA)".
+- **Live panel:**
+  - Four tiles with tooltips: messages, tools used, asked you, blocked.
+  - The top bar's tool progress text is cleared after each reply.
+- Tests: `TestRealRunFixes8Dec`, `TestAdminPasswordChange8Dec` (78 in total).
 
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.

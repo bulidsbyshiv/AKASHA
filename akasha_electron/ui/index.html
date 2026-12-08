@@ -555,7 +555,8 @@
     #mp { background: linear-gradient(90deg, #1D7A50, var(--green)); }
     .mval { text-align: right; font-variant-numeric: tabular-nums; }
 
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+    .st-note { font-size: .6rem; color: var(--muted); margin-top: .35rem; opacity: .8; }
     .st { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .5rem .3rem; text-align: center; }
     .st b { display: block; font-size: 1.15rem; font-weight: 500; }
     .st b.bump { animation: bump .4s var(--ease); }
@@ -1034,10 +1035,12 @@
         <div>
           <div class="sec-t">This session</div>
           <div class="stats">
-            <div class="st ok"><b id="cnt-ran">0</b><span>actions run</span></div>
-            <div class="st ask"><b id="cnt-ask">0</b><span>asked first</span></div>
-            <div class="st no"><b id="cnt-block">0</b><span>refused</span></div>
+            <div class="st" title="Every message you sent in this session"><b id="cnt-msg">0</b><span>messages</span></div>
+            <div class="st ok" title="PC actions AKASHA ran (open, save, search, check…). Plain answers need no tool, so they aren't counted here."><b id="cnt-ran">0</b><span>tools used</span></div>
+            <div class="st ask" title="Risky actions AKASHA asked your yes / no for before doing anything"><b id="cnt-ask">0</b><span>asked you</span></div>
+            <div class="st no" title="Actions the security policy refused (e.g. deleting system files)"><b id="cnt-block">0</b><span>blocked</span></div>
           </div>
+          <div class="st-note" id="st-note">Plain answers don't use a tool — only PC actions count as tools.</div>
         </div>
 
         <div>
@@ -1625,7 +1628,7 @@
 
     // ── Live panel: what AKASHA did, memory used, session counts ────────────
     const TOOL_RISK = {};
-    const counts = { ran: 0, ask: 0, block: 0 };
+    const counts = { msg: 0, ran: 0, ask: 0, block: 0 };
     async function loadTools() {
       try { const r = await fetch(API + '/tools'); for (const t of await r.json()) TOOL_RISK[t.name] = t.risk; } catch { /* later */ }
     }
@@ -1656,6 +1659,7 @@
       head.appendChild(el('span', 'q', userText || ''));
       head.appendChild(el('span', 'tm', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
       card.appendChild(head);
+      counts.msg++;
       const acts = d.actions || [];
       for (const a of acts) {
         if (a.denied) {
@@ -1681,6 +1685,7 @@
       }
       feed.prepend(card);
       while (feed.children.length > 30) feed.lastChild.remove();
+      setCount('cnt-msg', counts.msg);
       setCount('cnt-ran', counts.ran);
       setCount('cnt-ask', counts.ask);
       setCount('cnt-block', counts.block);
@@ -1953,6 +1958,8 @@
       setSecret(!!d.awaiting_password);
       if (d.chat_id) currentChat = d.chat_id;
       loadChats(false);
+      // A tool's progress text ("Checking your system…") must not stay in the top bar once the answer is here.
+      if (!handsFree) $('vstate').textContent = 'Akashvani off · click the orb to talk hands-free';
     }
 
     async function send() {

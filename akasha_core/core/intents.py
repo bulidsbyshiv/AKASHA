@@ -38,6 +38,7 @@ class Intent:
 # ── Normalisation ────────────────────────────────────────────────────────────
 _LEAD = re.compile(r"^(?:(?:hey|hi|ok|okay|oye|arre|arey)\s+)?(?:akasha|aakasha|aakash|akash|akaasha)\b[\s,!.:-]*",
                    re.IGNORECASE)
+_HEY = re.compile(r"^(?:hey|hey there|oye|oi)[\s,!.]+(?=\S+\s+\S+)", re.IGNORECASE)
 _POLITE = re.compile(r"^(?:please|pls|plz|plzz|kindly|can you|could you|will you|would you|can u|"
                      r"kya tum|kya aap|zara|jaldi se|bhai|yaar)\s+", re.IGNORECASE)
 _TAIL = re.compile(r"\s+(?:please|pls|plz|for me|karo na|kar do na|na|yaar|bhai|now|right now|jaldi)$",
@@ -121,6 +122,7 @@ def normalize(text: str) -> str:
     # the command again. (Only "sorry, I said/meant …" — a bare "sorry, I was rude" is an apology, kept as is.)
     t = CORRECTION_RE.sub("", t)
     t = _LEAD.sub("", t)
+    t = _HEY.sub("", t)                                   # "hey in notepad write …" (live 8 Dec)
     for _ in range(3):
         t = _POLITE.sub("", t)
     t = re.sub(r"[?!.]+$", "", t).strip()
@@ -400,6 +402,32 @@ QUESTION_START = (r"(?:what|what's|whats|when|where|who|whom|whose|which|why|how
                   r"list|tell me|give me|name|kya|kab|kaun|kitna|kitne|kitni)\b")
 
 
+RECENT_KIND = (r"(txt|text|notepad|note|notes|word|docx?|pdf|csv|excel|sheet|ppt|pptx|slides|presentation|code|"
+               r"python|script|image|picture|photo|pic|wallpaper|screenshot|drawing|file|document)")
+_IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+_KIND_EXT = {"txt": (".txt",), "notepad": (".txt",), "text": (".txt", ".md", ".log"), "note": (".txt", ".md"),
+             "notes": (".txt", ".md", ".docx"), "word": (".docx", ".doc"), "doc": (".docx", ".doc"),
+             "docx": (".docx",), "pdf": (".pdf",), "csv": (".csv",), "excel": (".xlsx", ".xls", ".csv"),
+             "sheet": (".xlsx", ".xls", ".csv"), "ppt": (".pptx", ".ppt"), "pptx": (".pptx",),
+             "slides": (".pptx", ".ppt"), "presentation": (".pptx", ".ppt"),
+             "code": (".py", ".js", ".html", ".css", ".java", ".c", ".cpp", ".ts"), "python": (".py",),
+             "script": (".py", ".js", ".ps1", ".bat"), "document": (".txt", ".md", ".pdf", ".docx", ".doc", ".pptx",
+                                                                    ".csv", ".xlsx")}
+for _k in ("image", "picture", "photo", "pic", "wallpaper", "screenshot", "drawing"):
+    _KIND_EXT[_k] = _IMG_EXT
+
+
+def recent_of_kind(pipeline, kind: str) -> str:
+    """The newest existing file of this kind that AKASHA made, saved or opened in this chat ('' if none)."""
+    exts = _KIND_EXT.get((kind or "").lower())             # None → any file ("open the file")
+    for p in getattr(pipeline, "recent_files", []) or []:
+        if not p or not os.path.exists(p) or os.path.isdir(p):
+            continue
+        if exts is None or os.path.splitext(p)[1].lower() in exts:
+            return p
+    return ""
+
+
 def match(message: str, pipeline=None) -> Optional[Intent]:
     raw = (message or "").strip()
     t = normalize(raw)
@@ -520,6 +548,33 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
                               rmf.group(1).lower()):
         fact = re.sub(r"\s+(?:yaad rakhna|yaad rakho)$", "", rmf.group(1).strip(), flags=re.I)
         return Intent("tool", "remember_fact", {"fact": fact[0].upper() + fact[1:]}, name="remember")
+
+    # ── Windows Update (live 8 Dec: "check whether my windows update are ready to install or not" made the LLM run
+    # Get-ChildItem on SoftwareDistribution and read out a folder hash). Read-only check; "install" opens Settings.
+    if re.search(r"\bwindows\s*updates?\b|\b(?:check|scan|look)\s+(?:for\s+)?(?:new\s+|any\s+|pending\s+|the\s+|my\s+)?"
+                 r"updates?\b|\bupdates?\s+(?:ready|pending|available|aaye?|aaya|hai kya)\b|\bupdate\s+(?:check|status)\b|"
+                 r"\b(?:any|pending|new)\s+updates?\s+(?:for|on)\s+(?:my\s+|the\s+)?(?:pc|laptop|computer|windows)\b", low) \
+            and not re.search(r"\b(?:youtube|news|whatsapp|instagram|app store|play store|cricket|match)\b", low):
+        if re.match(r"^(?:open|go to|show|launch)\s+(?:the\s+|my\s+)?windows\s*update", low) \
+                or re.match(r"^(?:install|download|apply|run|start)\s+(?:the\s+|my\s+|all\s+|pending\s+|new\s+)*"
+                            r"(?:windows\s+)?updates?\b", low) \
+                or re.search(r"windows\s*update\s+(?:kholo|khol do|open karo|open kar do)$", low):
+            return Intent("tool", "check_windows_update", {"action": "open"}, name="windows_update")
+        online = bool(re.search(r"\b(?:online|now|scan|fresh|abhi)\b", raw.lower()))
+        return Intent("tool", "check_windows_update", {"action": "check", "online": online}, name="windows_update")
+
+    # ── Jarvis-style status report ("what's the update on my system?", "status report", "system ka haal batao")
+    SYS = r"(?:system|pc|laptop|computer|machine|device|setup)"
+    if re.match(r"^(?:so\s+|ok(?:ay)?\s+|and\s+)?(?:what'?s|what is|whats|any)\s+(?:the\s+)?(?:latest\s+|new\s+)?updates?"
+                r"(?:\s+(?:about|on|for|with|of)\s+(?:my\s+|the\s+|our\s+)?" + SYS + r")?$", low) \
+            or re.search(r"\b(?:status|sitrep)\s+(?:update|report|check)\b|^(?:give me\s+|show me\s+)?(?:a\s+|the\s+|my\s+)?"
+                         r"(?:quick\s+|daily\s+|morning\s+)?(?:briefing|status report|status update|sitrep)$", low) \
+            or re.search(r"\b" + SYS + r"\s+(?:update|report|briefing|health check|ka update|ki report)\b", low) \
+            or re.search(r"\bhow(?:'s| is)\s+(?:my\s+|the\s+)?" + SYS + r"\s+(?:doing|holding up|running)(?:\s+today)?$",
+                         low) \
+            or re.search(r"\b(?:kya|koi)\s+(?:naya\s+)?update\s+(?:hai|h)\b|\b" + SYS + r"\s+(?:ka|ki)\s+(?:haal|status|update|"
+                         r"report|halat)\b", low):
+        return Intent("tool", "status_report", {}, name="status_report")
 
     # ── Weather (before stats, since 'temperature' overlaps)
     wm = re.search(r"\b(weather|mausam|forecast|temperature (?:in|of|at)|barish)\b", low)
@@ -751,6 +806,14 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
             return Intent("tool", "open_file", {"filepath": last_files[idx - 1]}, name="open_result")
     if re.fullmatch(r"(?:yes\s+)?(?:open it|open that|open this|khol do|kholo|open kar do|use kholo|isse kholo)", low) and last_files:
         return Intent("tool", "open_file", {"filepath": last_files[0]}, name="open_result")
+    # Live 8 Dec: "open that txt file" after a picture was made — the newest file of THAT kind, not just the newest.
+    okm = re.fullmatch(r"(?:open|show|show me|khol|kholo)\s+(?:the\s+|that\s+|this\s+|my\s+)?(?:last\s+|new\s+|latest\s+|same\s+)?"
+                       + RECENT_KIND + r"(?:\s+file)?(?:\s+(?:again|now|you (?:just )?(?:saved|made|created|wrote)))?", low)         or re.fullmatch(r"(?:wo|woh|vo|voh|us|that|the)?\s*" + RECENT_KIND + r"(?:\s+file)?\s+"
+                        r"(?:kholo|khol do|khol|open karo|open kar do|dikhao)", low)
+    if okm and pipeline is not None:
+        path = recent_of_kind(pipeline, okm.group(1))
+        if path:
+            return Intent("tool", "open_file", {"filepath": path}, name="open_recent")
 
     # ── Questions about a document (live 7 Dec: "when is my MCAD exam according to akasha test notes?" went to the
     # LLM, which answered without opening the file). The file is read and the question answered from its text.
@@ -836,14 +899,24 @@ def match(message: str, pipeline=None) -> Optional[Intent]:
     # ── Compound: "open notepad and type/write …"
     cm2 = re.match(r"^(?:open|launch|start|khol|kholo)\s+(notepad|word|wordpad|vs ?code|code)\s+(?:and|aur|then)\s+"
                    r"(type|write|likho|likh)\s+(.+?)"
-                   r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in)\s+(?:the\s+|my\s+)?(desktop|documents|downloads))?"
+                   r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in|into)\s+(?:the\s+|my\s+)?(desktop|documents|downloads|pictures)(?:\s+folder)?)?"
                    r"(?:\s+(?:as|named)\s+['\"]?([\w\- .]+?)['\"]?)?)?$", t, re.IGNORECASE) \
         or re.match(r"^(?:write|type|likho)\s+(?!it\b|this\b|that\b)(.+?)\s+(?:in|on|into)\s+(notepad|word|wordpad)"
-                    r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in)\s+(?:the\s+|my\s+)?(desktop|documents|downloads))?"
+                    r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in|into)\s+(?:the\s+|my\s+)?(desktop|documents|downloads|pictures)(?:\s+folder)?)?"
                     r"(?:\s+(?:as|named)\s+['\"]?([\w\- .]+?)['\"]?)?)?$", t, re.IGNORECASE)
-    if cm2 and pipeline is not None:
-        g = cm2.groups()
-        if len(g) == 5:
+    # Live 8 Dec: "hey in notepad write brife about llama and save in downloads folder" went to the LLM, which
+    # saved a file without typing anything into Notepad.
+    cm3 = None if cm2 else re.match(
+        r"^(?:in|on|into|inside)\s+(?:the\s+)?(notepad|word|wordpad)\s+(?:write|type|likho|likh)\s+(.+?)"
+        r"(?:\s+(?:and|then|aur)\s+save\s+(?:it|this)?\s*(?:(?:on|to|in|into|at)\s+(?:the\s+|my\s+)?"
+        r"(desktop|documents|downloads|pictures)(?:\s+folder)?)?"
+        r"(?:\s+(?:as|named)\s+['\"]?([\w\- .]+?)['\"]?)?)?$", t, re.IGNORECASE)
+    if (cm2 or cm3) and pipeline is not None:
+        g = (cm2 or cm3).groups()
+        if cm3:
+            app, content, folder, fname = g
+            verb = "write"
+        elif len(g) == 5:
             app, verb, content, folder, fname = g
         else:
             content, app, folder, fname = g

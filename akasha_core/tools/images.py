@@ -27,7 +27,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
-from tools.base import tool, ToolResult
+from tools.base import tool, ToolResult, friendly_name, short_dir
 from tools.files import resolve_path, IMAGE_EXT
 
 GEN_FILES = ("model_index.json", "unet/diffusion_pytorch_model.fp16.safetensors",
@@ -344,7 +344,7 @@ def detect_objects(args, ctx):
     out = _new_path(f"{_slug(os.path.splitext(os.path.basename(path))[0])}_objects")
     _draw_boxes(img.copy(), clean).save(out)
     return ToolResult(True, f"Found {len(clean)}: {_count_summary(clean)}. I drew the boxes on a copy — "
-                            f"saved as {os.path.basename(out)} in {os.path.dirname(out)}.",
+                            f"saved as {os.path.basename(out)} in {short_dir(out)}.",
                       {"image": out, "path": out, "source": path, "objects": clean})
 
 
@@ -439,7 +439,7 @@ def generate_image(args, ctx):
     out = _new_path(time.strftime("akasha_%Y%m%d_%H%M%S_") + _slug(prompt, 30))
     img.save(out)
     return ToolResult(True, f"Here's your picture of “{prompt}” 🎨 (made offline in {time.time() - t0:.0f} s). "
-                            f"Saved as {os.path.basename(out)} in {os.path.dirname(out)}.",
+                            f"Saved as {os.path.basename(out)} in {short_dir(out)}.",
                       {"image": out, "path": out, "prompt": prompt, "seed": seed})
 
 
@@ -549,7 +549,7 @@ def edit_image(args, ctx):
     stem = _slug(os.path.splitext(os.path.basename(path))[0], 30) + "_" + _slug(style, 25)
     out = _new_path(stem)
     img.save(out)
-    return ToolResult(True, f"Done — redrew {os.path.basename(path)} as “{style}” in {time.time() - t0:.0f} s. "
-                            f"It's a new copy ({os.path.basename(out)} in {os.path.dirname(out)}); your original "
+    return ToolResult(True, f"Done — redrew {friendly_name(path)} as “{style}” in {time.time() - t0:.0f} s. "
+                            f"It's a new copy ({os.path.basename(out)} in {short_dir(out)}); your original "
                             f"is unchanged. Note: this redraws the whole picture in that style, it isn't a precise "
                             f"photo edit.", {"image": out, "path": out, "source": path, "prompt": prompt})

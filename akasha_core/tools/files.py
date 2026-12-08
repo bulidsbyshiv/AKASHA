@@ -13,7 +13,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
-from tools.base import tool, ToolResult, SAFE, CONFIRM
+from tools.base import tool, ToolResult, SAFE, CONFIRM, friendly_name, short_dir
 from tools.winapi import IS_WINDOWS, run_ps, window_snapshot, focus_later
 
 SKIP_DIRS = {"appdata", "node_modules", ".git", "__pycache__", ".venv", "venv", "site-packages",
@@ -178,8 +178,9 @@ def open_path(path: str, before: dict = None) -> ToolResult:
     os.startfile(path)
     name = os.path.basename(path.rstrip("\\/")) or path
     focus_later([name.lower(), os.path.splitext(name)[0].lower()], before)
-    kind = "folder" if os.path.isdir(path) else "file"
-    return ToolResult(True, f"Opened the {kind} {name} ({path}).", {"path": path})
+    if os.path.isdir(path):
+        return ToolResult(True, f"Opened the {friendly_name(path)} folder.", {"path": path})
+    return ToolResult(True, f"Opened {friendly_name(path)} (from {short_dir(path)}).", {"path": path})
 
 
 def _remember(ctx, paths):
@@ -417,7 +418,7 @@ def save_file(args, ctx):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(args.get("content", ""))
-    return ToolResult(True, f"Saved {os.path.basename(path)} to {os.path.dirname(path)}.", {"path": path})
+    return ToolResult(True, f"Saved {os.path.basename(path)} in {short_dir(path)}.", {"path": path})
 
 
 def _delete_summary(a: dict) -> str:
@@ -472,4 +473,5 @@ def list_folder(args, ctx):
 def create_folder(args, ctx):
     path = _save_target(args.get("folder", ""))
     os.makedirs(path, exist_ok=True)
-    return ToolResult(True, f"Created folder {path}.", {"path": path})
+    return ToolResult(True, f"Created the folder {os.path.basename(path.rstrip(chr(92) + '/'))} in {short_dir(path)}.",
+                      {"path": path})

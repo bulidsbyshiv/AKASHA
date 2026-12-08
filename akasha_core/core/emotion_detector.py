@@ -59,6 +59,7 @@ LEXICON = {
         "toot": 0.6, "haar": 0.6,
         "feel low": 1.3, "feeling low": 1.3, "feeling down": 1.3, "not okay": 1.2,
         "give up": 1.0, "mann nahi": 1.0, "dil toot": 1.6, "rona aa raha": 1.6,
+        "mood off": 1.4, "mood kharab": 1.4, "mood is off": 1.3, "mood kharaab": 1.4, "dil nahi lag": 1.3,
         "दुख": 1.3, "दुखी": 1.3, "उदास": 1.3, "रोना": 1.2, "अकेला": 1.2, "दर्द": 1.0,
         "😢": 1.3, "😭": 1.5, "😞": 1.1, "😔": 1.1, "💔": 1.4, "🥺": 0.8, "☹️": 1.0,
     },
