@@ -84,6 +84,15 @@ CREATOR_KEYWORDS = ["who made you", "who built you", "who created you", "who is 
 ADMIN_LOGIN_RE = re.compile(r"^(?:admin login|login as admin|sudo|god mode|i am (?:your )?creator|"
                             r"i'?m (?:your )?creator|i am the creator|i am shivansh|i'?m shivansh|main shivansh hoon)"
                             r"(?:[\s:,-]+(.+))?$", re.IGNORECASE)
+# "admin login with password" / "admin login with face" pick the method; they are not the password itself
+LOGIN_WITH_PASSWORD_RE = re.compile(r"^(?:with|using|by|via)?\s*(?:the\s+|my\s+)?(?:admin\s+)?password$", re.IGNORECASE)
+LOGIN_WITH_FACE_RE = re.compile(r"^(?:with|using|by|via)?\s*(?:the\s+|my\s+)?(?:face(?:\s*(?:id|unlock|lock))?|windows hello|"
+                                r"hello|fingerprint|camera|chehra)$", re.IGNORECASE)
+# "who am I?" / "can you see me?" — answered from what the webcam really sees (v2.6), never guessed by the model
+WHO_AM_I_RE = re.compile(r"^(?:(?:hey|hi|ok|okay|akasha)[\s,]+)*(?:who am i|do you (?:know|recogni[sz]e) me|can you see me|"
+                         r"who(?:'s| is) (?:in front of|at|near) (?:you|the camera|the screen|the pc|the laptop)|"
+                         r"who do you see|who(?:'s| is) here|mujhe pehchan\w*|kya (?:tum|aap) mujhe (?:dekh|pehchan)\w*"
+                         r"(?: (?:sakti|sakte) (?:ho|hain))?|main kaun (?:hoon|hu|hun))\s*[?.!]*$", re.IGNORECASE)
 ADMIN_LOGOUT_RE = re.compile(r"^(?:admin logout|logout admin|exit admin|lock admin|exit god mode)$", re.IGNORECASE)
 # Live 8 Dec: "i want to change the admin's password" → the LLM said "What should the new one be?", the user typed a
 # new password into the chat (so it went to the model and into the chat history) and got "Password changed" — nothing
@@ -232,6 +241,12 @@ class AKASHAPipeline:
         self.browser = ""                      # browser the user asked for last ("brave")
         self.last_lang = "english"
         self.speak = None                      # set by the voice assistant: speak(text)
+        self.faces_here = {}                   # webcam (v2.6): person id → {"name", "role", "since"}
+        self.face_seen_t = 0.0                 # last word from the camera process (0 = camera off)
+        self.face_greeted = {}                 # person id → when AKASHA last said hello
+        self.face_scores = {}                  # person id → how closely the camera matched them (SFace cosine)
+        self.admin_via = ""                    # "face" / "password": how admin mode was switched on
+        self.face_admin_left_t = None          # when the owner left the camera while face-unlocked admin was on
         self._lock = threading.RLock()         # voice + text can arrive at the same time
         self.is_first_message = True
 
@@ -240,6 +255,8 @@ class AKASHAPipeline:
     # ── State helpers ────────────────────────────────────────────────────────
     @property
     def is_admin(self) -> bool:
+        if self.admin_via == "face" and self.admin.active:
+            self._check_face_admin()
         return self.admin.check()
 
     @is_admin.setter
@@ -252,6 +269,7 @@ class AKASHAPipeline:
         self.events.append(event)
 
     def events_since(self, ts: float) -> list:
+        _ = self.is_admin                     # the UI polls every 2 s: face-unlocked admin locks on time
         return [e for e in list(self.events) if e.get("ts", 0) > ts]
 
     def confirmation_prompt(self, pend) -> str:
@@ -338,29 +356,53 @@ class AKASHAPipeline:
         if m:
             if self.is_admin:
                 return self._reply("Already in admin mode, boss. 😎", message, source, "akasha-admin")
-            inline = m.group(1)
-            if inline and message.lower().startswith(("admin login", "sudo", "login as admin", "god mode")):
+            inline = (m.group(1) or "").strip()
+            want_pw = bool(inline and LOGIN_WITH_PASSWORD_RE.match(inline))
+            with_face = bool(inline and LOGIN_WITH_FACE_RE.match(inline))
+            if inline and not (want_pw or with_face) and \
+                    message.lower().startswith(("admin login", "sudo", "login as admin", "god mode")):
                 return self._finish_password(inline, source, redact_user=True)
+            if not want_pw and config.FACE_UNLOCKS_ADMIN:          # the owner's face in view = admin (v2.6)
+                hit = self._owner_in_view(config.FACE_ADMIN_MATCH)
+                if hit:
+                    return self._reply(self._face_admin_on(*hit, source=source), message, source, "akasha-admin")
             if not auth.is_configured():
                 return self._reply("Admin mode isn't set up on this PC yet — no admin password exists. "
                                    "Run:  python scripts/set_admin_password.py  (or answer Y when the launcher asks).",
                                    message, source, "akasha-admin")
             self.admin.awaiting_password = True
-            return self._reply("Prove it. What's the admin password?", message, source, "akasha-admin")
+            ask = "Prove it. What's the admin password?"
+            if not want_pw and (with_face or config.FACE_UNLOCKS_ADMIN):
+                if not config.FACE_UNLOCKS_ADMIN:
+                    ask = "Face unlock is switched off (FACE_UNLOCKS_ADMIN), so: what's the admin password?"
+                elif self.faces_present() is None:
+                    ask = ("My camera is off, so I can't check your face. Switch Gestures on and say 'admin login' "
+                           "again — or type the admin password.")
+                else:
+                    ask = ("I can't see the owner's face clearly enough to unlock admin mode. Look at the camera and "
+                           "say 'admin login' again — or type the admin password.")
+            return self._reply(ask, message, source, "akasha-admin")
         if ADMIN_LOGOUT_RE.match(message.strip()):
             self.admin.logout()
+            self.admin_via = ""
             audit("admin_logout", user=self.user_id)
             return self._reply("Admin mode off. Back to normal.", message, source, "akasha-admin")
         if PW_CHANGE_RE.search(message) and len(message) <= 120 and not PW_OTHER_RE.search(message):
             return self._start_pw_change(message, source)
         if ADMIN_STATUS_RE.search(message) and len(message) <= 120:
-            if self.is_admin:
+            if self.is_admin and self.admin_via == "face":
+                text = ("Yes — admin mode is ON: I recognised the owner's face on the camera. It locks when the owner "
+                        f"is away from the camera for {config.FACE_ADMIN_AWAY_S} s, or after "
+                        f"{config.ADMIN_SESSION_MINUTES} minutes without activity.")
+            elif self.is_admin:
                 text = "Yes — admin mode is ON in this session: the admin password was entered. It locks itself after " \
                        f"{config.ADMIN_SESSION_MINUTES} minutes without activity."
             else:
-                text = ("No — admin mode is OFF. Picking a profile doesn't prove who you are; only the admin password "
-                        "does. Say 'admin login' and type it to switch admin mode on.")
+                text = ("No — admin mode is OFF. Picking a profile doesn't prove who you are. Say 'admin login': if "
+                        "the camera sees the owner's face I'll unlock it, otherwise I'll ask for the admin password.")
             return self._reply(text, message, source, "akasha-admin", tier="fast")
+        if WHO_AM_I_RE.match(message.strip()):
+            return self._reply(self.who_is_here(), message, source, "akasha-camera", tier="fast")
 
         # 3. Pending yes/no confirmation
         if self.pending:
@@ -657,12 +699,12 @@ class AKASHAPipeline:
     def _resolve_pending(self, yes: bool, message: str, source: str) -> dict:
         pend, self.pending = self.pending, None
         if not yes:
-            audit("tool_cancelled", user=self.user_id, detail=pend.summary)
+            audit("tool_cancelled", user=self.user_id, detail=pend.summary, source=source)
             text = "Theek hai, cancel kar diya." if self.last_lang == "hindi" else "Okay, cancelled. Nothing was done."
             return self._reply(text, message, source, "akasha-agent", tier="fast")
         ctx = ToolContext(user_id=self.user_id, is_admin=self.is_admin, pipeline=self, emit=self.emit)
         res = tools.execute(pend.tool_name, pend.args, ctx)
-        audit("tool_executed_after_confirm", user=self.user_id, detail=pend.summary, ok=res.ok)
+        audit("tool_executed_after_confirm", user=self.user_id, detail=pend.summary, ok=res.ok, source=source)
         self._after_tool(pend.tool_name, pend.args, res.ok, res.data)
         text = res.output
         if pend.tool_name in ("run_command", "execute_python") and res.ok and self.use_real and self.llm.available():
@@ -675,6 +717,103 @@ class AKASHAPipeline:
         return self._reply(text, message, source, "akasha-agent", tier="fast",
                            actions=[{"tool": pend.tool_name, "ok": res.ok, "confirmed": True}])
 
+    # ── Gestures (v2.5) ──────────────────────────────────────────────────────
+    # gesture/gesture_server.py decides WHEN a gesture fired (hold, cooldown, arming: gesture/gesture_logic.py) and
+    # POSTs it to /gesture. What it DOES is decided here, through the same tool registry, policy and audit log as
+    # typed and spoken commands. The camera process never presses keys itself.
+    GESTURE_ACTIONS = ("stop", "yes", "no", "wake", "next", "previous", "arm", "disarm")
+    GESTURE_SAID = {"yes": "👍 (gesture: yes)", "no": "👎 (gesture: no)"}
+
+    def gesture(self, action: str, gesture: str = "", confidence: float = 0.0) -> dict:
+        """One fired gesture. Returns {"ok", "action", "text", "actions", "pending"}; also emits an event for the UI."""
+        action = (action or "").strip().lower()
+        conf = round(float(confidence or 0.0), 2)
+        if action not in self.GESTURE_ACTIONS:
+            audit("gesture_unknown", user=self.user_id, detail=action[:40], gesture=gesture, source="gesture")
+            return {"ok": False, "action": action, "text": f"Unknown gesture action '{action[:40]}'.",
+                    "actions": [], "pending": self.pending is not None}
+        audit("gesture", user=self.user_id, detail=action, gesture=gesture, confidence=conf, source="gesture")
+        print(f"  [Gesture] {gesture or '?'} → {action} ({conf})")
+
+        if action == "stop":                       # no lock: it must work while a long reply is still being made
+            try:
+                from tools.winapi import stop_audio
+                was = stop_audio()
+            except Exception:
+                was = False
+            return self._gesture_done(action, gesture, True, "Stopped speaking." if was else "Stop — I wasn't speaking.")
+        if action in ("arm", "disarm"):
+            text = ("Swipe mode on: swipe ← for next, → for previous. ✊ or 20 s without a swipe turns it off."
+                    if action == "arm" else "Swipe mode off.")
+            return self._gesture_done(action, gesture, True, text)
+        if action == "wake":
+            try:
+                from voice.assistant import get_assistant
+                va = get_assistant()
+                if va.running:
+                    va.followup_until = time.time() + config.FOLLOWUP_WINDOW
+                    return self._gesture_done(action, gesture, True, "Listening — speak now, no wake word needed.")
+            except Exception as e:
+                print(f"  [Gesture] wake failed: {e}")
+            return self._gesture_done(action, gesture, False, "Akashvani mode is off, so I can't listen yet.")
+
+        if not self._lock.acquire(timeout=3):      # a reply is still being made
+            return self._gesture_done(action, gesture, False, "I'm still busy with your last request — try again.")
+        try:
+            if action in ("next", "previous"):
+                return self._gesture_keys(action, gesture)
+            return self._gesture_yes_no(action == "yes", gesture)
+        finally:
+            self._lock.release()
+
+    def _gesture_keys(self, action: str, gesture: str) -> dict:
+        try:
+            from tools.winapi import active_window_title, is_akasha_window, is_overlay_window
+            title = active_window_title()
+        except Exception:
+            title, is_akasha_window, is_overlay_window = "", (lambda t: False), (lambda t: False)
+        if title and is_akasha_window(title):
+            return self._gesture_done(action, gesture, False,
+                                      "AKASHA's own window is in front — click your slides or video first, then swipe.")
+        if title and is_overlay_window(title):
+            return self._gesture_done(action, gesture, False,
+                                      f"{title.strip()} is in front — click your slides or video once (the recording "
+                                      f"keeps going), then swipe.")
+        text, acts = self._run_tool("press_keys", {"keys": "right" if action == "next" else "left"})
+        ok = bool(acts and acts[0].get("ok"))
+        where = f" in {title[:60]}" if title else ""
+        return self._gesture_done(action, gesture, ok, (("Next ▸" if action == "next" else "◂ Previous") + where)
+                                  if ok else text, acts)
+
+    def _gesture_yes_no(self, yes: bool, gesture: str) -> dict:
+        action = "yes" if yes else "no"
+        if self.admin.awaiting_password or self.pw_change is not None:
+            return self._gesture_done(action, gesture, False, "I'm waiting for a password — a gesture can't answer that.")
+        p = self.pending
+        if p and p.expired(config.CONFIRM_TIMEOUT):
+            self.pending = p = None
+        if not p:
+            return self._gesture_done(action, gesture, False, "There's nothing waiting for a yes or no.")
+        if yes:
+            ok, why = policy.gesture_can_approve(tools.REGISTRY.get(p.tool_name), p.args, self.is_admin)
+            if not ok:
+                audit("gesture_approval_refused", user=self.user_id, detail=p.summary, reason=why, source="gesture")
+                return self._gesture_done(action, gesture, False,
+                                          f"A thumbs-up can't approve that: {why}. Say or type 'yes' if you mean it "
+                                          f"— it's still waiting. (👎 cancels it.)",
+                                          [{"tool": p.tool_name, "ok": False, "denied": True, "reason": why}])
+        res = self._resolve_pending(yes, self.GESTURE_SAID[action], "gesture")
+        return {"ok": True, "action": action, "gesture": gesture, "text": res["response"],
+                "actions": res.get("actions") or [], "pending": self.pending is not None, "replied": True}
+
+    def _gesture_done(self, action: str, gesture: str, ok: bool, text: str, actions: list = None) -> dict:
+        keep = ("tool", "ok", "denied", "reason", "risk", "confirmed")
+        acts = [{k: a[k] for k in keep if k in a} for a in (actions or [])]
+        self.emit({"kind": "gesture", "action": action, "gesture": gesture, "ok": ok, "text": text,
+                   "actions": acts, "pending": self.pending is not None})
+        return {"ok": ok, "action": action, "gesture": gesture, "text": text, "actions": acts,
+                "pending": self.pending is not None, "replied": False}
+
     # ── Admin ────────────────────────────────────────────────────────────────
     def _finish_password(self, password: str, source: str, redact_user: bool = True) -> dict:
         if password.strip().lower() in ("cancel", "nevermind", "never mind", "chhodo"):
@@ -684,6 +823,7 @@ class AKASHAPipeline:
         self.admin.awaiting_password = False
         if ok:
             self.admin.login()
+            self.admin_via = "password"
             text = ("Pehchaan liya boss! 😎 Admin mode ON. Bolo kya scene hai — full access hai aapko. "
                     "(30 min inactive raha toh auto-lock.)")
         else:
@@ -691,6 +831,136 @@ class AKASHAPipeline:
             if "attempt(s) left" in msg:
                 self.admin.awaiting_password = True
         return self._reply(text, "[admin password — redacted]", source, "akasha-admin")
+
+    # ── Faces (v2.6): the webcam says who is here. It changes how AKASHA says hello, never admin mode ──
+    def _face_info(self, pid: str, now: float) -> dict:
+        from core import faces
+        p = faces.get(pid) if pid and pid != "unknown" else {}
+        if not p:
+            return {"name": "", "role": "unknown", "since": now}
+        name = p.get("nickname") or p["name"]
+        if p.get("role") == "owner" and p.get("user_id") == self.user_id:
+            name = self.memory.get_nickname() or name          # Settings → Nickname wins ("Shivu")
+        return {"name": name, "role": p.get("role", "team"), "since": now}
+
+    def _face_greeting(self, info: dict) -> str:
+        import random
+        n, h = info["name"], time.localtime().tm_hour
+        part = "Good morning" if h < 12 else "Good afternoon" if h < 17 else "Good evening"
+        if info["role"] == "owner":
+            lines = [f"Oh, {n}! 👋 Good to see you.", f"Hey {n}, welcome back! 😊", f"Arre {n}! 👋 Aa gaye aap.",
+                     f"{part}, {n}! 👋 I'm here whenever you need me."]
+        else:
+            lines = [f"Hi {n}! 👋 Good to see you.", f"Hey {n}! 👋 Welcome.", f"Oh, it's {n}! 👋 {part}!"]
+        return random.choice(lines)
+
+    def _owner_in_view(self, min_score: float = 0.0):
+        """(id, info, score) of the owner if the camera sees them now (matched at least min_score), else None."""
+        for pid, info in (self.faces_present() or {}).items():
+            score = self.face_scores.get(pid, 0.0)
+            if info.get("role") == "owner" and score >= min_score and score > 0:
+                return pid, info, score
+        return None
+
+    def _face_admin_on(self, pid: str, info: dict, score: float, source: str = "camera") -> str:
+        """The owner's face switched admin mode on (the user's choice, 8 Dec). A photo of the owner could do the same,
+        so: owner face only, a stricter match than for hello, audited, and it locks when they leave the camera."""
+        self.admin.login()
+        self.admin_via = "face"
+        self.face_admin_left_t = None
+        audit("admin_login_ok", user=self.user_id, detail=f"face: {info.get('name', '')}", score=f"{score:.2f}",
+              source=source)
+        return (f"I recognised your face, {info.get('name') or 'boss'} — admin mode ON. 😎 It locks when you're away "
+                f"from the camera for {config.FACE_ADMIN_AWAY_S} s.")
+
+    def _check_face_admin(self):
+        """Face-unlocked admin mode locks once the owner has been out of the camera's view for FACE_ADMIN_AWAY_S."""
+        now = time.time()
+        if self._owner_in_view():
+            self.face_admin_left_t = None
+            return
+        if self.face_admin_left_t is None:
+            self.face_admin_left_t = now
+            return
+        if now - self.face_admin_left_t > config.FACE_ADMIN_AWAY_S:
+            self.admin.logout()
+            self.admin_via, self.face_admin_left_t = "", None
+            audit("admin_logout", user=self.user_id, detail="face: the owner left the camera")
+            self.emit({"kind": "face", "action": "admin_off", "admin": False,
+                       "text": "Admin mode off — you left the camera. 🔒"})
+
+    def faces_present(self):
+        """{person id: info} of who the webcam sees now, or None if the camera is off / silent."""
+        if not self.face_seen_t or time.time() - self.face_seen_t > config.FACE_STALE_S:
+            return None
+        return dict(self.faces_here)
+
+    def face_event(self, event: str, ids: list = None, greet: bool = True, scores: dict = None) -> dict:
+        """From the camera process (gesture_server.py): "arrived" / "left" (ids = [that person]), "here" (a
+        heartbeat every few seconds, ids = everyone in view) or "off" (camera switched off). scores = how closely
+        each id matched (SFace cosine); the owner's face switches admin mode on at FACE_ADMIN_MATCH or better."""
+        now = time.time()
+        ids = [str(i)[:40] for i in (ids or []) if i][:10]
+        for pid, sc in (scores or {}).items():
+            try:
+                self.face_scores[str(pid)[:40]] = max(0.0, min(1.0, float(sc)))
+            except (TypeError, ValueError):
+                pass
+        if event == "off":
+            self.faces_here, self.face_seen_t = {}, 0.0
+            self.emit({"kind": "face", "action": "off"})
+            _ = self.is_admin
+            return {"ok": True, "text": ""}
+        self.face_seen_t = now
+        if event == "here":
+            self.faces_here = {pid: self.faces_here.get(pid) or self._face_info(pid, now) for pid in ids}
+            _ = self.is_admin
+            return {"ok": True, "text": ""}
+        pid = ids[0] if ids else ""
+        if not pid:
+            return {"ok": False, "text": "No face id."}
+        if event == "left":
+            self.faces_here.pop(pid, None)
+            self.emit({"kind": "face", "action": "left", "id": pid})
+            _ = self.is_admin                              # starts the owner-away timer for face-unlocked admin
+            return {"ok": True, "text": ""}
+        if event != "arrived":
+            return {"ok": False, "text": f"Unknown face event {event!r}."}
+        info = self._face_info(pid, now)
+        self.faces_here[pid] = info
+        text = ""
+        if info["role"] != "unknown" and greet and now - self.face_greeted.get(pid, 0.0) > config.FACE_GREET_GAP_S:
+            self.face_greeted[pid] = now
+            text = self._face_greeting(info)
+        score = self.face_scores.get(pid, 0.0)
+        if (info["role"] == "owner" and config.FACE_UNLOCKS_ADMIN and score >= config.FACE_ADMIN_MATCH
+                and not self.admin.check() and not self.admin.awaiting_password and self.pw_change is None):
+            self._face_admin_on(pid, info, score)
+            text = (text + " " if text else "") + "Admin mode ON — I recognised your face. 😎"
+        self.emit({"kind": "face", "action": "arrived", "id": pid, "name": info["name"], "role": info["role"],
+                   "text": text, "admin": self.admin.check()})
+        return {"ok": True, "text": text, "name": info["name"], "role": info["role"], "admin": self.admin.check()}
+
+    def who_is_here(self) -> str:
+        here = self.faces_present()
+        if self.is_admin:
+            login = "admin mode is ON (" + ("your face unlocked it" if self.admin_via == "face" else
+                                            "the admin password was entered") + ")."
+        else:
+            login = "admin mode is OFF — say 'admin login' while I can see the owner's face, or use the password."
+        if here is None:
+            return ("My camera is off, so I can't see anyone right now. Switch Gestures on and I'll recognise the "
+                    "faces I know.")
+        known = [i for i in here.values() if i["role"] != "unknown"]
+        if not known:
+            if here:
+                return ("I can see someone, but I don't know this face yet. The admin can add it in ⚙ Settings → "
+                        "Faces.")
+            return "Nobody is in front of the camera right now."
+        names = [f"{i['name']} (the owner)" if i["role"] == "owner" else i["name"] for i in known]
+        who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        extra = " — and someone I don't know yet" if any(i["role"] == "unknown" for i in here.values()) else ""
+        return f"I can see {who}{extra}. 👋 {login[0].upper()}{login[1:]}"
 
     # ── Changing the admin password (typed only, masked, never stored) ──────
     def _start_pw_change(self, message: str, source: str) -> dict:
@@ -750,6 +1020,7 @@ class AKASHAPipeline:
                                        "akasha-admin", tier="fast")
                 self.pw_change = None
                 self.admin.logout()
+                self.admin_via = ""
                 audit("admin_password_changed", user=self.user_id)
                 text = ("Admin password changed ✅ (only its hash is stored). Admin mode is off now — log in again "
                         "with the new password: say 'admin login'.")
@@ -966,11 +1237,11 @@ class AKASHAPipeline:
             self.memory.store(f"User said: {user_msg[:160]}", "conversation")
             self.memory.store(f"AKASHA replied: {text[:160]}", "conversation")
         self._save(user_msg, text, emotion, model, source)
-        if source == "handsfree":       # typed/🎤 turns are already on screen; hands-free ones aren't
+        if source in ("handsfree", "gesture"):     # typed/🎤 turns are already on screen; these aren't
             imgs = [a["data"]["image"] for a in (actions or []) if a.get("ok") and (a.get("data") or {}).get("image")]
             keep = ("tool", "ok", "denied", "reason", "ms", "risk", "confirmed")
             acts = [{k: a[k] for k in keep if k in a} for a in (actions or [])]
-            self.emit({"kind": "voice", "user": user_msg, "text": text, "emotion": emotion, "images": imgs,
+            self.emit({"kind": "voice" if source == "handsfree" else "gesture_reply", "user": user_msg, "text": text, "emotion": emotion, "images": imgs,
                        "actions": acts, "tier": tier, "model": model, "pending": self.pending is not None,
                        "memories": [m[:200] for m in getattr(self, "_turn_memories", [])]})
         print(f"\n  AKASHA: {text}\n{'─' * 55}\n")

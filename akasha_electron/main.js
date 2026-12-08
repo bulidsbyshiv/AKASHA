@@ -189,6 +189,13 @@ function findPython() {
   return 'python';
 }
 
+// v2.5: the main window has its own gesture switch, so camera events go to both windows.
+function sendGesture(channel, ...args) {
+  for (const w of [mainWindow, gestureWindow]) {
+    if (w && !w.isDestroyed()) w.webContents.send(channel, ...args);
+  }
+}
+
 function startGestureServer(cameraIndex = -1) {
   if (gestureProcess) return;   // already running
 
@@ -205,7 +212,7 @@ function startGestureServer(cameraIndex = -1) {
   gestureProcess = spawn(python, args, {
     stdio: ['ignore', 'pipe', 'pipe'],
     // Ensure Python output isn't buffered
-    env: { ...process.env, PYTHONUNBUFFERED: '1' },
+    env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
   });
 
   // Watch stdout for [READY] signal from gesture_server.py
@@ -217,9 +224,7 @@ function startGestureServer(cameraIndex = -1) {
     if (!readySent && text.includes('[READY]')) {
       readySent = true;
       // Tell the UI it can now open the WebSocket
-      if (gestureWindow && !gestureWindow.isDestroyed()) {
-        gestureWindow.webContents.send('gesture-server-ready');
-      }
+      sendGesture('gesture-server-ready');
     }
   });
 
@@ -228,18 +233,14 @@ function startGestureServer(cameraIndex = -1) {
     // MediaPipe logs a lot to stderr — only show MISSING / ERROR lines
     if (text.includes('MISSING') || text.includes('ERROR') || text.includes('Error')) {
       console.error('[gesture-py ERR]', text);
-      if (gestureWindow && !gestureWindow.isDestroyed()) {
-        gestureWindow.webContents.send('gesture-error', text);
-      }
+      sendGesture('gesture-error', text);
     }
   });
 
   gestureProcess.on('close', code => {
     console.log(`[gesture] process exited (${code})`);
     gestureProcess = null;
-    if (gestureWindow && !gestureWindow.isDestroyed()) {
-      gestureWindow.webContents.send('gesture-camera-status', false);
-    }
+    sendGesture('gesture-camera-status', false);
   });
 }
 
@@ -272,7 +273,11 @@ function stopGestureServer() {
 
 // Toggle camera on/off — called by the 📷 button in gesture_panel.html
 // opts: { cameraIndex?: number }  (optional, from device picker)
+// opts.on: true / false switches explicitly (main window); without it, it toggles (gesture panel).
 ipcMain.handle('toggle-gesture-camera', (_, opts = {}) => {
+  opts = opts || {};
+  if (opts.on === true && gestureProcess) return { running: true };
+  if (opts.on === false && !gestureProcess) return { running: false };
   if (gestureProcess) {
     stopGestureServer();
     return { running: false };

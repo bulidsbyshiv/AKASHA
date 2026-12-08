@@ -827,6 +827,7 @@
       from { opacity: 0; transform: translateY(12px); }
       to   { opacity: 1; transform: translateY(0); }
     }
+      .g-emoji { font-size: 34px; line-height: 64px; text-align: center; filter: saturate(.9); }
   </style>
 </head>
 <body>
@@ -961,12 +962,12 @@
       </div>
     </div>
 
-    <!-- ENROLLMENT BANNER (shown when no admin face is registered) -->
+    <!-- FACES BANNER (shown when the face models are missing or nobody has been added yet) -->
     <div id="enroll-banner">
-      <span class="eb-icon">⚠️</span>
-      <span class="eb-text">
-        No admin face registered yet.
-        Run <span class="eb-cmd">python scripts/enroll_admin.py</span> to set up face recognition.
+      <span class="eb-icon">👤</span>
+      <span class="eb-text" id="enroll-text">
+        No faces added yet. Add yours and your team's in AKASHA's <span class="eb-cmd">⚙ Settings → Faces</span>
+        (admin only). Your own face ("This is me") also switches admin mode on; team faces get a hello.
       </span>
     </div>
 
@@ -1003,8 +1004,8 @@
         </div>
         <div class="g-info">
           <div class="g-name">Open Palm</div>
-          <div class="g-action">Open / Show AKASHA</div>
-          <div class="g-shortkey">✋ 5 fingers</div>
+          <div class="g-action">Stop speaking</div>
+          <div class="g-shortkey">✋ hold ½ s</div>
         </div>
       </div>
 
@@ -1024,8 +1025,8 @@
         </div>
         <div class="g-info">
           <div class="g-name">Fist</div>
-          <div class="g-action">Close / Hide Window</div>
-          <div class="g-shortkey">✊ closed hand</div>
+          <div class="g-action">Swipe mode off</div>
+          <div class="g-shortkey">✊ in swipe mode</div>
         </div>
       </div>
 
@@ -1045,8 +1046,8 @@
         </div>
         <div class="g-info">
           <div class="g-name">Swipe Left</div>
-          <div class="g-action">Previous Tab</div>
-          <div class="g-shortkey">← quick flick</div>
+          <div class="g-action">Next slide / video</div>
+          <div class="g-shortkey">✌ first, then ←</div>
         </div>
       </div>
 
@@ -1065,37 +1066,23 @@
         </div>
         <div class="g-info">
           <div class="g-name">Swipe Right</div>
-          <div class="g-action">Next Tab</div>
-          <div class="g-shortkey">→ quick flick</div>
+          <div class="g-action">Previous slide</div>
+          <div class="g-shortkey">✌ first, then →</div>
         </div>
       </div>
 
       <!-- 5. Index Point Up -->
-      <div class="g-card" data-gesture="Point Up">
-        <div class="g-hand">
-          <svg class="anim-point" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- curled fingers -->
-            <path d="M22 40 C20 38 19 33 19 30 L19 26 C19 24 20.5 23 22 24 L24 26" stroke="#7A7068" stroke-width="1.4" stroke-linecap="round"/>
-            <path d="M36 40 C38 38 39 33 39 30 L39 26 C39 24 37.5 23 36 24 L34 26" stroke="#7A7068" stroke-width="1.4" stroke-linecap="round"/>
-            <path d="M40 36 C42 34 44 32 44 30 C44 28 43 27 41 27" stroke="#7A7068" stroke-width="1.4" stroke-linecap="round"/>
-            <!-- index finger -->
-            <path d="M29 42 L29 12" stroke="#FF8C40" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="29" cy="11" r="2" fill="#FFD060"/>
-            <!-- palm -->
-            <path d="M22 40 L22 44 C22 48 25 50 29 50 C33 50 36 48 36 44 L36 40" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
-            <!-- up arrow -->
-            <path d="M29 8 L25 13 M29 8 L33 13" stroke="#FFD060" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
-          </svg>
-        </div>
+      <div class="g-card" data-gesture="I Love You">
+        <div class="g-hand"><div class="g-emoji">🤟</div></div>
         <div class="g-info">
-          <div class="g-name">Point Up</div>
-          <div class="g-action">Scroll to Top</div>
-          <div class="g-shortkey">☝️ index finger</div>
+          <div class="g-name">I-Love-You</div>
+          <div class="g-action">Listen (Akashvani)</div>
+          <div class="g-shortkey">🤟 hold ½ s</div>
         </div>
       </div>
 
       <!-- 6. Two Fingers Scroll -->
-      <div class="g-card" data-gesture="Two Finger Scroll">
+      <div class="g-card" data-gesture="Victory">
         <div class="g-hand">
           <svg class="anim-scroll" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
             <!-- curled ring + pinky -->
@@ -1115,55 +1102,29 @@
           </svg>
         </div>
         <div class="g-info">
-          <div class="g-name">Two Fingers</div>
-          <div class="g-action">Scroll Up / Down</div>
-          <div class="g-shortkey">✌️ move vertical</div>
+          <div class="g-name">Victory</div>
+          <div class="g-action">Swipe mode on (20 s)</div>
+          <div class="g-shortkey">✌ hold ½ s</div>
         </div>
       </div>
 
       <!-- 7. Pinch In (Minimize) -->
-      <div class="g-card" data-gesture="Pinch In">
-        <div class="g-hand">
-          <svg class="anim-pinch-i" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- thumb -->
-            <path d="M18 22 C16 20 15 17 17 14 C19 12 22 12 24 14 L32 28" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
-            <!-- index -->
-            <path d="M46 18 C48 16 50 15 50 12 C50 10 48 8 46 10 L32 28" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
-            <!-- pinch point glow -->
-            <circle cx="32" cy="28" r="5" stroke="#FFD060" stroke-width="1" fill="none" opacity="0.6"/>
-            <circle cx="32" cy="28" r="2" fill="#FFD060" opacity="0.8"/>
-            <!-- converging arrows -->
-            <path d="M12 38 L20 32" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
-            <path d="M52 38 L44 32" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
-          </svg>
-        </div>
+      <div class="g-card" data-gesture="Thumbs Down">
+        <div class="g-hand"><div class="g-emoji">👎</div></div>
         <div class="g-info">
-          <div class="g-name">Pinch In</div>
-          <div class="g-action">Minimize Window</div>
-          <div class="g-shortkey">🤏 close together</div>
+          <div class="g-name">Thumbs Down</div>
+          <div class="g-action">No / cancel</div>
+          <div class="g-shortkey">👎 hold ½ s</div>
         </div>
       </div>
 
       <!-- 8. Pinch Out (Maximize) -->
-      <div class="g-card" data-gesture="Pinch Out">
-        <div class="g-hand">
-          <svg class="anim-pinch-o" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- thumb going left-up -->
-            <path d="M32 32 L18 16 C16 14 14 12 15 10 C16 8 19 8 21 10" stroke="#E05A00" stroke-width="1.6" stroke-linecap="round"/>
-            <!-- index going right-up -->
-            <path d="M32 32 L46 16 C48 14 50 12 50 10 C50 8 48 7 46 9" stroke="#FF8C40" stroke-width="1.6" stroke-linecap="round"/>
-            <!-- center -->
-            <circle cx="32" cy="32" r="3" stroke="#FFD060" stroke-width="1" fill="rgba(255,208,96,0.15)" opacity="0.8"/>
-            <!-- expanding arrows -->
-            <path d="M8 50 L18 40" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
-            <path d="M56 50 L46 40" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.5" stroke-dasharray="2 2"/>
-            <path d="M8 16 L18 26" stroke="#FFD060" stroke-width="1.2" stroke-linecap="round" opacity="0.4" stroke-dasharray="2 2"/>
-          </svg>
-        </div>
+      <div class="g-card" data-gesture="Thumbs Up">
+        <div class="g-hand"><div class="g-emoji">👍</div></div>
         <div class="g-info">
-          <div class="g-name">Pinch Out</div>
-          <div class="g-action">Maximize Window</div>
-          <div class="g-shortkey">🤌 spread apart</div>
+          <div class="g-name">Thumbs Up</div>
+          <div class="g-action">Yes to my question</div>
+          <div class="g-shortkey">👍 hold ½ s</div>
         </div>
       </div>
 
@@ -1220,15 +1181,15 @@
     })();
 
     // ══ GESTURE MAP ════════════════════════════════════════════════════
-    const GESTURES = {
-      'Open Palm':         'Open / Show AKASHA',
-      'Fist':              'Close / Hide Window',
-      'Swipe Left':        'Previous Tab',
-      'Swipe Right':       'Next Tab',
-      'Point Up':          'Scroll to Top',
-      'Two Finger Scroll': 'Scroll Up / Down',
-      'Pinch In':          'Minimize Window',
-      'Pinch Out':         'Maximize Window',
+    const GESTURES = {            // v2.5: what each gesture does (AKASHA's backend runs it through the security policy)
+      'Open Palm':   'Stop speaking',
+      'Fist':        'Swipe mode off',
+      'Swipe Left':  'Next slide / video',
+      'Swipe Right': 'Previous slide',
+      'I Love You':  'Listen (Akashvani)',
+      'Victory':     'Swipe mode on',
+      'Thumbs Down': 'No / cancel',
+      'Thumbs Up':   'Yes to my question',
     };
 
     // ══ FACE RECOGNITION STATE ══════════════════════════════════════════
@@ -1236,30 +1197,24 @@
     const adminLabel  = document.getElementById('admin-label');
     const enrollBanner = document.getElementById('enroll-banner');
 
-    function onFaceEnrollmentStatus(enrolled) {
-      if (!enrolled) {
-        enrollBanner.classList.add('visible');
-        adminBadge.className = 'admin-badge not-enrolled';
-        adminLabel.textContent = 'Not enrolled';
-      } else {
-        enrollBanner.classList.remove('visible');
-        adminBadge.className = 'admin-badge';
-        adminLabel.textContent = 'Scanning…';
-      }
+    // v2.6: who is in front of the camera (face_id.py). For saying hello only — never a login.
+    function onFaceStatus(msg) {
+      const missing = !msg.ready || !msg.people;
+      enrollBanner.classList.toggle('visible', missing);
+      if (!msg.ready && msg.message) document.getElementById('enroll-text').textContent = msg.message;
+      adminBadge.className = missing ? 'admin-badge not-enrolled' : 'admin-badge';
+      adminLabel.textContent = !msg.ready ? 'Faces off' : (msg.people ? 'Looking…' : 'No faces added');
     }
 
-    function onFaceStatus(faceFound, isAdmin, confidence) {
-      if (!faceFound) {
-        adminBadge.className = 'admin-badge';
-        adminLabel.textContent = 'No face';
-        return;
-      }
-      if (isAdmin) {
+    function onFaces(list) {
+      if (!list || !list.length) { adminBadge.className = 'admin-badge'; adminLabel.textContent = 'No face'; return; }
+      const known = list.filter(f => f.role !== 'unknown');
+      if (known.length) {
         adminBadge.className = 'admin-badge admin';
-        adminLabel.textContent = `ADMIN  ${Math.round(confidence * 100)}%`;
+        adminLabel.textContent = '👤 ' + known.map(f => f.name).join(', ');
       } else {
         adminBadge.className = 'admin-badge unknown';
-        adminLabel.textContent = 'Unknown';
+        adminLabel.textContent = 'Unknown face';
       }
     }
 
@@ -1353,11 +1308,11 @@
             console.error('[gesture-ui] server error:', msg.message);
             setCameraStatus(false);
             break;
-          case 'face_enrollment_status':
-            onFaceEnrollmentStatus(msg.enrolled);
-            break;
           case 'face_status':
-            onFaceStatus(msg.face_found, msg.is_admin, msg.confidence);
+            onFaceStatus(msg);
+            break;
+          case 'faces':
+            onFaces(msg.faces);
             break;
         }
       };
@@ -1381,7 +1336,7 @@
     }
 
     // ══ 📷 CAMERA TOGGLE ════════════════════════════════════════════════
-    let previewOn = true;   // default: preview window shown
+    let previewOn = false;  // v2.5: the OpenCV preview window is off by default (the main window shows the hand)
 
     const previewBtn = document.getElementById('btn-preview');
 

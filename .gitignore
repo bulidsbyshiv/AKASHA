@@ -33,3 +33,11 @@ node_modules/
 
 # IDE / Editor
 .vscode/
+
+# Face models (scripts/get_face_models.py) and enrolled faces (biometric data, never committed)
+akasha_core/gesture/*.onnx
+data/faces/
+data/camera.key
+
+# Everything AKASHA writes at runtime (uploads, voice tests, gesture logs, keys, faces) stays on this PC
+data/

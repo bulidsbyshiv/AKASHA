@@ -407,7 +407,29 @@
     .sw.on .tog::after { left: 15px; background: var(--orange-l); box-shadow: 0 0 8px var(--glow); }
 
     /* Centre */
-    #center { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    #center { display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
+
+    /* Gestures (v2.5): camera indicator in the top bar + a live hand view above the input box */
+    #camstat { display: none; }
+    #camstat.on { display: flex; }
+    #camstat .sdot { background: var(--red); box-shadow: 0 0 6px rgba(224, 112, 96, .7); }
+    #ghud { position: absolute; right: 1.3rem; bottom: 5.6rem; width: 214px; z-index: 30; display: none; background: rgba(10, 16, 36, .92); border: 1px solid var(--border); border-radius: 14px; padding: .55rem .6rem .5rem; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .7); backdrop-filter: blur(8px); }
+    #ghud.on { display: block; animation: fadeUp2 .35s var(--ease) backwards; }
+    #ghud.armed { border-color: var(--violet); box-shadow: 0 0 0 1px rgba(142, 197, 255, .25), 0 18px 40px -16px rgba(0, 0, 0, .7); }
+    #ghud.fired { animation: gfire .5s var(--ease); }
+    @keyframes gfire { 0% { transform: scale(1); } 35% { transform: scale(1.035); border-color: var(--orange-l); } 100% { transform: scale(1); } }
+    .gh-top { display: flex; align-items: center; justify-content: space-between; font-size: .6rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: .35rem; }
+    .gh-top .x { cursor: pointer; letter-spacing: 0; font-size: .75rem; color: var(--dim); }
+    .gh-top .x:hover { color: var(--text); }
+    #gcv { width: 100%; height: auto; display: block; border-radius: 9px; background: radial-gradient(ellipse at 50% 60%, rgba(142, 197, 255, .06), rgba(0, 0, 0, .25)); }
+    #gstate { font-size: .74rem; margin-top: .4rem; min-height: 1.1em; color: var(--text); }
+    #gstate .arm { font-size: .55rem; letter-spacing: .1em; color: var(--on-accent); background: var(--violet); border-radius: 4px; padding: 0 5px; margin-left: .3rem; }
+    #gres { font-size: .66rem; color: var(--muted); line-height: 1.4; margin-top: .2rem; min-height: 1.4em; }
+    #gres.bad { color: var(--red); }
+    #gres.good { color: var(--green); }
+    .gh-help { display: grid; grid-template-columns: auto 1fr; gap: 1px .45rem; font-size: .62rem; color: var(--muted); margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--border); }
+    .gh-help b { font-weight: 400; color: var(--text); }
+    .badge.gesture { background: rgba(212, 162, 58, .14); color: var(--orange-l); }
     #api-warn, #ollama-warn { display: none; padding: .5rem 1rem; font-size: .75rem; color: #F0B090; background: rgba(196, 58, 26, .12); border-bottom: 1px solid rgba(196, 58, 26, .25); flex-shrink: 0; }
     #api-warn.show, #ollama-warn.show { display: block; }
     #api-warn a { color: var(--orange-l); cursor: pointer; text-decoration: underline; }
@@ -610,6 +632,29 @@
     .saved { display: block; font-size: .66rem; color: var(--green); min-height: 1em; margin-top: 3px; opacity: 0; transition: opacity .3s; }
     .saved.on { opacity: 1; }
     .set-foot { font-size: .62rem; color: var(--dim); margin-top: .5rem; line-height: 1.5; }
+
+    /* Faces (v2.6): who the webcam recognises — for saying hello, never a login */
+    #facestat { display: none; }
+    #facestat.on { display: flex; }
+    #facestat .sdot { background: var(--green); box-shadow: 0 0 6px rgba(76, 175, 128, .7); }
+    .set-block { padding: .8rem 0; border-top: 1px solid var(--border); }
+    .faces-list { display: flex; flex-direction: column; gap: .35rem; margin-top: .55rem; }
+    .face-row { display: flex; align-items: center; gap: .6rem; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); }
+    .face-av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: .78rem; font-weight: 600; background: var(--orange); color: var(--on-accent); flex-shrink: 0; }
+    .face-row.team .face-av { background: var(--violet); }
+    .face-info { flex: 1; min-width: 0; font-size: .8rem; }
+    .face-info small { display: block; color: var(--muted); font-size: .64rem; margin-top: 1px; }
+    .face-here { font-size: .64rem; color: var(--green); white-space: nowrap; }
+    .face-add { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .65rem; }
+    .face-add .inp { width: 140px; }
+    .face-chk { font-size: .72rem; color: var(--muted); display: flex; align-items: center; gap: .3rem; cursor: pointer; }
+    .face-prog { height: 5px; border-radius: 3px; background: var(--surface2); overflow: hidden; margin-top: .55rem; display: none; }
+    .face-prog.on { display: block; }
+    .face-prog i { display: block; height: 100%; width: 0; background: var(--orange); transition: width .25s; }
+    .face-msg { font-size: .7rem; color: var(--muted); margin-top: .4rem; min-height: 1em; line-height: 1.45; }
+    .face-msg.bad { color: var(--red); }
+    .face-msg.good { color: var(--green); }
+    .cbtn:disabled { opacity: .45; cursor: not-allowed; }
 
     /* Settings → text size, animations, live panel */
     html.large { font-size: 16px; }
@@ -924,7 +969,7 @@
         </svg>
         <div>
           <div class="hname">AKASHA</div>
-          <div class="hscript">आकाश · v2.4</div>
+          <div class="hscript">आकाश · v2.5</div>
         </div>
       </div>
       <div class="tcenter" onclick="toggleHandsFree()" title="Akashvani mode: hands-free, just say &quot;Akasha …&quot;">
@@ -936,6 +981,8 @@
       <div class="tright">
         <div class="stat" title="Local AI models (Ollama)"><div class="sdot off" id="odot"></div><span class="stxt" id="otxt">ollama</span></div>
         <div class="stat" title="AKASHA backend"><div class="sdot off" id="sdot"></div><span class="stxt" id="stxt">api</span></div>
+        <div class="stat" id="camstat" title="The camera is on for gesture control. Switch Gestures off (left) to turn it off."><div class="sdot"></div><span class="stxt">camera</span></div>
+        <div class="stat" id="facestat" title="Who the camera recognises. The owner's face also switches admin mode on; team faces get a hello."><div class="sdot"></div><span class="stxt" id="facestat-t">👤</span></div>
         <button id="btn-new" class="iconbtn" title="New chat" onclick="newChat()">+</button>
         <button id="btn-gesture" class="iconbtn" title="Gesture panel"
           onclick="window.electron && window.electron.openGesturePanel ? window.electron.openGesturePanel() : addMsg('ak', 'The gesture panel works inside the AKASHA desktop app.', 'neutral', 'system')">✋</button>
@@ -964,6 +1011,9 @@
             </div>
             <div class="sw" id="sw-watch" onclick="toggleWatcher()">
               <div>Screen watcher<small id="watchtxt">offers help while you code</small></div><div class="tog"></div>
+            </div>
+            <div class="sw" id="sw-gesture" onclick="toggleGestures()">
+              <div>Gestures<small id="gesttxt">camera: ✋ stop · 👍 yes · 👎 no</small></div><div class="tog"></div>
             </div>
           </div>
         </div>
@@ -998,6 +1048,21 @@
         </div>
 
         <div id="chat"></div>
+
+        <!-- Gestures (v2.5): what the camera sees. Shown only while gesture control is on. -->
+        <div id="ghud" aria-live="polite">
+          <div class="gh-top"><span>Gestures · <span id="gfps">–</span></span><span class="x" title="Turn gestures off" onclick="toggleGestures()">✕</span></div>
+          <canvas id="gcv" width="400" height="300"></canvas>
+          <div id="gstate">Starting the camera…</div>
+          <div id="gres"></div>
+          <div class="gh-help">
+            <span>✋</span><b>stop speaking</b>
+            <span>👍 👎</span><b>yes / no to my question</b>
+            <span>🤟</span><b>listen (Akashvani)</b>
+            <span>✌ then ← →</span><b>next / previous slide</b>
+            <span>✊</span><b>swipe mode off</b>
+          </div>
+        </div>
 
         <div id="iarea">
           <div class="irow">
@@ -1099,6 +1164,30 @@
         <div class="seg" data-key="panel"><button data-v="show" onclick="setPref('panel', 'show')">Show</button><button data-v="hide" onclick="setPref('panel', 'hide')">Hide</button></div>
       </div>
 
+      <div class="set-block" id="faces-block">
+        <div class="set-l">Faces<small>People AKASHA recognises on the webcam and greets by name. Only the admin can add or remove
+          faces. Your own face (tick "This is me") also switches admin mode on, and it locks again when you're away from
+          the camera for a minute. Team faces only get a hello.
+          Only 128 numbers per picture are saved on this PC, never a photo.</small></div>
+        <div class="faces-list" id="faces-list"></div>
+        <div class="face-add">
+          <input class="inp" id="face-name" maxlength="30" placeholder="Name, e.g. Aman" onkeydown="if (event.key === 'Enter') addFace()">
+          <input class="inp" id="face-nick" maxlength="30" placeholder="Nickname (optional)" onkeydown="if (event.key === 'Enter') addFace()">
+          <label class="face-chk" title="Your face will switch admin mode on"><input type="checkbox" id="face-owner"> This is me (unlocks admin)</label>
+          <button class="cbtn" id="face-go" onclick="addFace()">Add face</button>
+        </div>
+        <div class="face-prog" id="face-prog"><i></i></div>
+        <div class="face-msg" id="face-msg"></div>
+        <div class="set-row" style="border-top: none; padding-bottom: 0">
+          <div class="set-l">Recognise faces<small>While the camera is on for gestures</small></div>
+          <div class="seg" data-key="faces"><button data-v="on" onclick="setPref('faces', 'on')">On</button><button data-v="off" onclick="setPref('faces', 'off')">Off</button></div>
+        </div>
+        <div class="set-row" style="border-top: none; padding-bottom: 0">
+          <div class="set-l">Camera picture<small>In the gesture view (only this app can see it)</small></div>
+          <div class="seg" data-key="campic"><button data-v="on" onclick="setPref('campic', 'on')">Show</button><button data-v="off" onclick="setPref('campic', 'off')">Hide</button></div>
+        </div>
+      </div>
+
       <div class="set-foot">The nickname is saved in your AKASHA profile, so AKASHA uses it in replies too. The other settings are saved on this PC.</div>
     </div>
   </div>
@@ -1165,7 +1254,7 @@
 
     // ── Settings: text size, animations, live panel (this PC) + nickname (profile) ──
     const PREFS_KEY = 'akasha_prefs';
-    const prefs = { size: 'normal', motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full', panel: 'show' };
+    const prefs = { size: 'normal', motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full', panel: 'show', faces: 'on', campic: 'on' };
     try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { /* bad JSON: defaults */ }
     function applyPrefs() {
       const h = document.documentElement;
@@ -1180,8 +1269,11 @@
       prefs[key] = value;
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
       applyPrefs();
+      if (key === 'faces') sendFaceId();
+      if (key === 'campic') { sendVideo(); if (value === 'off') dropFrame(); drawHand(); }
     }
     function openSettings() {
+      loadFaces();
       $('nick').value = nickname;
       $('nick-saved').classList.remove('on');
       $('settings').classList.add('on');
@@ -1716,10 +1808,19 @@
 
     // ── Spoken replies ───────────────────────────────────────────────────────
     let speakReplies = localStorage.getItem('akasha_speak') === '1';
+    const playing = new Set();       // replies being read aloud in this window (✋ stops them)
     function playAudio(d) {
       if (!d || !d.audio_base64) return;
       const a = new Audio('data:' + (d.audio_mime || 'audio/mpeg') + ';base64,' + d.audio_base64);
-      a.play().catch(e => console.error('TTS play failed:', e));
+      playing.add(a);
+      a.onended = () => playing.delete(a);
+      a.play().catch(e => { playing.delete(a); console.error('TTS play failed:', e); });
+    }
+    function stopAllAudio() {
+      for (const a of playing) { try { a.pause(); } catch { /* already gone */ } }
+      const n = playing.size;
+      playing.clear();
+      return n > 0;
     }
     function renderSpeak() { $('sw-speak').classList.toggle('on', speakReplies); }
     function toggleSpeak() { speakReplies = !speakReplies; localStorage.setItem('akasha_speak', speakReplies ? '1' : '0'); renderSpeak(); }
@@ -1888,6 +1989,13 @@
         $('vstate').textContent = 'Akashvani off · click the orb to talk hands-free';
       }
     }
+    // 🤟 can switch Akashvani on from the backend: make the orb and the switch follow
+    async function syncHandsFree() {
+      try {
+        const d = await (await fetch(API + '/assistant/status')).json();
+        if (!!d.running !== handsFree) setHandsFree(!!d.running);
+      } catch { /* backend down */ }
+    }
     async function toggleHandsFree() {
       try {
         const r = await fetch(API + '/assistant/' + (handsFree ? 'stop' : 'start') + '?user_id=' + currentUserId, { method: 'POST' });
@@ -1912,6 +2020,327 @@
       refreshWatcher();
     }
 
+    // ── Gestures (v2.5) ──────────────────────────────────────────────────────
+    // Electron starts akasha_core/gesture/gesture_server.py (camera + MediaPipe). It streams the hand over a
+    // WebSocket (ws://localhost:8765) for this view, and sends every FIRED gesture to the backend (POST /gesture),
+    // which runs it through the same tools, policy and audit log as typed commands. The results come back here
+    // through /events. The camera is off until you switch Gestures on, and is never switched on by itself.
+    const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],
+                        [14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+    const G_NAMES = { Open_Palm: '✋ Open palm', Thumb_Up: '👍 Thumbs up', Thumb_Down: '👎 Thumbs down',
+                      ILoveYou: '🤟 I-love-you', Victory: '✌ Victory', Closed_Fist: '✊ Fist', Pointing_Up: '☝ Pointing up' };
+    const G_DOES = { Open_Palm: 'stop', Thumb_Up: 'yes', Thumb_Down: 'no', ILoveYou: 'listen', Victory: 'swipe mode',
+                     Closed_Fist: 'swipe mode off' };
+    let gestureOn = false, gws = null, gwsTimer = null, gHand = null, gFlashT = 0, lastGestureError = '';
+    let gFaces = [];                 // the latest face boxes from the camera process
+    let faceInfo = { people: [], is_admin: false, models_ready: true, here: [] };
+    let faceEnroll = null;           // {name, token, samples, sent, tries} while pictures are being taken
+    let gFrame = null, gFrameT = 0, gDecoding = false;   // the latest camera picture (ImageBitmap) for the hand view
+
+    function renderGesture(text) {
+      $('sw-gesture').classList.toggle('on', gestureOn);
+      $('camstat').classList.toggle('on', gestureOn);
+      $('ghud').classList.toggle('on', gestureOn);
+      if (text !== undefined) $('gstate').textContent = text;
+      if (!gestureOn) { gHand = null; gFaces = []; dropFrame(); renderFaceChip(); $('ghud').classList.remove('armed'); }
+    }
+    async function toggleGestures() {
+      if (!window.electron || !window.electron.toggleGestureCamera) {
+        addMsg('ak', 'Gesture control works in the AKASHA desktop app: it needs Electron to start the camera.', 'neutral', 'system');
+        return;
+      }
+      const want = !gestureOn;
+      const opts = { on: want };
+      const cam = parseInt(localStorage.getItem('akasha_cam_idx') ?? '-1', 10);
+      if (cam >= 0) opts.cameraIndex = cam;
+      try {
+        const r = await window.electron.toggleGestureCamera(opts);
+        gestureOn = !!(r && r.running);
+      } catch (e) { gestureOn = false; }
+      $('gres').textContent = ''; $('gres').className = '';
+      renderGesture(gestureOn ? 'Starting the camera…' : undefined);
+      if (gestureOn) { lastGestureError = ''; setTimeout(connectGws, 1500); } else closeGws();
+    }
+    function connectGws() {
+      if (!gestureOn || (gws && gws.readyState <= 1)) return;
+      clearTimeout(gwsTimer);
+      try { gws = new WebSocket('ws://localhost:8765'); } catch (e) { gwsTimer = setTimeout(connectGws, 1500); return; }
+      gws.binaryType = 'blob';
+      gws.onopen = () => { sendFaceId(); sendVideo(); sendFaceEnroll(); };
+      gws.onmessage = ev => {
+        if (typeof ev.data !== 'string') { onFrame(ev.data); return; }    // binary = the camera picture (JPEG)
+        let m; try { m = JSON.parse(ev.data); } catch { return; } onGws(m);
+      };
+      gws.onclose = () => { gws = null; if (gestureOn) gwsTimer = setTimeout(connectGws, 1500); };
+      gws.onerror = () => { /* onclose retries */ };
+    }
+    function closeGws() {
+      clearTimeout(gwsTimer);
+      if (gws) { try { gws.close(); } catch { /* closed */ } gws = null; }
+      drawHand();
+    }
+    function onGws(m) {
+      if (m.type === 'hand') {
+        gHand = m;
+        $('gfps').textContent = (m.fps || 0) + ' fps';
+        $('ghud').classList.toggle('armed', !!m.armed);
+        const name = G_NAMES[m.candidate || m.label];
+        const st = $('gstate');
+        st.textContent = name
+          ? name + (m.candidate ? ' → ' + G_DOES[m.candidate] + ' · ' + Math.round((m.progress || 0) * 100) + '%' : '')
+          : (m.armed ? 'Swipe ← for next, → for previous' : 'Hand seen — make a gesture and hold it');
+        if (m.armed) st.appendChild(el('span', 'arm', 'SWIPE ' + Math.ceil(m.armed_left || 0) + 's'));
+        drawHand();
+      } else if (m.type === 'idle') {
+        gHand = null;
+        $('ghud').classList.toggle('armed', !!m.armed);
+        $('gstate').textContent = m.armed ? 'Swipe mode on — show your hand' : 'Show your hand to the camera';
+        drawHand();
+      } else if (m.type === 'camera_status') {
+        if (m.active) $('gstate').textContent = 'Show your hand to the camera';
+        else if (gestureOn) $('gstate').textContent = 'Camera off';
+      } else if (m.type === 'gesture') {
+        if (m.action === 'stop') stopAllAudio();             // stop this window's read-aloud at once
+        const hud = $('ghud');
+        hud.classList.remove('fired'); void hud.offsetWidth; hud.classList.add('fired');
+        gFlashT = performance.now();
+        $('gres').className = '';
+        $('gres').textContent = (m.label || m.name) + ' → ' + m.action + '…';
+      } else if (m.type === 'gesture_result') {
+        $('gres').className = m.ok ? 'good' : 'bad';
+        $('gres').textContent = m.text || (m.ok ? 'Done.' : 'Not done.');
+      } else if (m.type === 'error') {
+        $('gres').className = 'bad';
+        $('gres').textContent = m.message || 'Camera error.';
+      } else if (m.type === 'faces') {
+        gFaces = m.faces || [];
+        renderFaceChip();
+        drawHand();
+      } else if (m.type === 'face_status') {
+        if (!m.ready && m.message) faceMsg(m.message, 'bad');
+      } else if (m.type === 'face_enroll_progress') {
+        $('face-prog').firstChild.style.width = Math.round(100 * m.n / Math.max(1, m.of)) + '%';
+        faceMsg((m.hint || '') + '  (' + m.n + '/' + m.of + ')', '');
+      } else if (m.type === 'face_enroll_done') {
+        faceEnroll = null;
+        $('face-go').disabled = false;
+        $('face-prog').classList.remove('on');
+        faceMsg(m.text || (m.ok ? 'Added.' : 'Not added.'), m.ok ? 'good' : 'bad');
+        if (m.ok) { $('face-name').value = ''; $('face-nick').value = ''; $('face-owner').checked = false; }
+        loadFaces();
+      }
+    }
+    // The camera picture (9 Dec): the camera process sends a small mirrored JPEG ~12 times a second, only to this
+    // app (it refuses web pages) and only while "Camera picture" is on. Hand points and face boxes are fractions of
+    // the same mirrored frame, so they line up when drawn on top.
+    function sendVideo() {
+      if (gws && gws.readyState === 1) gws.send(JSON.stringify({ type: 'video', value: prefs.campic !== 'off' }));
+    }
+    function dropFrame() {
+      if (gFrame) { try { gFrame.close(); } catch { /* already closed */ } }
+      gFrame = null; gFrameT = 0;
+    }
+    function onFrame(blob) {
+      if (gDecoding || prefs.campic === 'off' || !gestureOn) return;   // still drawing the last one: skip this one
+      gDecoding = true;
+      createImageBitmap(blob).then(bmp => {
+        dropFrame();
+        gFrame = bmp; gFrameT = performance.now();
+        const cv = $('gcv'), want = Math.round(cv.width * bmp.height / bmp.width);
+        if (want > 0 && Math.abs(cv.height - want) > 1) cv.height = want;   // keep the camera's shape (4:3, 16:9)
+        drawHand();
+      }).catch(() => { /* a broken frame: wait for the next */ }).finally(() => { gDecoding = false; });
+    }
+    function drawHand() {
+      const cv = $('gcv');
+      if (!cv) return;
+      const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+      g.clearRect(0, 0, W, H);
+      const pic = gFrame && gestureOn && prefs.campic !== 'off' && performance.now() - gFrameT < 1500;
+      if (pic) {
+        g.drawImage(gFrame, 0, 0, W, H);
+        g.fillStyle = 'rgba(7, 11, 26, .22)'; g.fillRect(0, 0, W, H);   // dim it a little so the lines stand out
+      }
+      const css = getComputedStyle(document.documentElement);
+      const gold = css.getPropertyValue('--orange').trim() || '#D4A23A';
+      const sky = css.getPropertyValue('--violet').trim() || '#8EC5FF';
+      drawFaces(g, W, H, gold, sky);
+      if (!gHand || !gHand.pts) {
+        if (gFaces.length || pic) return;
+        g.fillStyle = 'rgba(138,148,176,.55)'; g.font = '22px sans-serif'; g.textAlign = 'center';
+        g.fillText(gestureOn ? 'no hand in view' : 'camera off', W / 2, H / 2 + 8);
+        return;
+      }
+      const P = gHand.pts.map(([x, y]) => [x * W, y * H]);
+      g.lineWidth = 3; g.strokeStyle = gHand.armed ? sky : gold; g.lineCap = 'round';
+      for (const [a, b] of HAND_LINKS) { g.beginPath(); g.moveTo(...P[a]); g.lineTo(...P[b]); g.stroke(); }
+      for (let i = 0; i < P.length; i++) {
+        g.beginPath(); g.arc(P[i][0], P[i][1], [4, 8, 12, 16, 20].includes(i) ? 6 : 4, 0, Math.PI * 2);
+        g.fillStyle = [4, 8, 12, 16, 20].includes(i) ? '#F5D27A' : '#EAF2FF'; g.fill();
+      }
+      // hold progress: a ring around the palm fills up; the gesture fires when it closes
+      const cx = (P[0][0] + P[9][0]) / 2, cy = (P[0][1] + P[9][1]) / 2;
+      const prog = gHand.candidate ? (gHand.progress || 0) : 0;
+      g.lineWidth = 5; g.strokeStyle = 'rgba(234,242,255,.15)';
+      g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.stroke();
+      if (prog > 0) {
+        g.strokeStyle = prog >= 1 ? '#7FD1A8' : '#F5D27A';
+        g.beginPath(); g.arc(cx, cy, 34, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); g.stroke();
+      }
+      if (performance.now() - gFlashT < 450) {
+        g.fillStyle = 'rgba(245,210,122,.18)'; g.fillRect(0, 0, W, H);
+      }
+    }
+    if (window.electron && window.electron.onGestureServerReady) {
+      window.electron.onGestureServerReady(() => { if (gestureOn) connectGws(); });
+      window.electron.onGestureCameraStatus(active => {
+        if (!active && gestureOn) { gestureOn = false; closeGws(); renderGesture(); }
+      });
+      window.electron.onGestureError(msg => {
+        // only AKASHA's own "[gesture] ERROR: …" lines; library log noise (OpenCV, MediaPipe) stays in the console
+        const line = String(msg).split('\n').find(l => l.includes('[gesture]'));
+        if (!line) { console.warn('[gesture stderr]', msg); return; }
+        const text = line.replace(/^.*?\[gesture\]\s*(ERROR:\s*)?/i, '').substring(0, 240);
+        $('gres').className = 'bad';
+        $('gres').textContent = text;
+        // the camera switch turns itself off after an error, which hides this box: say it in the chat too
+        if (text && text !== lastGestureError) { lastGestureError = text; addMsg('ak', '✋ ' + text, 'neutral', 'error'); }
+      });
+    }
+    // ── Faces (v2.6): who the webcam recognises — for saying hello, never a login ──
+    async function loadFaces() {
+      try { faceInfo = await (await fetch(API + '/faces?user_id=' + currentUserId)).json(); } catch { return; }
+      renderFaces();
+    }
+    function faceName(f) {
+      const p = (faceInfo.people || []).find(x => x.id === f.id);
+      return p ? (p.display || p.name) : (f.name || 'someone');
+    }
+    function faceMsg(text, cls) { const m = $('face-msg'); m.textContent = text || ''; m.className = 'face-msg' + (cls ? ' ' + cls : ''); }
+    function renderFaces() {
+      const list = $('faces-list');
+      list.textContent = '';
+      const people = faceInfo.people || [];
+      if (!faceInfo.models_ready) list.appendChild(el('div', 'face-msg bad', 'The face models are missing. Run:  .venv\\Scripts\\python scripts\\get_face_models.py'));
+      else if (!people.length) list.appendChild(el('div', 'face-msg', 'Nobody added yet. Add yourself first (tick "This is me"), then your team.'));
+      for (const p of people) {
+        const row = el('div', 'face-row ' + (p.role === 'owner' ? 'owner' : 'team'));
+        row.appendChild(el('div', 'face-av', (p.display || p.name || '?').trim().slice(0, 1).toUpperCase()));
+        const info = el('div', 'face-info', (p.display || p.name) + (p.role === 'owner' ? ' · owner' : ''));
+        info.appendChild(el('small', '', (p.display && p.display !== p.name ? p.name + ' · ' : '') + p.samples + ' pictures · added ' + p.added));
+        row.appendChild(info);
+        if ((faceInfo.here || []).includes(p.id)) row.appendChild(el('span', 'face-here', '● here'));
+        const rm = el('button', 'cbtn no', 'Remove');
+        rm.disabled = !faceInfo.is_admin;
+        rm.title = faceInfo.is_admin ? 'Forget this face' : 'Only the admin can remove faces — type "admin login" first';
+        rm.onclick = () => removeFace(p);
+        row.appendChild(rm);
+        list.appendChild(row);
+      }
+      $('face-go').disabled = !!faceEnroll;
+      if (!faceEnroll && !faceInfo.is_admin)
+        faceMsg('Only the admin can add or remove faces. Type "admin login" in the chat and the admin password first.', '');
+      else if (!faceEnroll && !$('face-msg').classList.contains('good')) faceMsg('', '');
+    }
+    async function addFace() {
+      const name = $('face-name').value.trim();
+      if (faceEnroll) return;
+      if (!name) { faceMsg('Type the name first.', 'bad'); $('face-name').focus(); return; }
+      if (!gestureOn) {
+        faceMsg('Turning the camera on…', '');
+        await toggleGestures();
+        if (!gestureOn) { faceMsg('The camera didn\'t start — try the Gestures switch on the left.', 'bad'); return; }
+      }
+      let d;
+      try {
+        const r = await fetch(API + '/faces/enroll/start', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, nickname: $('face-nick').value.trim(), owner: $('face-owner').checked, user_id: currentUserId })
+        });
+        d = await r.json();
+        if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
+      } catch (e) { faceMsg(e.message, 'bad'); return; }
+      faceEnroll = { name: d.name, token: d.token, samples: d.samples, sent: false, tries: 0 };
+      $('face-go').disabled = true;
+      $('face-prog').classList.add('on');
+      $('face-prog').firstChild.style.width = '0%';
+      faceMsg('Look at the camera, ' + d.name + '…', '');
+      sendFaceEnroll();
+    }
+    function sendFaceEnroll() {
+      if (!faceEnroll || faceEnroll.sent) return;
+      if (gws && gws.readyState === 1) {
+        gws.send(JSON.stringify({ type: 'face_enroll', token: faceEnroll.token, name: faceEnroll.name, samples: faceEnroll.samples }));
+        faceEnroll.sent = true;
+      } else if (++faceEnroll.tries > 40) {           // ~20 s without the camera's WebSocket
+        faceEnroll = null; $('face-go').disabled = false; $('face-prog').classList.remove('on');
+        faceMsg('The camera process didn\'t answer. Switch Gestures off and on, then try again.', 'bad');
+      } else setTimeout(sendFaceEnroll, 500);
+    }
+    function sendFaceId() {
+      if (gws && gws.readyState === 1) gws.send(JSON.stringify({ type: 'face_id', value: prefs.faces !== 'off' }));
+    }
+    async function removeFace(p) {
+      if (!confirm('Forget ' + (p.display || p.name) + '\'s face? AKASHA won\'t recognise them any more.')) return;
+      try {
+        const r = await fetch(API + '/faces/' + encodeURIComponent(p.id) + '?user_id=' + currentUserId, { method: 'DELETE' });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
+        faceMsg(d.text, 'good');
+      } catch (e) { faceMsg(e.message, 'bad'); }
+      loadFaces();
+    }
+    function renderFaceChip() {
+      const known = gFaces.filter(f => f.role !== 'unknown');
+      $('facestat').classList.toggle('on', gestureOn && gFaces.length > 0);
+      $('facestat-t').textContent = known.length ? '👤 ' + known.map(faceName).join(', ') : '👤 someone new';
+    }
+    function drawFaces(g, W, H, gold, sky) {
+      for (const f of gFaces) {
+        const [x, y, w, h] = f.box, X = x * W, Y = y * H, BW = w * W, BH = h * H;
+        const known = f.role !== 'unknown', col = f.role === 'owner' ? gold : sky;
+        g.lineWidth = 2; g.strokeStyle = known ? col : 'rgba(234,242,255,.45)';
+        g.setLineDash(known ? [] : [6, 5]); g.strokeRect(X, Y, BW, BH); g.setLineDash([]);
+        const label = known ? faceName(f) : 'unknown';
+        g.font = '600 15px sans-serif'; g.textAlign = 'left';
+        const tw = g.measureText(label).width + 12, ty = Math.max(0, Y - 22);
+        g.fillStyle = known ? col : 'rgba(40,48,72,.9)'; g.fillRect(X, ty, tw, 20);
+        g.fillStyle = known ? '#0A1024' : '#EAF2FF'; g.fillText(label, X + 6, ty + 15);
+      }
+    }
+    async function speakText(text) {
+      const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').trim();
+      if (!clean) return;
+      try {
+        const r = await fetch(API + '/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: clean }) });
+        if (r.ok) playAudio(await r.json());
+      } catch { /* no voice: the chat bubble is enough */ }
+    }
+
+    // Show a fired gesture in "What AKASHA did" (it has no chat bubble unless it answered your question)
+    function logGesture(e) {
+      const feed = $('feed');
+      const empty = feed.querySelector('.empty');
+      if (empty) empty.remove();
+      const card = el('div', 'turn');
+      const head = el('div', 'turn-h');
+      head.appendChild(el('span', 'badge gesture', 'gesture'));
+      head.appendChild(el('span', 'q', (G_NAMES[e.gesture] || e.gesture || '') + ' → ' + e.action));
+      head.appendChild(el('span', 'tm', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+      card.appendChild(head);
+      const acts = e.actions || [];
+      for (const a of acts) {
+        if (a.denied) { counts.block++; card.appendChild(actRow('deny', '✕', a.tool, 'refused', 'blocked', null, a.reason || '')); }
+        else if (a.ok) { counts.ran++; card.appendChild(actRow('ok', '✓', a.tool, a.risk || 'safe', a.risk || 'safe')); }
+        else { counts.ran++; card.appendChild(actRow('fail', '!', a.tool, 'failed', 'failed', null, e.text)); }
+      }
+      if (!acts.length) card.appendChild(actRow(e.ok ? 'none' : 'fail', e.ok ? '·' : '!', e.text || ''));
+      feed.prepend(card);
+      while (feed.children.length > 30) feed.lastChild.remove();
+      setCount('cnt-ran', counts.ran);
+      setCount('cnt-block', counts.block);
+    }
+
     // ── Things that happen without a request (voice turns, reminders, pings) ─
     let lastEventTs = Date.now() / 1000;
     async function pollEvents() {
@@ -1925,6 +2354,27 @@
             logTurn('🎙️ ' + e.user, e);
             refreshMood();
             loadChats(false);
+          } else if (e.kind === 'gesture_reply') {          // 👍 / 👎 answered a waiting yes/no question
+            if (e.user) addMsg('u', e.user);
+            addImages(addMsg('ak', e.text, e.emotion, 'gesture', e.tier, { type: true }), e.images);
+            logTurn(e.user, e);
+            loadChats(false);
+          } else if (e.kind === 'gesture') {
+            logGesture(e);
+            if (e.action === 'stop') stopAllAudio();
+            // answers to a question, and anything that didn't work, also go in the chat so you see why
+            if (['yes', 'no', 'wake'].includes(e.action) || !e.ok) addMsg('ak', e.text, 'neutral', 'gesture');
+            if (e.action === 'wake') setTimeout(syncHandsFree, 300);
+          } else if (e.kind === 'face') {                // the webcam recognised someone (v2.6)
+            if (e.admin !== undefined) setAdmin(e.admin);  // the owner's face unlocks admin; leaving locks it
+            if (e.action === 'admin_off' && e.text) addMsg('ak', e.text, 'neutral', 'camera');
+            if (e.action === 'arrived' && e.text) {
+              addMsg('ak', e.text, 'neutral', 'camera');
+              if (speakReplies && !handsFree) speakText(e.text);   // Akashvani says it itself
+            }
+            if ($('settings').classList.contains('on')) loadFaces();
+          } else if (e.kind === 'faces_changed') {
+            loadFaces();
           } else if (e.kind === 'voice_state' || e.kind === 'status') {
             const v = $('vstate'); v.textContent = e.text; v.dataset.sticky = Date.now();
             if ($('ty')) $('ty').querySelector('.ty-text').textContent = e.text;

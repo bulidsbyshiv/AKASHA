@@ -962,6 +962,15 @@ class TestAdminPasswordChange8Dec(unittest.TestCase):
             self.assertNotIn(secret, dump)
         self.assertEqual(p.llm.calls, [])                                       # the model never saw any of it
 
+    def test_forgotten_password_points_to_the_reset_script(self):
+        """9 Dec: the user had forgotten the admin password and was locked out twice with no way forward."""
+        first = auth.verify("wrong-1")[1]
+        self.assertNotIn("set_admin_password", first)                 # one typo: no lecture yet
+        self.assertIn("set_admin_password.py", auth.verify("wrong-2")[1])   # last attempt left
+        self.assertIn("set_admin_password.py", auth.verify("wrong-3")[1])   # locked
+        self.assertIn("set_admin_password.py", auth.verify("test-secret-42")[1])   # still locked
+        auth._failed.update({"count": 0, "locked_until": 0})
+
     def test_cancel_and_voice_are_refused(self):
         p = make("guest")
         p.chat("change password")
@@ -980,6 +989,384 @@ class TestAdminPasswordChange8Dec(unittest.TestCase):
         system = p.llm.calls[-1]["messages"][0]["content"]
         self.assertIn("ADMIN STATUS: NOT verified", system)
 
+
+class TestGestures8Dec(unittest.TestCase):
+    """v2.5: the old gesture server fired after 5 frames and pressed keys with pyautogui straight from the camera
+    callback (no policy, no audit log). Now gesture_logic decides WHEN a gesture fires and the pipeline decides
+    WHAT it does, through the tools, the policy and the audit log."""
+    FPS = 30
+
+    @classmethod
+    def frames(cls, label, seconds, start=0.0, score=0.9, wrist=(0.5, 0.5), move=(0.0, 0.0)):
+        n = int(seconds * cls.FPS)
+        return [(start + i / cls.FPS, label, score,
+                 None if label is None else (wrist[0] + move[0] * i, wrist[1] + move[1] * i)) for i in range(n)]
+
+    @staticmethod
+    def acts(frames):
+        from gesture.gesture_logic import replay
+        return [e.action for e in replay(frames)]
+
+    # ── when does a gesture fire? ────────────────────────────────────────────
+    def test_hold_fires_once_and_flashes_do_not(self):
+        from gesture.gesture_logic import replay
+        evs = replay(self.frames("Thumb_Up", 3.0))
+        self.assertEqual([e.action for e in evs], ["yes"])              # held 3 s → still only once
+        self.assertAlmostEqual(evs[0].t, 0.5, delta=0.05)
+        self.assertEqual(self.acts(self.frames("Thumb_Up", 0.3)), [])   # a 0.3 s flash is not a command
+        self.assertEqual(self.acts(self.frames("Thumb_Up", 2, score=0.6)), [])            # never reached 0.70
+        self.assertEqual(self.acts(self.frames("Open_Palm", 2, wrist=(0.2, 0.5), move=(0.01, 0))), [])  # waving
+        self.assertEqual(self.acts(self.frames("Pointing_Up", 2)), [])  # no action for pointing
+        self.assertEqual(self.acts(self.frames("Closed_Fist", 2)), [])  # a fist means nothing outside swipe mode
+
+    def test_hysteresis_flicker_release_and_cooldown(self):
+        f = self.frames("Thumb_Up", 0.2) + self.frames("Thumb_Up", 0.6, start=0.2, score=0.55)
+        self.assertEqual(self.acts(f), ["yes"])                         # 0.70 to start, 0.50 is enough to keep
+        f = self.frames("Thumb_Up", 1.0)
+        f[8] = (f[8][0], "None", 0.8, f[8][3])                          # one frame of "no gesture"
+        self.assertEqual(self.acts(f), ["yes"])
+        # drop the hand and show it again → fires again (RELEASE), but not within REPEAT_S (4 s) of the last one
+        f = self.frames("Thumb_Up", 1.0) + self.frames(None, 0.5, start=1.0) + self.frames("Thumb_Up", 1.0, start=1.5)
+        self.assertEqual(self.acts(f), ["yes"])
+        f = self.frames("Thumb_Up", 1.0) + self.frames(None, 0.5, start=1.0) + self.frames("Thumb_Up", 1.0, start=4.6)
+        self.assertEqual(self.acts(f), ["yes", "yes"])
+        # a different gesture straight after → waits for the 1 s cooldown, then needs its own full hold
+        from gesture.gesture_logic import replay
+        evs = replay(self.frames("Thumb_Up", 0.6) + self.frames("Open_Palm", 2.0, start=0.6))
+        self.assertEqual([e.action for e in evs], ["yes", "stop"])
+        self.assertGreaterEqual(evs[1].t - evs[0].t, 1.0 + 0.4 - 0.05)
+
+    def test_swipes_need_arming_and_ignore_the_return_stroke(self):
+        swipe_left = lambda t: self.frames("Open_Palm", 0.25, start=t, wrist=(0.75, 0.5), move=(-0.04, 0))
+        swipe_right = lambda t: self.frames("Open_Palm", 0.25, start=t, wrist=(0.25, 0.5), move=(0.04, 0))
+        self.assertEqual(self.acts(swipe_left(0)), [])                  # not armed: a moving hand does nothing
+        arm = self.frames("Victory", 0.7)
+        self.assertEqual(self.acts(arm + self.frames(None, 0.2, start=0.7) + swipe_left(1.0)), ["arm", "next"])
+        # left, the hand comes back right at once (ignored), then a real right swipe later = previous
+        f = arm + swipe_left(1.0) + swipe_right(1.4) + self.frames(None, 1.5, start=1.7) + swipe_right(3.5)
+        self.assertEqual(self.acts(f), ["arm", "next", "previous"])
+        # ✊ turns swipe mode off; 20 s without a swipe does too
+        fist = self.frames("Closed_Fist", 0.6, start=2.5)
+        self.assertEqual(self.acts(arm + fist + swipe_left(4.0)), ["arm", "disarm"])
+        self.assertEqual(self.acts(arm + self.frames(None, 0.1, start=21.0)), ["arm", "disarm"])
+        rearm = self.frames(None, 1.0, start=0.7) + self.frames("Victory", 0.7, start=15.0)
+        self.assertEqual(self.acts(arm + rearm + self.frames(None, 0.1, start=21.0)), ["arm"])  # ✌ again: quiet, extends
+
+    def test_live_run_regressions(self):
+        """From the first real-webcam run (8 Dec, ~20 fps, dim room): no swipe was caught, a relaxing hand fired a
+        second ✋, and only half of the 🤟 frames reached 0.70."""
+        arm = self.frames("Victory", 0.7)
+        # the one swipe it partly tracked: 0.20 → 0.36 in 0.4 s with a 0.1 s dropout in the middle → previous
+        seen = [(1.00, 0.20), (1.05, 0.23), (1.10, 0.23), (1.15, 0.22), (1.30, 0.34), (1.35, 0.36), (1.40, 0.36)]
+        f = arm + self.frames(None, 0.2, start=0.7) + [(t, "None", 0.85, (x, 0.5)) for t, x in seen]
+        self.assertEqual(self.acts(f), ["arm", "previous"])
+        # a hand that runs out of the picture at the left edge = a swipe left (next)
+        out = [(1.0 + i * 0.05, "Open_Palm", 0.8, (0.25 - i * 0.04, 0.5)) for i in range(6)]   # 0.25 → 0.05
+        f = arm + self.frames(None, 0.2, start=0.7) + out + self.frames(None, 0.5, start=1.3)
+        self.assertEqual(self.acts(f), ["arm", "next"])
+        # slowly moving the hand while holding ✌ (0.10 in 0.6 s) is not a swipe
+        drift = self.frames("Victory", 0.6, start=2.0, wrist=(0.40, 0.5), move=(-0.10 / 18, 0))   # 18 frames
+        self.assertEqual(self.acts(arm + self.frames(None, 0.5, start=0.7) + drift), ["arm"])
+        # ✋, the hand relaxes for 1 s, ✋ again 3 s later → one stop (REPEAT_S)
+        f = self.frames("Open_Palm", 1.0) + self.frames("None", 1.0, start=1.0) + self.frames("Open_Palm", 1.0, start=2.0)
+        self.assertEqual(self.acts(f), ["stop"])
+        self.assertEqual(self.acts(self.frames("ILoveYou", 1.0, score=0.67)), ["wake"])
+
+    # ── what does it do? (pipeline + policy) ─────────────────────────────────
+    def _pending(self, p, tool_name, args):
+        from security import policy
+        p.pending = policy.PendingAction(tool_name, args, f"{tool_name} {args}")
+
+    def test_thumbs_up_approves_only_reversible_actions(self):
+        from unittest import mock
+        import tools as tools_pkg
+        from tools.base import ToolResult
+        from security import policy
+        from security.audit import recent
+        R = tools_pkg.REGISTRY
+        self.assertTrue(policy.gesture_can_approve(R["delete_file"], {"filepath": "x.txt"}, False)[0])
+        for name, args in (("run_command", {"command": "del x"}), ("power", {"action": "shutdown"}),
+                           ("send_whatsapp", {"contact": "Mom", "message": "hi"}), ("wipe_memory", {}),
+                           ("empty_recycle_bin", {})):
+            self.assertFalse(policy.gesture_can_approve(R[name], args, True)[0], name)
+
+        p = make("guest")
+        r = p.gesture("yes", "Thumb_Up", 0.93)
+        self.assertFalse(r["ok"])
+        self.assertIn("nothing waiting", r["text"])
+
+        self._pending(p, "run_command", {"command": "Remove-Item C:\\temp\\x.txt"})
+        r = p.gesture("yes", "Thumb_Up", 0.93)
+        self.assertFalse(r["ok"])
+        self.assertIn("can't approve", r["text"])
+        self.assertIsNotNone(p.pending)                                 # still waiting for a real "yes"
+        self.assertTrue(any(e["event"] == "gesture_approval_refused" for e in recent(10)))
+        r = p.gesture("no", "Thumb_Down", 0.9)                          # 👎 may cancel anything
+        self.assertTrue(r["ok"])
+        self.assertIn("cancelled", r["text"].lower())
+        self.assertIsNone(p.pending)
+
+        calls = []
+
+        def fake_execute(name, args, ctx):
+            calls.append(name)
+            return ToolResult(True, "Moved old_notes.txt to the Recycle Bin.")
+        self._pending(p, "delete_file", {"filepath": "old_notes.txt"})
+        with mock.patch.object(tools_pkg, "execute", fake_execute):
+            r = p.gesture("yes", "Thumb_Up", 0.95)
+        self.assertTrue(r["ok"])
+        self.assertEqual(calls, ["delete_file"])
+        self.assertIn("Recycle Bin", r["text"])
+        ev = [e for e in p.events if e.get("kind") == "gesture_reply"][-1]
+        self.assertEqual(ev["user"], "👍 (gesture: yes)")
+        self.assertTrue(ev["actions"][0]["confirmed"])
+        log = recent(10)
+        self.assertTrue(any(e["event"] == "tool_executed_after_confirm" and e.get("source") == "gesture" for e in log))
+        self.assertTrue(any(e["event"] == "gesture" and e["detail"] == "yes" for e in log))
+
+    def test_password_prompt_ignores_gestures(self):
+        p = make("guest")
+        self._pending(p, "delete_file", {"filepath": "x.txt"})
+        p.admin.awaiting_password = True
+        r = p.gesture("yes", "Thumb_Up", 0.9)
+        self.assertFalse(r["ok"])
+        self.assertIn("password", r["text"])
+        self.assertIsNotNone(p.pending)
+
+    def test_swipe_presses_keys_through_the_tool_and_stop_silences(self):
+        from unittest import mock
+        import tools.system as system_tools
+        import tools.winapi as winapi
+        pressed = []
+        p = make("guest")
+        with mock.patch.object(system_tools, "press_keys", lambda k, times=1: pressed.append(k)), \
+                mock.patch.object(winapi, "active_window_title", lambda: "deck.pptx - PowerPoint Slide Show"):
+            r = p.gesture("next", "swipe_left", 0.8)
+            self.assertTrue(r["ok"])
+            self.assertIn("Next", r["text"])
+            self.assertEqual(r["actions"][0]["tool"], "press_keys")
+            p.gesture("previous", "swipe_right", 0.8)
+        self.assertEqual(pressed, ["right", "left"])
+        with mock.patch.object(system_tools, "press_keys", lambda k, times=1: pressed.append(k)), \
+                mock.patch.object(winapi, "active_window_title", lambda: "AKASHA — आकाश"):
+            r = p.gesture("next", "swipe_left", 0.8)
+        self.assertFalse(r["ok"])                                       # never into AKASHA's own window
+        self.assertEqual(pressed, ["right", "left"])
+        with mock.patch.object(system_tools, "press_keys", lambda k, times=1: pressed.append(k)),                 mock.patch.object(winapi, "active_window_title", lambda: "Recording toolbar"):
+            r = p.gesture("next", "swipe_left", 0.8)
+        self.assertFalse(r["ok"])                                       # nor into a screen-recording toolbar
+        self.assertIn("click your slides", r["text"])
+        self.assertEqual(pressed, ["right", "left"])
+        self.assertFalse(winapi.is_overlay_window("Snipping Tool notes.txt - Notepad"))
+        with mock.patch.object(winapi, "stop_audio", lambda: True):
+            self.assertEqual(p.gesture("stop", "Open_Palm", 0.9)["text"], "Stopped speaking.")
+        self.assertFalse(p.gesture("rm -rf", "?", 1.0)["ok"])          # unknown actions do nothing
+        kinds = [e["kind"] for e in p.events]
+        self.assertIn("gesture", kinds)
+
+    def test_api_endpoint(self):
+        from fastapi.testclient import TestClient
+        from api.main import app
+        c = TestClient(app)
+        r = c.post("/gesture", json={"action": "no", "gesture": "Thumb_Down", "confidence": 0.9, "user_id": "guest"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.json()["ok"])
+        self.assertIn("nothing waiting", r.json()["text"])
+
+
+class TestFaces8Dec(unittest.TestCase):
+    """v2.6: the webcam knows faces and says hello; the owner's face also unlocks admin mode (with limits)."""
+
+    @staticmethod
+    def vec(seed):
+        import numpy as np
+        v = np.random.default_rng(seed).normal(size=128)
+        return v / np.linalg.norm(v)
+
+    def noisy(self, base, n=8, noise=0.25, seed=0):
+        import numpy as np
+        rng = np.random.default_rng(seed)
+        out = []
+        for _ in range(n):
+            v = base + noise * rng.normal(size=128) / np.sqrt(128)
+            out.append([float(x) for x in v / np.linalg.norm(v)])
+        return out
+
+    def setUp(self):
+        if os.path.exists(config.FACES_FILE):
+            os.remove(config.FACES_FILE)
+
+    def test_matching_needs_a_close_and_clear_winner(self):
+        sys.path.insert(0, os.path.join(ROOT, "akasha_core", "gesture"))
+        from face_logic import as_matrix, best_match
+        a, b = self.vec(1), self.vec(2)
+        people = [{"id": "a", "emb": as_matrix(self.noisy(a, seed=1))}, {"id": "b", "emb": as_matrix(self.noisy(b, seed=2))}]
+        self.assertEqual(best_match(self.noisy(a, 1, seed=9)[0], people)[0], "a")
+        self.assertEqual(best_match(self.noisy(b, 1, seed=9)[0], people)[0], "b")
+        self.assertIsNone(best_match(a + b, people)[0])                 # halfway between two people: no winner
+        self.assertIsNone(best_match(self.vec(3), people)[0])           # a stranger
+        self.assertIsNone(best_match(a, [])[0])
+
+    def test_tracker_needs_several_checks_and_greets_after_being_away(self):
+        sys.path.insert(0, os.path.join(ROOT, "akasha_core", "gesture"))
+        from face_logic import FaceTracker, pick_sample
+        tr = FaceTracker()
+        self.assertEqual(tr.update(0.0, ["b"]) + tr.update(0.33, []), [])          # one lucky frame greets nobody
+        self.assertEqual(tr.update(1.0, ["a"]) + tr.update(1.33, ["a"]), [])
+        self.assertEqual(tr.update(1.66, ["a"]), [{"type": "arrived", "id": "a", "greet": True}])
+        self.assertEqual(tr.update(2.0, ["a"]), [])
+        self.assertEqual(tr.update(6.0, []), [{"type": "left", "id": "a"}])
+        back = [e for t in (10.0, 10.33, 10.66) for e in tr.update(t, ["a"])]       # back after 8 s: no new hello
+        self.assertEqual(back, [{"type": "arrived", "id": "a", "greet": False}])
+        tr.update(14.0, [])
+        back = [e for t in (60.0, 60.33, 60.66) for e in tr.update(t, ["a"])]       # back after 45 s: hello again
+        self.assertEqual(back, [{"type": "arrived", "id": "a", "greet": True}])
+        self.assertEqual(tr.leave_all(), [{"type": "left", "id": "a"}])
+        f = self.vec(5)
+        self.assertIn("Look", pick_sample(0, 0, 0, None, []))
+        self.assertIn("one face", pick_sample(0.95, 0.3, 2, None, []))
+        self.assertIn("closer", pick_sample(0.95, 0.05, 1, f, []))
+        self.assertIsNone(pick_sample(0.95, 0.3, 1, f, []))
+        self.assertIn("Turn your head", pick_sample(0.95, 0.3, 1, f, [list(f)]))
+
+    def test_face_store_validates_and_refuses_someone_elses_face(self):
+        from core import faces
+        a, b = self.vec(1), self.vec(2)
+        p = faces.add_person("Shivansh", self.noisy(a), nickname="", owner=True, user_id="shivansh")
+        self.assertEqual((p["role"], p["samples"]), ("owner", 8))
+        self.assertNotIn("embeddings", faces.list_people()[0])           # the UI never gets face numbers
+        with open(config.FACES_FILE, encoding="utf-8") as fh:
+            self.assertNotIn("jpg", fh.read().lower())
+        for bad in ([[0.1] * 127] * 5, self.noisy(a, n=2), [[float("nan")] * 128] * 5, "x"):
+            with self.assertRaises(ValueError):
+                faces.add_person("Bad", bad)
+        with self.assertRaises(ValueError) as cm:                         # Shivansh's face saved as "Aman"
+            faces.add_person("Aman", self.noisy(a, seed=7))
+        self.assertIn("Shivansh", str(cm.exception))
+        aman = faces.add_person("Aman <b>", self.noisy(b), nickname="Amu")
+        self.assertEqual((aman["name"], aman["nickname"]), ("Aman b", "Amu"))   # brackets stripped
+        again = faces.add_person("aman b", self.noisy(b, seed=3))        # same name = retake, same id
+        self.assertEqual(again["id"], aman["id"])
+        self.assertEqual(len(faces.list_people()), 2)
+        self.assertEqual(faces.remove_person(aman["id"])["name"], "aman b")
+        self.assertEqual(faces.remove_person("nope"), {})
+
+    def test_api_add_face_needs_admin_and_a_one_time_token(self):
+        from fastapi.testclient import TestClient
+        from api.main import app, get_session
+        c = TestClient(app)
+        s = get_session("guest")
+        s.admin.logout()
+        r = c.post("/faces/enroll/start", json={"name": "Aman", "user_id": "guest"})
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("admin login", r.json()["detail"])
+        s.admin.login()
+        try:
+            r = c.post("/faces/enroll/start", json={"name": "Aman", "nickname": "Amu", "user_id": "guest"})
+            self.assertEqual(r.status_code, 200)
+            token = r.json()["token"]
+            body = {"token": token, "embeddings": self.noisy(self.vec(4))}
+            r = c.post("/faces/enroll", json=body)
+            self.assertTrue(r.json()["ok"], r.json())
+            self.assertEqual(c.post("/faces/enroll", json=body).status_code, 403)     # a token works once
+            self.assertEqual(c.post("/faces/enroll", json={**body, "token": "made-up"}).status_code, 403)
+            d = c.get("/faces?user_id=guest").json()
+            self.assertEqual([(p["name"], p["display"]) for p in d["people"]], [("Aman", "Amu")])
+            self.assertNotIn("embeddings", d["people"][0])
+            pid = d["people"][0]["id"]
+            from core import faces as face_store
+            ev = {"event": "here", "ids": [], "scores": {}}
+            self.assertEqual(c.post("/face/event", json=ev).status_code, 403)               # no camera key
+            self.assertEqual(c.post("/face/event", json=ev, headers={"X-Akasha-Camera": "guess"}).status_code, 403)
+            ok = c.post("/face/event", json=ev, headers={"X-Akasha-Camera": face_store.camera_key()})
+            self.assertEqual(ok.status_code, 200)
+            s.admin.logout()
+            self.assertEqual(c.delete(f"/faces/{pid}?user_id=guest").status_code, 403)
+            s.admin.login()
+            self.assertTrue(c.delete(f"/faces/{pid}?user_id=guest").json()["ok"])
+        finally:
+            s.admin.logout()
+
+    def test_greets_by_nickname_once_and_never_grants_admin(self):
+        from core import faces
+        p = make("shivansh")
+        p.memory.set_nickname("Shivu")
+        me = faces.add_person("Shivansh", self.noisy(self.vec(1)), owner=True, user_id="shivansh")
+        aman = faces.add_person("Aman", self.noisy(self.vec(2)), nickname="Amu")
+        self.assertIn("camera is off", p.chat("who am I?")["response"])
+        r = p.face_event("arrived", [me["id"]])
+        self.assertIn("Shivu", r["text"])
+        self.assertEqual(p.events[-1]["kind"], "face")
+        self.assertFalse(p.is_admin)                                       # no match score sent → no unlock
+        self.assertEqual(p.face_event("arrived", [me["id"]])["text"], "")  # not again within FACE_GREET_GAP_S
+        self.assertIn("Amu", p.face_event("arrived", [aman["id"]])["text"])
+        self.assertEqual(p.face_event("arrived", ["unknown"])["text"], "")
+        reply = p.chat("who am I?")["response"]
+        self.assertIn("Shivu (the owner)", reply)
+        self.assertIn("Amu", reply)
+        self.assertIn("Admin mode is OFF", reply)
+        p.face_event("off")
+        self.assertIn("camera is off", p.who_is_here())
+        r = p.chat("are you sure the admin is speaking?")["response"]
+        self.assertIn("OFF", r)
+        self.assertIn("owner's face", r)
+
+    def test_owner_face_unlocks_admin_with_limits(self):
+        from unittest import mock
+        from core import faces
+        auth._failed.update({"count": 0, "locked_until": 0})
+        p = make("shivansh")
+        p.memory.set_nickname("Shivu")
+        me = faces.add_person("Shivansh", self.noisy(self.vec(1)), owner=True, user_id="shivansh")
+        aman = faces.add_person("Aman", self.noisy(self.vec(2)))
+        r = p.face_event("arrived", [aman["id"]], scores={aman["id"]: 0.95})
+        self.assertFalse(p.is_admin)                                       # team faces only get a hello
+        r = p.face_event("arrived", [me["id"]], scores={me["id"]: 0.50})
+        self.assertFalse(p.is_admin)                                       # below FACE_ADMIN_MATCH (0.55)
+        with mock.patch.object(auth, "is_configured", lambda: True):
+            r = p.chat("admin login")
+        self.assertFalse(p.is_admin)
+        self.assertIn("can't see the owner's face clearly", r["response"])
+        p.chat("cancel")
+        p.face_event("here", [me["id"], aman["id"]], scores={me["id"]: 0.81})
+        r = p.chat("admin login")                                          # owner in view, clear match
+        self.assertTrue(p.is_admin)
+        self.assertIn("recognised your face, Shivu", r["response"])
+        self.assertIn("owner's face", p.chat("am i the admin?")["response"])
+        self.assertIn("your face unlocked it", p.chat("who am I?")["response"])
+        log = open(os.path.join(TMP, "security_audit.log"), encoding="utf-8").read()
+        self.assertIn('"detail": "face: Shivu"', log)
+        p.chat("admin logout")
+        p.face_event("left", [me["id"]])
+        r = p.face_event("arrived", [me["id"]], scores={me["id"]: 0.80})  # walking up to the PC unlocks it
+        self.assertTrue(p.is_admin)
+        self.assertIn("Admin mode ON", r["text"])
+        self.assertTrue(p.events[-1]["admin"])
+        with mock.patch.object(config, "FACE_ADMIN_AWAY_S", 0):            # the owner leaves → it locks
+            p.face_event("left", [me["id"]])
+            time.sleep(0.01)
+            self.assertFalse(p.is_admin)
+        self.assertEqual(p.events[-1]["action"], "admin_off")
+        with mock.patch.object(auth, "is_configured", lambda: True):       # "with password" never uses the face
+            p.face_event("arrived", [me["id"]], scores={me["id"]: 0.80})
+            p.chat("admin logout")
+            r = p.chat("admin login with password")
+        self.assertFalse(p.is_admin)
+        self.assertTrue(p.admin.awaiting_password)
+        p.chat("cancel")
+        with mock.patch.object(config, "FACE_UNLOCKS_ADMIN", False),                 mock.patch.object(auth, "is_configured", lambda: True):    # the switch turns face unlock off
+            r = p.chat("admin login")
+            self.assertFalse(p.is_admin)
+            self.assertIn("password", r["response"])
+            p.chat("cancel")
+            self.assertIn("switched off", p.chat("admin login with face")["response"])
+        p.chat("cancel")
+        p.face_event("off")
+        with mock.patch.object(auth, "is_configured", lambda: True):
+            r = p.chat("admin login with face")
+        self.assertIn("camera is off", r["response"])
+        p.chat("cancel")
+        self.assertEqual(auth._failed["count"], 0)                         # none of it counted as a wrong password
 
 def tearDownModule():
     shutil.rmtree(TMP, ignore_errors=True)

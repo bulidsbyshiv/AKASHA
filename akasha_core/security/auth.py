@@ -27,6 +27,9 @@ ITERATIONS = 200_000
 
 _lock = threading.Lock()
 _failed = {"count": 0, "locked_until": 0.0}     # process-wide: switching users won't reset it
+# Shown once the password has failed twice: physical access to the PC is the owner's way back in.
+FORGOT_HINT = (" Forgot it? Reset it on this PC in a terminal:  "
+               ".venv\\Scripts\\python scripts\\set_admin_password.py")
 
 
 def _hash(password: str, salt: bytes, iterations: int = ITERATIONS) -> str:
@@ -55,7 +58,8 @@ def verify(password: str, user: str = "?") -> tuple:
         if now < _failed["locked_until"]:
             wait = int(_failed["locked_until"] - now)
             audit("admin_login_blocked", user=user, detail=f"locked {wait}s")
-            return False, f"Too many wrong attempts. Admin login is locked for {wait // 60}m {wait % 60}s."
+            return False, (f"Too many wrong attempts. Admin login is locked for {wait // 60}m {wait % 60}s."
+                           + FORGOT_HINT)
         if not is_configured():
             return False, ("No admin password is set yet. Run:  python scripts/set_admin_password.py")
         try:
@@ -78,8 +82,9 @@ def verify(password: str, user: str = "?") -> tuple:
         if left <= 0:
             _failed["count"] = 0
             _failed["locked_until"] = now + config.ADMIN_LOCKOUT_MINUTES * 60
-            return False, f"Wrong password. Admin login locked for {config.ADMIN_LOCKOUT_MINUTES} minutes."
-        return False, f"Wrong password. {left} attempt(s) left."
+            return False, (f"Wrong password. Admin login locked for {config.ADMIN_LOCKOUT_MINUTES} minutes."
+                           + FORGOT_HINT)
+        return False, f"Wrong password. {left} attempt(s) left." + (FORGOT_HINT if left == 1 else "")
 
 
 class AdminSession:

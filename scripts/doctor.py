@@ -119,6 +119,59 @@ def mic_test():
     return dev["name"]
 check("microphone", mic_test, "Plug in / enable a microphone in Windows Sound settings")
 
+
+# Gestures (v2.5). Found 8 Dec: "Let desktop apps access your camera" = Off blocks Python silently.
+def camera_privacy_test():
+    if sys.platform != "win32":
+        return "not Windows"
+    import winreg
+    base = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+    for hive, key, what in ((winreg.HKEY_LOCAL_MACHINE, base, "camera access is off for this PC"),
+                            (winreg.HKEY_CURRENT_USER, base, "camera access is off"),
+                            (winreg.HKEY_CURRENT_USER, base + r"\NonPackaged", "desktop apps may not use the camera")):
+        try:
+            with winreg.OpenKey(hive, key) as k:
+                if str(winreg.QueryValueEx(k, "Value")[0]).lower() == "deny":
+                    raise RuntimeError(what)
+        except OSError:
+            pass
+    return "desktop apps allowed"
+
+
+check("camera allowed for desktop apps", camera_privacy_test,
+      "Settings → Privacy & security → Camera → turn on 'Let desktop apps access your camera'")
+check("package mediapipe (gestures)", lambda: importlib.import_module("mediapipe").__version__,
+      "pip install mediapipe opencv-python websockets")
+check("gesture model file", lambda: os.path.exists(os.path.join(config.ROOT_DIR, "akasha_core", "gesture",
+                                                                 "gesture_recognizer.task")) or False,
+      "Download gesture_recognizer.task from MediaPipe into akasha_core\\gesture\\")
+
+
+# Faces (v2.6): webcam recognition says hello (never a login).
+def face_models_test():
+    sys.path.insert(0, os.path.join(config.ROOT_DIR, "akasha_core", "gesture"))
+    from face_id import FaceID, models_ready
+    if not models_ready():
+        return False
+    FaceID()
+    from core import faces
+    n = len(faces.list_people())
+    return f"YuNet + SFace load · {n} face{'s' if n != 1 else ''} added" + ("" if n else " (Settings → Faces)")
+
+
+check("face recognition models", face_models_test, "python scripts\\get_face_models.py  (≈37 MB, one time)")
+if FULL:
+    def camera_test():
+        import cv2
+        for idx in range(3):
+            cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+            ok = cap.isOpened() and cap.read()[0]
+            cap.release()
+            if ok:
+                return f"camera {idx} gives pictures"
+        return False
+    check("webcam gives pictures", camera_test, "Close other apps using the camera (Teams, Zoom, Camera app)")
+
 if FULL:
     def whisper_test():
         import numpy as np

@@ -18,7 +18,7 @@ from typing import Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -424,6 +424,157 @@ def assistant_stop():
 def assistant_status():
     from voice.assistant import get_assistant
     return get_assistant().status()
+
+
+# ── Gestures (v2.5) ──────────────────────────────────────────────────────────
+class GestureRequest(BaseModel):
+    action: str
+    gesture: str = ""
+    confidence: float = 0.0
+    user_id: Optional[str] = None
+
+
+@app.post("/gesture")
+def gesture(req: GestureRequest):
+    """A gesture fired by gesture/gesture_server.py. It goes to the active user's pipeline, which runs it through
+    the same tools, policy and audit log as a typed command (the camera process never acts on its own)."""
+    from voice.assistant import get_assistant
+    s = get_session(req.user_id) if req.user_id else (active_session() or get_session("guest"))
+    if req.action == "wake":                      # 🤟 = "Akasha, listen": switch Akashvani on if it's off
+        va = get_assistant(active_session)
+        if not va.running:
+            try:
+                va.start()
+            except Exception as e:
+                return {"ok": False, "action": "wake", "text": f"Couldn't start the microphone: {e}", "actions": []}
+    res = s.gesture(req.action, req.gesture, req.confidence)
+    if req.action in ("yes", "no") and res.get("text") and get_assistant().running and getattr(s, "speak", None):
+        threading.Thread(target=s.speak, args=(res["text"],), daemon=True).start()
+    return res
+
+
+# ── Faces (v2.6) ─────────────────────────────────────────────────────────────
+# The webcam recognises people to say hello; the owner's face also switches admin mode on (FACE_UNLOCKS_ADMIN).
+# Adding/removing a face needs admin mode. The camera process computes the face
+# numbers, so "add a face" is: UI → /faces/enroll/start (admin) → one-time token → camera process takes the pictures
+# → /faces/enroll with that token. Nothing but 128 numbers per picture is stored (data/faces/faces.json).
+_enroll_tokens: dict = {}
+_enroll_lock = threading.Lock()
+
+
+class FaceEnrollStart(BaseModel):
+    name: str
+    nickname: str = ""
+    owner: bool = False
+    user_id: Optional[str] = None
+
+
+class FaceEnroll(BaseModel):
+    token: str
+    embeddings: list
+
+
+class FaceEvent(BaseModel):
+    event: str                       # arrived / left / here / off
+    ids: list = []
+    greet: bool = True
+    scores: dict = {}                # id → match (SFace cosine); the owner's face unlocks admin at FACE_ADMIN_MATCH
+
+
+def _face_session(user_id: Optional[str]):
+    return get_session(user_id) if user_id else (active_session() or get_session("guest"))
+
+
+@app.get("/faces")
+def faces_list(user_id: Optional[str] = None):
+    from core import faces
+    s = _face_session(user_id)
+    here = os.path.join(os.path.dirname(os.path.abspath(config.__file__)), "gesture")
+    ready = all(os.path.exists(os.path.join(here, f)) for f in
+                ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx"))
+    people = faces.list_people()
+    for person in people:                         # what AKASHA calls them now (the owner's Settings nickname wins)
+        person["display"] = s._face_info(person["id"], time.time())["name"]
+    present = s.faces_present()
+    return {"people": people, "models_ready": ready, "is_admin": s.is_admin, "user_id": s.user_id,
+            "camera_on": present is not None,
+            "here": sorted((present or {}).keys()), "samples": config.FACE_SAMPLES}
+
+
+@app.post("/faces/enroll/start")
+def faces_enroll_start(req: FaceEnrollStart):
+    from core import faces
+    from security.audit import audit
+    s = _face_session(req.user_id)
+    if not s.is_admin:
+        raise HTTPException(403, "Only the admin can add faces. Type 'admin login' and the admin password first.")
+    name = faces.clean_name(req.name)
+    if not name:
+        raise HTTPException(400, "Type the person's name first.")
+    import secrets
+    token = secrets.token_urlsafe(18)
+    with _enroll_lock:
+        now = time.time()
+        for t in [t for t, v in _enroll_tokens.items() if v["expires"] < now]:
+            _enroll_tokens.pop(t, None)
+        _enroll_tokens[token] = {"name": name, "nickname": faces.clean_name(req.nickname), "owner": bool(req.owner),
+                                 "user_id": s.user_id, "expires": now + config.FACE_ENROLL_SECONDS}
+    audit("face_enroll_started", user=s.user_id, detail=name, role="owner" if req.owner else "team")
+    return {"token": token, "name": name, "samples": config.FACE_SAMPLES, "expires_in": config.FACE_ENROLL_SECONDS}
+
+
+@app.post("/faces/enroll")
+def faces_enroll(req: FaceEnroll):
+    """Called by the camera process with the face numbers it took, and the one-time token from /faces/enroll/start."""
+    from core import faces
+    from security.audit import audit
+    with _enroll_lock:
+        job = _enroll_tokens.pop(req.token, None)          # one use only
+    if not job or job["expires"] < time.time():
+        raise HTTPException(403, "This 'add a face' request has expired. Start it again in Settings → Faces.")
+    try:
+        person = faces.add_person(job["name"], req.embeddings, nickname=job["nickname"], owner=job["owner"],
+                                  user_id=job["user_id"])
+    except ValueError as e:
+        audit("face_enroll_refused", user=job["user_id"], detail=job["name"], reason=str(e))
+        return {"ok": False, "text": f"Couldn't add {job['name']}: {e}."}
+    audit("face_added", user=job["user_id"], detail=person["name"], role=person["role"], samples=person["samples"])
+    s = get_session(job["user_id"])
+    s.emit({"kind": "faces_changed"})
+    return {"ok": True, "person": person,
+            "text": f"Added {person['name']} ({person['samples']} pictures). I'll recognise them from now on."}
+
+
+@app.delete("/faces/{pid}")
+def faces_remove(pid: str, user_id: Optional[str] = None):
+    from core import faces
+    from security.audit import audit
+    s = _face_session(user_id)
+    if not s.is_admin:
+        raise HTTPException(403, "Only the admin can remove faces. Type 'admin login' first.")
+    gone = faces.remove_person(pid)
+    if not gone:
+        raise HTTPException(404, "No such person.")
+    audit("face_removed", user=s.user_id, detail=gone["name"])
+    s.faces_here.pop(pid, None)
+    return {"ok": True, "text": f"Removed {gone['name']} — I won't recognise them any more."}
+
+
+@app.post("/face/event")
+def face_event(req: FaceEvent, x_akasha_camera: Optional[str] = Header(default=None)):
+    """From the camera process: someone arrived or left, or a heartbeat of who is in view. Greets known people;
+    the owner's face switches admin mode on. Only the camera process knows data/camera.key, so nobody else (e.g. a
+    web page — the API allows any origin) can fake a face."""
+    import hmac
+    from core import faces
+    from voice.assistant import get_assistant
+    if not x_akasha_camera or not hmac.compare_digest(str(x_akasha_camera), faces.camera_key()):
+        raise HTTPException(403, "Only AKASHA's camera process can report faces.")
+    s = active_session() or get_session("guest")
+    res = s.face_event(req.event, req.ids, req.greet, req.scores)
+    if res.get("text") and get_assistant().running and getattr(s, "speak", None):
+        threading.Thread(target=s.speak, args=(res["text"],), daemon=True).start()
+    return res
 
 
 # ── Screen awareness ─────────────────────────────────────────────────────────

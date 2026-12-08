@@ -91,6 +91,18 @@ ADMIN_MAX_ATTEMPTS     = 3
 ADMIN_LOCKOUT_MINUTES  = 5
 CONFIRM_TIMEOUT        = 90         # seconds a pending "yes/no" confirmation stays valid
 
+# ── Faces (v2.6): the webcam knows who you are and says hello; the owner's face also unlocks admin mode
+#    (FACE_UNLOCKS_ADMIN). An ordinary webcam can be fooled by a photo, hence the safeguards below.
+FACES_FILE             = os.path.join(DATA_DIR, "faces", "faces.json")   # 128 numbers per picture, never a photo
+FACE_SAMPLES           = 8          # pictures taken when a face is added
+FACE_ENROLL_SECONDS    = 120        # an "add a face" token is valid this long
+FACE_GREET_GAP_S       = 120        # greet the same person at most this often
+FACE_STALE_S           = 45         # no word from the camera this long → nobody is "here" any more
+FACE_UNLOCKS_ADMIN     = True       # the owner's face ("This is me") switches admin mode on (user's choice, 8 Dec;
+                                    # a photo of the owner could too). Team faces only get a hello.
+FACE_ADMIN_MATCH       = 0.55       # match needed to unlock (stricter than the 0.42 for saying hello)
+FACE_ADMIN_AWAY_S      = 60         # face-unlocked admin mode locks when the owner is out of view this long
+
 
 def _apply_overrides():
     if not os.path.exists(SETTINGS_FILE):

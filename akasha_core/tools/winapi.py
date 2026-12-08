@@ -257,6 +257,17 @@ def is_akasha_window(title: str) -> bool:
     return bool(_OWN_TITLE_RE.match(title or ""))
 
 
+# Screen-capture overlays that take the focus while you record (live 8 Dec: swipes went into Snipping Tool's
+# "Recording toolbar" instead of the slides behind it). Keys sent there do nothing useful.
+_OVERLAY_TITLE_RE = re.compile(r"^\s*(recording toolbar|snipping tool|(xbox )?game bar|screen clip(ping)?)\s*$",
+                               re.IGNORECASE)
+
+
+def is_overlay_window(title: str) -> bool:
+    """A recording/snipping toolbar that is in front only because you just clicked it."""
+    return bool(_OVERLAY_TITLE_RE.match(title or ""))
+
+
 def _focus_hwnd(hwnd):
     """Bring a window to the front without un-maximising it."""
     if user32.IsIconic(hwnd):
@@ -432,21 +443,41 @@ def toast(title: str, message: str, buttons: list = None, on_button=None, blocki
 
 # ── Audio ────────────────────────────────────────────────────────────────────
 _audio_lock = threading.Lock()
+_audio_stop = threading.Event()
 
 
 def play_audio(path: str):
-    """Blocking playback of mp3/wav through the Windows MCI API."""
+    """Playback of mp3/wav through the Windows MCI API. Blocks until the sound ends or stop_audio() is called
+    (v2.5: ✋ open palm stops AKASHA mid-sentence; "play … wait" couldn't be interrupted)."""
     _need_windows()
     winmm = ctypes.WinDLL("winmm")
     mci = winmm.mciSendStringW
     alias = f"akasha{int(time.time() * 1000) % 100000}"
     with _audio_lock:
+        _audio_stop.clear()
         if mci(f'open "{path}" type mpegvideo alias {alias}', None, 0, 0) != 0:
             raise RuntimeError("MCI could not open the audio file")
         try:
-            mci(f"play {alias} wait", None, 0, 0)
+            if mci(f"play {alias}", None, 0, 0) != 0:
+                return
+            buf = ctypes.create_unicode_buffer(64)
+            started, deadline = time.time(), time.time() + 600
+            while not _audio_stop.wait(0.05) and time.time() < deadline:
+                buf.value = ""
+                rc = mci(f"status {alias} mode", buf, 64, 0)
+                mode = buf.value.strip().lower()
+                if rc != 0 or (mode in ("stopped", "") and time.time() - started > 0.15):
+                    break
         finally:
+            mci(f"stop {alias}", None, 0, 0)
             mci(f"close {alias}", None, 0, 0)
+
+
+def stop_audio() -> bool:
+    """Stop AKASHA's speech right now. True if something was playing."""
+    playing = _audio_lock.locked()
+    _audio_stop.set()
+    return playing
 
 
 def run_ps(script: str, timeout: int = 20) -> str:

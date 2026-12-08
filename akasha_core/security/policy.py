@@ -98,6 +98,35 @@ def decide(tool, args: dict, is_admin: bool) -> Decision:
     return Decision("allow", "", risk)
 
 
+# ── Gestures (v2.5) ──────────────────────────────────────────────────────────
+# 👎 may cancel anything. 👍 may only approve actions that can be undone and stay on this PC: a hand in front of
+# the camera by accident must never send a message, shut the PC down or run code. Everything else needs a
+# spoken or typed "yes".
+GESTURE_APPROVABLE = {"delete_file", "sleep_pc"}       # delete_file only moves to the Recycle Bin
+_GESTURE_WHY = {
+    "send_whatsapp": "it sends a message to another person",
+    "power": "it can't be undone",
+    "empty_recycle_bin": "it can't be undone",
+    "wipe_memory": "it can't be undone",
+    "run_command": "you should read a command before it runs",
+    "execute_python": "you should read code before it runs",
+    "save_file": "it would overwrite a file",
+    "open_file": "it would start a program",
+}
+
+
+def gesture_can_approve(tool, args: dict, is_admin: bool):
+    """Can a 👍 gesture approve this pending action? Returns (ok, reason)."""
+    if tool is None:
+        return False, "I don't know that action any more"
+    d = decide(tool, args or {}, is_admin)
+    if d.risk in (ADMIN, BLOCKED):
+        return False, "admin actions need a typed or spoken yes"
+    if tool.name not in GESTURE_APPROVABLE:
+        return False, _GESTURE_WHY.get(tool.name, "it isn't on the short list of actions a gesture may approve")
+    return True, ""
+
+
 # ── Pending confirmations ────────────────────────────────────────────────────
 YES_WORDS = {"yes", "y", "yeah", "yep", "yup", "haan", "han", "ha", "haa", "haan ji", "ji", "ji haan",
              "ok", "okay", "sure", "confirm", "confirmed", "do it", "go ahead", "proceed", "kar do",

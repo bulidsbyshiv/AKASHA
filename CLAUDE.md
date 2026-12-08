@@ -34,8 +34,9 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
 .venv\Scripts\python scripts\voice_test.py             # mic → STT (GPU probe) → wake word → TTS, step by step
 .venv\Scripts\python scripts\doctor.py --full          # checks deps, Ollama, models, mic, TTS, STT
 .venv\Scripts\python scripts\live_test.py              # 30 real-LLM scenarios -> data\live_test_report.txt
-.venv\Scripts\python -m unittest tests.test_akasha -v  # 78 offline tests (FakeLLM, no Ollama)
+.venv\Scripts\python -m unittest tests.test_akasha -v  # 93 offline tests (FakeLLM, no Ollama)
 .venv\Scripts\python scripts\get_image_model.py      # one-time sd-turbo download (~2.6 GB) + readiness check
+.venv\Scripts\python scripts\get_face_models.py      # one-time face models (~37 MB) for Settings → Faces
 ```
 
 ## v2.1 (6 Dec 2026), fixes from the first real-PC run
@@ -215,6 +216,89 @@ special commands → **fast intents** (`core/intents.py`, regex, Hinglish, no LL
   - Four tiles with tooltips: messages, tools used, asked you, blocked.
   - The top bar's tool progress text is cleared after each reply.
 - Tests: `TestRealRunFixes8Dec`, `TestAdminPasswordChange8Dec` (78 in total).
+
+## v2.5 (8 Dec 2026, night): gesture control through the policy
+- Sir's requirement for Mon 14 Dec. The old `gesture_server.py` fired after 5 frames (~0.17 s) and called pyautogui
+  straight from the camera callback (Ctrl+Tab, scroll, Win+Up/Down): no policy, no audit log, and waving switched tabs.
+- `gesture/gesture_logic.py`: a pure state machine (no camera, replay-testable). Hold 0.4–0.6 s, hysteresis
+  (start ≥ 0.70, keep ≥ 0.50, 0.15 s flicker allowed), the hand must be still, release before the same gesture fires
+  again, 1 s cooldown. Swipes only after ✌ arms them (20 s, ✊ disarms), return stroke ignored for 2 s, a hand
+  that vanishes and reappears is a jump, not a swipe (`TRACK_GAP_S`).
+  ✋ stop speaking · 👍 yes · 👎 no · 🤟 listen (starts Akashvani) · ✌ swipe mode · ← next / → previous.
+- `gesture_server.py` only detects: real monotonic timestamps, preview window off (`--preview`), face overlay only with
+  `--face` (display only, never admin), every 3rd frame when no hand for 2 s. A fire is POSTed to `/gesture`; every fire
+  goes to `data/gesture_log.csv` (recognition + round-trip ms); `--record FILE` saves every frame for evaluation.
+- `AKASHAPipeline.gesture()`: stop → `winapi.stop_audio()` (`play_audio` is now interruptible; no lock, so it works
+  mid-reply); next/previous → the `press_keys` tool (never into AKASHA's own window); yes/no → `_resolve_pending`.
+  `policy.gesture_can_approve`: 👎 cancels anything, 👍 approves only `GESTURE_APPROVABLE` (delete_file = Recycle Bin,
+  sleep_pc). Never commands/code, WhatsApp, power, admin actions, or while a password is awaited. Every gesture is
+  audited with `source=gesture`; `_resolve_pending` audits its source too.
+- UI: "Gestures" switch (camera off until switched on), red camera dot in the top bar, a live hand view with a hold
+  ring above the input (WebSocket ws://localhost:8765), events `gesture` / `gesture_reply` in the chat and the live
+  panel; ✋ also stops the window's own read-aloud. `main.js` sends camera events to both windows; the gesture panel
+  cards now show the real actions.
+- **This PC:** Windows "Let desktop apps access your camera" was OFF (since 5 Oct), so OpenCV couldn't open the ASUS FHD
+  webcam; switched on 8 Dec with the user's OK. The server and `doctor.py` now detect and explain it. The gesture process
+  writes UTF-8 (cp1252 turned "→" into "→" in the chat) and silences OpenCV's own "[ERROR] obsensor" probe lines.
+- **First real-webcam run (8 Dec, 640×480 at ~20 fps, dim room):** ✋ 👍 👎 🤟 ✌ all fired (confidence 0.80–0.94,
+  recognition ≤ 16 ms, replaying the recording reproduced every fire), but no swipe was caught: fast hands blurred and
+  vanished for seconds, the hand sat near the left edge, and every-3rd-frame idle mode thinned what was left. Tuned from
+  the recording: swipe 0.12 in 0.5 s, dropouts up to 0.25 s, swipes that leave the picture at an edge count, every frame
+  is analysed in swipe mode, ✋ hold 0.5 s, the same command can't repeat within 4 s, 🤟 starts at 0.65. Replayed, the
+  run now gives one fire per static gesture and 4 swipes (2 next, 2 previous).
+- **Live in the app after the tuning (8 Dec, 22:58–23:18):** every static gesture fired with the right reply (backend
+  1–110 ms); ~20 swipes in the Photos app each moved exactly one picture the right way (the window title before each
+  key confirms it). Fixes from that run: a return stroke 1 s after a swipe fired the opposite swipe → ignored for 2 s;
+  ✌ while already in swipe mode just extends it quietly; swipes are refused while Snipping Tool's "Recording toolbar"
+  (or Game Bar) is in front (`winapi.is_overlay_window`). An open palm held still before a swipe sometimes fires ✋
+  (harmless: it only stops speech, shown in the live panel, not the chat). Still to check live: 👍 approving a delete.
+  Tests: `TestGestures8Dec` (86 in total).
+
+## v2.6 (8 Dec 2026, night): faces on the webcam, the owner's face unlocks admin
+- The webcam recognises people and greets them by nickname. **The owner's face also switches admin mode on**
+  (`FACE_UNLOCKS_ADMIN`, the user's choice on 8 Dec after being told a photo of the owner could do it too). Limits:
+  only the face added with "This is me" (role owner; team faces only get a hello), a stricter match
+  (`FACE_ADMIN_MATCH` 0.55 vs 0.42 for hello, the median of the last checks), it locks when the owner is out of view
+  for `FACE_ADMIN_AWAY_S` (60 s; `_check_face_admin`, also run on every `/events` poll), audited as
+  `admin_login_ok detail="face: <name>" score=…`, and the password still works ("admin login with password" never
+  uses the face). It unlocks when the owner arrives at the camera, or on "admin login" while the owner is in view.
+- `/face/event` needs the `X-Akasha-Camera` header = `data/camera.key` (created once by whichever side starts first,
+  `core/faces.camera_key`): the API allows any origin, so without it a web page could fake the owner's face.
+- **Windows Hello was tried and dropped (8 Dec):** "admin login" through the WinRT `UserConsentVerifier` (PowerShell)
+  waited 60 s and timed out in the real app (its window didn't show up in front of AKASHA). The user chose to leave
+  it out, so `security/windows_hello.py` was deleted.
+- **Webcam faces:** OpenCV YuNet (detect) + SFace (128 numbers per face) from OpenCV's model zoo
+  (`scripts/get_face_models.py`, ≈37 MB, git-ignored). `gesture/face_logic.py` is the pure part (cosine match ≥ 0.42
+  and 0.06 better than the next person, 3 checks before someone counts as here, `FaceTracker` arrived/left).
+  `gesture/face_id.py` wraps OpenCV and reads `data/faces/faces.json`. The camera process runs ~3 face checks a
+  second in its own thread (≈10 ms each) and POSTs `/face/event` (arrived / left / here heartbeat / off).
+  `pipeline.face_event` greets known people by nickname (the owner's Settings nickname wins), at most every
+  `FACE_GREET_GAP_S`; "who am I?" / "can you see me?" (`WHO_AM_I_RE`) is answered from what the camera sees.
+  Replaces `face_auth.py` (Haar + LBPH, admin-only, never enrolled; deleted).
+- **Adding faces (admin only):** ⚙ Settings → Faces → name, optional nickname, "This is me" → the UI gets a one-time
+  token from `/faces/enroll/start` (403 unless admin), sends it to the camera process over the WebSocket, which takes
+  8 good pictures (one face, close enough, not identical) and POSTs only their numbers to `/faces/enroll`.
+  `core/faces.py` stores them (never a photo), refuses a face that already belongs to someone else, same name = retake.
+  `DELETE /faces/{id}` (admin). All changes audited (`face_added`, `face_removed`, …).
+- UI: face boxes with names in the hand view, a 👤 chip in the top bar, greetings in the chat (spoken by Akashvani or
+  with "speak replies"), "Recognise faces" On/Off (WebSocket `face_id`). `doctor.py` checks both face models.
+- **Checked on this PC (8 Dec):** live webcam: the user's face in 18/18
+  frames, 10 ms per check, same-person similarity 0.79–0.89 vs 0.03 random. YuNet scored the face only 0.87–0.88 in
+  the dim room, so the add-a-face limits are 0.80 / 11 % width. Sandbox end-to-end (temp data dir, port 8077):
+  403 before admin → login → 8 pictures in ~2 s → recognised at 0.96 → "Good evening, Test Person! 👋" → "who am I?".
+  Second run with face unlock: "admin logout" → "admin login" → admin ON from the face (0.98), no password; a faked
+  `/face/event` without the camera key → 403.
+  **Not yet tried in the real app:** adding the real team's faces in ⚙ Settings → Faces.
+  Tests: `TestFaces8Dec` (92 in total).
+- 9 Dec: after the 2nd wrong admin password (and while locked) the reply points to `scripts/set_admin_password.py`
+  (`auth.FORGOT_HINT`; the user had forgotten the password and was stuck). 93 tests.
+- 9 Dec: the gesture view shows the real camera picture (it only drew the skeleton and face boxes before). The camera
+  process sends a 320 px mirrored JPEG ~10 times a second as a binary WebSocket message, only to a client that sent
+  `video {value: true}` (Settings → Faces → "Camera picture" Show / Hide, `prefs.campic`); a frame is skipped while
+  the last one is still being sent or drawn. **The WebSocket now refuses web pages** (`_check_origin`,
+  `ALLOWED_ORIGINS` = no Origin or `file://`; not "null", which any site's sandboxed iframe can send): before this,
+  any web page could open ws://localhost:8765 and read hand points and face names. Checked: Electron's file:// pages
+  send `Origin: file://`; https / http://localhost / null origins get 403; 10.2 pictures/s at 5.5 KB on this webcam.
 
 ## Status / what to do next
 - Verified on Linux: 28/28 unit tests, 74/74 on `tests/emotion_testset.json`, API smoke tests, everything compiles.
